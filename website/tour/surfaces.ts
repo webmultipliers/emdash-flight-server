@@ -7,7 +7,7 @@
 import { drawn } from "./admin.tsx";
 import { SERVER, tell, type Told } from "./story.ts";
 
-export type Surface = "kit" | "shop" | "asked" | "proposed" | "agreed" | "results" | "booking" | "invoice" | "overview" | "test";
+export type Surface = "kit" | "shop" | "asked" | "proposed" | "agreed" | "pay" | "results" | "booking" | "invoice" | "overview" | "test";
 
 /** The stop that shows each page, for a link from one page to another. */
 const SHOWN_AT: Record<Surface, string> = {
@@ -17,6 +17,7 @@ const SHOWN_AT: Record<Surface, string> = {
 		asked: "ask",
 		proposed: "agree",
 		agreed: "agree",
+		pay: "agree",
 		results: "prove",
 		booking: "settle",
 		invoice: "settle",
@@ -101,9 +102,10 @@ async function make() {
 		asked: [facts.sponsor, facts.pack, money],
 		proposed: [facts.sponsor, `${facts.share}%`, money],
 		agreed: [facts.site, `${facts.share}%`, money, "Dana Whetstone"],
+		pay: [`Pay ${money}`, "on a page of Stripe"],
 		results: [facts.sponsor, facts.got, facts.served.toLocaleString("en-US"), facts.seen.toLocaleString("en-US")],
-		booking: [facts.pack, facts.got],
-		invoice: [facts.invoice, facts.sponsor, money],
+		booking: [facts.pack, facts.got, "Paid. Thank you."],
+		invoice: [facts.invoice, facts.sponsor, money, "Paid or covered by credit before"],
 		overview: ["Live now", facts.sponsor, `${facts.share}%`],
 		test: [facts.sponsor, `Shows ${facts.share}% of the time`],
 	};

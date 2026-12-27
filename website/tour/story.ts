@@ -18,6 +18,7 @@ import { linksOf } from "../../src/flight/links.ts";
 import { load } from "../../src/flight/load.ts";
 import { proposalPage, propose } from "../../src/flight/proposals.ts";
 import { bookRequest } from "../../src/flight/requests.ts";
+import { connectPay, type Send } from "../../src/flight/pay.ts";
 import { orderPage, sponsorPage } from "../../src/flight/sponsor.ts";
 import { priceIn } from "../../src/flight/orders.ts";
 import { type Actor, book, lately, save, type Table, type Values } from "../../src/flight/store.ts";
@@ -28,6 +29,8 @@ export const KEY = "loaf";
 const at = (day: string, hour = 15): number => Date.parse(`${day}T${String(hour).padStart(2, "0")}:00:00Z`) / 1000;
 /** When each part of the story happens. */
 export const WHEN = { asks: at(TODAY), agrees: at("2027-03-02"), runs: at("2027-03-11"), over: at("2027-03-15", 9) };
+/** A key that looks like one of Stripe's and never was one. It is made here, so that nobody takes it for a leak. */
+const STRIPE_KEY = `rk_live_${"a".repeat(24)}`;
 const OWNER: Actor = { name: "owner@loaf.example", via: "screen" };
 
 /** Two screens of the admin on a day of the week, as the blocks the server answers with: what is live, and a test of one request. */
@@ -35,9 +38,11 @@ async function admin(db: D1Database, now: number) {
 	const all = await load(db, { now, current: true, refused: true });
 	const bare = { changes: [], days: [], images: [], lately: await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC")) };
 	const given = { targeting: "topic:recipes", device: "phone" };
+	const tested = await inspect(db, all, given, now);
 	return {
 		overview: screen({ view: "overview" }, all, bare, SERVER, now),
-		test: screen({ view: "test", given }, all, { ...bare, tested: await inspect(db, all, given, now) }, SERVER, now),
+		test: screen({ view: "test", given }, all, { ...bare, tested }, SERVER, now),
+		chances: (tested?.flights ?? []).map(({ id, chance }) => ({ flight: id, chance })),
 	};
 }
 
@@ -87,6 +92,26 @@ const never: typeof fetch = async () => {
 	throw new Error("The tour asks no address for anything.");
 };
 
+/** Stripe, as far as this story needs it: a page to pay on, which was paid by the time anyone looks at it again. */
+function stripe(): Send {
+	let made: Record<string, unknown> | undefined;
+	return async (url, init) => {
+		const [, name] = new URL(url).pathname.slice("/v1/checkout/".length).split("/");
+		const body = new URLSearchParams(String(init.body ?? ""));
+		if (!url.includes("/checkout/sessions")) return Response.json({ data: [], has_more: false });
+		if (!name) {
+			made = {
+				...{ id: "cs_live_made_up", status: "open", payment_status: "unpaid", url: "https://stripe.example/pay" },
+				...{ client_reference_id: body.get("client_reference_id"), amount_total: Number(body.get("line_items[0][price_data][unit_amount]")) },
+				currency: body.get("line_items[0][price_data][currency]"),
+			};
+			return Response.json(made);
+		}
+		if (name !== made?.id) return Response.json({ error: { code: "resource_missing" } }, { status: 404 });
+		return Response.json({ ...made, status: "complete", payment_status: "paid", payment_intent: "pi_made_up" });
+	};
+}
+
 export interface Told {
 	/** The page, as the server answered it. */
 	html: string;
@@ -135,9 +160,10 @@ export async function tell() {
 		others.set(id, order);
 	}
 
+	const send = stripe();
 	const ask = (path: string, now: number, init?: RequestInit) => {
 		const [, key, , link] = path.split("?")[0].split("/");
-		return sponsorPage(new Request(SERVER + path, init), db, key, link, async () => "reader", nobody, now, bucket, never);
+		return sponsorPage(new Request(SERVER + path, init), db, key, link, async () => "reader", nobody, now, bucket, send);
 	};
 	const told = async (path: string, answer: Promise<Response>): Promise<Told> => {
 		const response = await answer;
@@ -167,14 +193,7 @@ export async function tell() {
 	// 3. Agree: the website books it as a draft, proposes it, asks for an acceptance, and Acme accepts.
 	const request = (sqlite.prepare("SELECT id FROM sponsor_requests").get() as { id: number }).id;
 	const order = await bookRequest(db, request, null, "Glad to have you. The draft is yours until Friday.", OWNER, WHEN.agrees, "2027-03-05");
-	await save(
-		db,
-		"sites",
-		site,
-		{ business: "The Daily Loaf Ltd\n1 Mill Lane, Breadford", pay_to: "Bank transfer to The Daily Loaf Ltd, account 00 0000 0000 (made up)" },
-		OWNER,
-		WHEN.agrees,
-	);
+	await save(db, "sites", site, { business: "The Daily Loaf Ltd\n1 Mill Lane, Breadford" }, OWNER, WHEN.agrees);
 	await save(db, "orders", order, { renew_days: 7, shares: true, reference: "ACME-0327" }, OWNER, WHEN.agrees);
 	const whole = (now: number) => load(db, { now, whole: { orders: [order] } });
 	await propose(
@@ -209,6 +228,21 @@ export async function tell() {
 	if (accepted.status !== 303) throw new Error(`The tour's insertion order wasn't accepted: ${(await accepted.text()).slice(0, 400)}`);
 	const paper = new URL(accepted.headers.get("Location") as string, SERVER);
 	const agreed = await told(paper.pathname + paper.search, ask(paper.pathname + paper.search, WHEN.agrees + 3600));
+
+	// Then they pay, on a page of the website's own Stripe account, and the website lets the ad run.
+	await connectPay(db, { key: STRIPE_KEY }, OWNER, WHEN.agrees, send);
+	const pay = await told(waiting, ask(waiting, WHEN.agrees + 4000));
+	const owed = /name="owed" value="([^"]+)"/.exec(pay.html)?.[1];
+	if (!owed) throw new Error("The tour's booking has nothing to pay.");
+	const opened = await ask(waiting, WHEN.agrees + 4000, {
+		method: "POST",
+		headers: { Origin: SERVER, "Content-Type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({ do: "pay", owed }).toString(),
+	});
+	if (!(await opened.text()).includes("stripe.example")) throw new Error(`The tour's sponsor wasn't sent on to pay (${opened.status}).`);
+	await ask(`${waiting}?paid=cs_live_made_up`, WHEN.agrees + 4300);
+	const received = sqlite.prepare("SELECT SUM(amount) AS n FROM payments WHERE order_id = ?").get(order) as { n: number };
+	if (!received.n) throw new Error("The tour's sponsor paid, and the order doesn't say so.");
 	await save(db, "orders", order, { status: "authorized" }, OWNER, WHEN.agrees + 7200);
 
 	/** The same server, as an AI app works on it for its owner (ai/talk.ts). */
@@ -258,11 +292,17 @@ export async function tell() {
 		...{ price: priceIn(sold.amount, sold.currency), first, last, invoice: bill.code },
 		...{ readers: sum("readers"), served: sum("served"), seen: sum("seen"), clicks: sum("clicks") },
 		got: `${((sum("served") / sum("readers")) * 100).toFixed(1)}%`,
+		/** Everything the website sells, as its page says it. */
+		packs: PACKAGES.map(({ name, voice, price }) => ({ name, share: voice, price: priceIn(price.amount ?? 0, price.currency) })),
+		/** What each booking gets of a request from a recipe page, on a phone, as the test on the fourth day says it. */
+		chances: screens.chances
+			.map(({ flight, chance }) => ({ name: story.sponsors.find(({ id }) => flightOf(id).id === flight)?.name ?? "", chance }))
+			.sort((a, b) => b.chance - a.chance),
 		words,
 		/** The website's own ad, which a reader gets who hid the sponsor. */
 		house: story.sponsors[story.sponsors.length - 1].ads[0].words,
 	};
 	// Last, because it books: nothing of it is on a page of the tour.
 	talk.push(...(await onMonday(desk(WHEN.over), placement, order, [first, last])));
-	return { facts, screens, talk, pages: { kit, shop, asked, proposed, agreed, results, booking, invoice } };
+	return { facts, screens, talk, pages: { kit, shop, asked, proposed, agreed, pay, results, booking, invoice } };
 }

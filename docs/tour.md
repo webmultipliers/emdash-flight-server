@@ -1,10 +1,12 @@
-# A tour: one sponsor, from the first word to the renewal
+# One sponsor, screen by screen
 
 One sponsor of one website, from the day the website first writes to them to the day they book again. The website, its sponsors and its readers are made up. The screens aren't: each picture is of a real server with these records in it, taken by a script.
 
 The website is The Daily Loaf, which writes about bread. It has two places for an ad, at the top of the page and in the article. Millbrook Flour buys a quarter of the views in the article for two weeks, for $350. Rye & Sons and Copper Kettle have bookings too, and the website's own ad shows where nothing is sold.
 
 The story is told in its order. The pictures were all taken on one day, the tenth of the booking, so the dates in the first ones are later than they would have been.
+
+This is another story than [the tour on the website](https://webmultipliers.github.io/emdash-flight-server/tour), which follows one booking and what each side sees of it. The names are the same, but it is another month with other bookings, so the numbers differ.
 
 To do the same with your hands, [open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/), or start a server with [From nothing to a sold ad](start.md).
 

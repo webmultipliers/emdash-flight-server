@@ -1,0 +1,24 @@
+---
+/** What someone can do next, at the end of a page. Without the one they are on. */
+import { BASE } from "./site.ts";
+
+interface Props {
+	title: string;
+	but?: string;
+}
+const { title, but } = Astro.props;
+const ways: [string, string, string][] = [
+	["tour", "Take the tour", "One booking, start to finish, through the pages the server makes."],
+	["playground/", "Try the playground", "Book the made-up week yourself, and watch 1,000 readers decide."],
+	["docs", "Read the guides", "Everything a server does, by what you want to do."],
+	["docs/start", "Install your own", "What you need, and each step with pictures. No code to write."],
+	["docs/compare", "Compare it", "When Sponsy, Broadstreet or Revive is the better choice."],
+];
+---
+
+<section class="band onward" aria-labelledby="onward">
+	<h2 id="onward">{title}</h2>
+	<ul>
+		{ways.filter(([to]) => to !== but).map(([to, name, says]) => <li><a href={BASE + to}>{name}</a><p>{says}</p></li>)}
+	</ul>
+</section>

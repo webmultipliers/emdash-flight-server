@@ -16,7 +16,7 @@ const pictures = import.meta.glob<string>("../docs/**/*.png", { query: "?url", i
 /** What each is called in the menu, in this order. One that isn't named here comes last, under its own title. */
 const NAMES: Record<string, string> = {
 	start: "From nothing to a sold ad",
-	tour: "A tour of one sponsor",
+	tour: "One sponsor, screen by screen",
 	admin: "The admin",
 	ads: "The kinds of ad",
 	selling: "Selling to sponsors",
@@ -62,10 +62,11 @@ function linked(html: string, folder: string, guide: string): string {
 			})
 			// One from somewhere else, such as a button's, says its words: the guide loads nothing from others.
 			.replace(/<img\s+src="https?:[^>]*?alt="([^"]*)"[^>]*>/g, "$1")
-			.replace(/href="(?!https?:|#|mailto:|\/)([^"#]+)(#[^"]*)?"/g, (_, path: string, at = "") => {
+			// Only a link itself: one in an example of code stays as it is written there.
+			.replace(/(<a\s[^>]*?)href="(?!https?:|#|mailto:|\/)([^"#]+)(#[^"]*)?"/g, (_, tag: string, path: string, at = "") => {
 				const name = nameOf(path);
-				if (path.endsWith(".md") && Object.hasOwn(NAMES, name)) return `href="${guide}${name}${at}"`;
-				return `href="${new URL(path, `https://github.com/${UPSTREAM}/blob/v${VERSION}/${folder}`).href}${at}"`;
+				if (path.endsWith(".md") && Object.hasOwn(NAMES, name)) return `${tag}href="${guide}${name}${at}"`;
+				return `${tag}href="${new URL(path, `https://github.com/${UPSTREAM}/blob/v${VERSION}/${folder}`).href}${at}"`;
 			})
 	);
 }

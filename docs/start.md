@@ -16,6 +16,8 @@ You need:
 
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server)
 
+   As far as we know, nobody has tried this yet with brand-new accounts. If a step stops, [this list](../README.md#if-something-goes-wrong) has what helps.
+
 2. Where it asks for `SETUP_CODE`, make up a password of 16 characters or more. Keep it: you need it once, in a minute.
 3. When it is done, decide on the server's address. Cloudflare gives it one that ends in `workers.dev`, which works. To use your own, open the Worker in Cloudflare, then Settings, Domains & Routes, and add one such as `sponsors.example.com`. [Your own domain](own-domain.md) says what you need for that and what it gets you. It is easiest now, because your sign-in works only at the address where you make it, but you can also move later. Avoid addresses that start with `ads.`, because ad blockers stop those.
 4. Open `/_emdash/admin` at that address. Enter the setup code and make your sign-in.
@@ -82,7 +84,7 @@ To make the page look like yours, press **Your logo and color**, then choose a *
 ![The page for sponsors, with a package, its price and the form](start/sponsor-page.png)
 
 2. It waits under **Sales**, **Requests**. Read it, then press **Make it a draft booking**.
-3. To be paid, [connect your Stripe account](payments.md): the sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. If you use another service, such as PayPal, paste its link into the order's **Payment link**, under **Settings**, **Payment**, instead. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you [book by hand](admin.md#book-an-ad-yourself), copy the **Results link** from the order's screen and send it to them.
+3. To be paid, [connect your Stripe account](payments.md): the sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. This was tried in tests, and [not yet with real money](../README.md#what-hasnt-been-proven-yet), so look at your first payment in Stripe too. If you use another service, such as PayPal, paste its link into the order's **Payment link**, under **Settings**, **Payment**, instead. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you [book by hand](admin.md#book-an-ad-yourself), copy the **Results link** from the order's screen and send it to them.
 4. To have sponsors emailed about all this, [set up emails](emails.md), then choose **Emails to sponsors** on your website's screen under **Sites**, in its **Settings**. You can read each one before it goes.
 
 ## What next
@@ -95,6 +97,6 @@ To make the page look like yours, press **Your logo and color**, then choose a *
 
 - **Ask a question or report a problem** in [the project's issues](https://github.com/webmultipliers/emdash-flight-server/issues). Don't put passwords, private links or sponsors' details there.
 - **A security problem** goes [here, privately](https://github.com/webmultipliers/emdash-flight-server/security/advisories/new).
-- **Only the newest version gets fixes.** Your copy offers you each one: [updating.md](updating.md).
+- **Only the newest version gets fixes.** Your copy offers you each one: [Updating](updating.md).
 
 What it costs is in [costs and limits](costs.md). For slots, targeting and JavaScript, there is a [guide for developers](implementation.md).

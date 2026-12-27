@@ -2,7 +2,7 @@
 
 The server writes the papers around a sponsorship: invoices for sponsors, what other people are due of what you earned, and files for your accounting program. It isn't an accounting program itself. Your books stay in yours.
 
-To be paid, see [payments.md](payments.md). What you earned in each month is [there too](payments.md#what-you-earned-in-each-month).
+To be paid, see [Taking payments](payments.md). What you earned in each month is [there too](payments.md#what-you-earned-in-each-month).
 
 ## Invoices
 
@@ -93,4 +93,4 @@ Never do both for the same payment.
 - A payment you write down late changes the file of the month it came in, so download that one again. What was earned in it stays.
 - Trades, free ads and [shares](#shares-for-other-people) aren't in the files.
 
-For other programs, [connections.md](connections.md) has the same records as plain files.
+For other programs, [Connections](connections.md) has the same records as plain files.

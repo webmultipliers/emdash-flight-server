@@ -1,7 +1,8 @@
 ---
 import Page from "../../Page.astro";
-import { BASE } from "../../site.ts";
+import { BASE, UNPROVEN } from "../../site.ts";
 import Banner from "../../tour/Banner.astro";
+import Onward from "../../Onward.astro";
 import { stopsOf } from "../../tour/stops.ts";
 import { tour } from "../../tour/surfaces.ts";
 
@@ -35,7 +36,7 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 	</nav>
 	<article class="band stop">
 		<header>
-			<p class="small">Stop {at + 1} of {stops.length}</p>
+			<p class="small">Stop {at + 1} of {stops.length}: {stop.name}</p>
 			<h1>{stop.title}</h1>
 		</header>
 		<div class="surface">
@@ -54,60 +55,79 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 					<>
 						<iframe id="reader" title={stop.shows} sandbox="allow-same-origin allow-scripts" data-words={JSON.stringify(facts.words)} data-house={JSON.stringify(facts.house)} />
 						<p class="small">{stop.shows}, drawn by the script that websites load. It asks nobody for anything here.</p>
-						<noscript>
-							<p class="quoted">
-								Sponsored. <strong>{facts.words.sponsored}</strong> {facts.words.desc} {facts.words.ctatext}
-							</p>
-						</noscript>
 					</>
 				)
 			}
+			<h2>What is on this page</h2>
+			<p>{stop.sees}</p>
 		</div>
-		<dl class="notes">
-			<div>
-				<dt>Who is looking</dt>
-				<dd>{stop.who}</dd>
-			</div>
-			<div>
-				<dt>What happened</dt>
-				<dd>{stop.what}</dd>
-			</div>
-			<div>
-				<dt>The rule at work</dt>
-				<dd>{stop.rule}</dd>
-			</div>
-			<div>
-				<dt>What happens next</dt>
-				<dd>{stop.next}</dd>
-			</div>
-		</dl>
+		<div class="notes">
+			<section>
+				<h2>Who is looking</h2>
+				<p>{stop.who}</p>
+			</section>
+			<section>
+				<h2>What happened</h2>
+				<p>{stop.what}</p>
+			</section>
+			<section>
+				<h2>The rule at work</h2>
+				<p>{stop.rule}</p>
+			</section>
+			<section>
+				<h2>What happens next</h2>
+				<p>{stop.next}</p>
+			</section>
+		</div>
 		{
-			stop.deeper && (
-				<details class="deeper">
-					<summary>Go deeper</summary>
-					<p>{stop.deeper.says}</p>
-					{stop.deeper.surface && (
-						<>
-							<iframe src={frame(stop.deeper.surface)} title={stop.deeper.shows} loading="lazy" />
+			stop.also && (
+				<section class="also">
+					<div class="surface">
+						<iframe src={frame(stop.also.surface)} class:list={{ tall: stop.also.tall }} title={stop.also.shows} loading="lazy" />
+						<p class="small">
+							{stop.also.shows}, as the server made it. <a href={frame(stop.also.surface)}>Open it on its own</a>
+						</p>
+					</div>
+					<div class="notes">
+						<h2>{stop.also.title}</h2>
+						<p>{stop.also.says}</p>
+						<p>{stop.also.sees}</p>
+						{stop.untried && (
 							<p class="small">
-								{stop.deeper.shows}. <a href={frame(stop.deeper.surface)}>Open it on its own</a>
+								{stop.untried}. <a href={UNPROVEN}>What hasn’t been tried yet</a>
 							</p>
-						</>
-					)}
-					<ul>
-						{stop.deeper.links.map(([to, name]) => (
-							<li>
-								<a href={BASE + to}>{name}</a>
-							</li>
-						))}
-					</ul>
-				</details>
+						)}
+					</div>
+				</section>
 			)
 		}
-		<nav class="onward actions" aria-label="Previous and next stop">
-			{before ? <a href={`${BASE}tour/${before.key}`}>Back: {before.name}</a> : <a href={`${BASE}tour`}>Back: all stops</a>}
-			{after ? <a class="main" href={`${BASE}tour/${after.key}`}>Next: {after.name}</a> : <a class="main" href={`${BASE}tour/${stops[0].key}`}>Back to the offer</a>}
+		<details class="deeper">
+			<summary>Go deeper</summary>
+			<p>{stop.deeper.says}</p>
+			{
+				stop.deeper.surface && (
+					<>
+						<iframe src={frame(stop.deeper.surface)} title={stop.deeper.shows} loading="lazy" />
+						<p class="small">
+							{stop.deeper.shows}. {stop.deeper.sees} <a href={frame(stop.deeper.surface)}>Open it on its own</a>
+						</p>
+					</>
+				)
+			}
+			<ul>
+				{stop.deeper.links.map(([to, name]) => (
+					<li>
+						<a href={BASE + to}>{name}</a>
+					</li>
+				))}
+			</ul>
+		</details>
+		<nav class="between" aria-label="Previous and next stop">
+			{before ? <a href={`${BASE}tour/${before.key}`}>Previous: {before.name}</a> : <span />}
+			<a href={`${BASE}tour`}>All seven stops</a>
+			{after ? <a class="next" href={`${BASE}tour/${after.key}`}>Next: {after.name}</a> : <span />}
 		</nav>
 	</article>
+	{!after && <Onward title="That was the whole booking" but="tour" />}
 </Page>
 {stop.key === "read" && <script src="../../tour/read.ts" />}

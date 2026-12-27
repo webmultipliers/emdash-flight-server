@@ -8,7 +8,8 @@ const { name } = Astro.params;
 const { title, html, headings } = documents[name];
 const parts = name === "changelog" || headings.length < 3 ? [] : headings;
 const order = groups.flatMap(({ names }) => names);
-const next = order[order.indexOf(name) + 1];
+const [before, next] = [order[order.indexOf(name) - 1], order[order.indexOf(name) + 1]];
+const group = groups.find(({ names }) => names.includes(name));
 ---
 
 <Page title={`${title}: ${NAME}`} description={about(name)} path={`docs/${name}`}>
@@ -46,12 +47,21 @@ const next = order[order.indexOf(name) + 1];
 			)
 		}
 		<article class="text">
+			<nav class="crumbs" aria-label="Where this page is">
+				<ol>
+					<li><a href={`${BASE}docs`}>Guides</a></li>
+					{group && <li><a href={`${BASE}docs#${group.key}`}>{group.title}</a></li>}
+					<li aria-current="page">{title}</li>
+				</ol>
+			</nav>
 			<h1>{title}</h1>
 			<Fragment set:html={html.replaceAll("<table>", '<table tabindex="0">')} />
-			<p class="change">
-				{next && <a class="next" href={`${BASE}docs/${next}`}>Next: {documents[next].title}</a>}
-				<a href={`${REPOSITORY}/blob/main/${fileOf(name)}`}>This page on GitHub</a>
-			</p>
+			<nav class="between" aria-label="Previous and next guide">
+				{before ? <a href={`${BASE}docs/${before}`}>Previous: {documents[before].title}</a> : <span />}
+				<a href={`${BASE}docs`}>All guides</a>
+				{next ? <a class="next" href={`${BASE}docs/${next}`}>Next: {documents[next].title}</a> : <span />}
+			</nav>
+			<p class="small"><a href={`${REPOSITORY}/blob/main/${fileOf(name)}`}>This page on GitHub</a></p>
 		</article>
 	</div>
 </Page>

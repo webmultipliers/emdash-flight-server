@@ -259,9 +259,9 @@ A link with an address of its own opens that address, so an ad can have several.
 
 **The size.** Choose one, or let the ad say it: `<meta name="ad.size" content="width=300,height=250">` sets it when the ad is saved. Without a size, the ad is as wide as its slot and as tall as what is in it, up to 1,200 pixels. Use CSS media queries for phones: they see the frame's width.
 
-**Tags of other companies.** Paste a third-party tag as it is. Scripts, pictures, frames and trackers load from any `https://` address. Where the tag wants a click macro, such as `click=%%CLICK_URL_ESC%%`, it is left empty, so the tag's link goes straight to where it leads, and the click is still counted here. `%%CACHEBUSTER%%`, `={random}` and `=[timestamp]` become a new number each time. Whoever's tag it is learns your readers' IP addresses: [privacy.md](privacy.md#your-readers) says what that means for you.
+**Tags of other companies.** Paste a third-party tag as it is. Scripts, pictures, frames and trackers load from any `https://` address. Where the tag wants a click macro, such as `click=%%CLICK_URL_ESC%%`, it is left empty, so the tag's link goes straight to where it leads, and the click is still counted here. `%%CACHEBUSTER%%`, `={random}` and `=[timestamp]` become a new number each time. Whoever's tag it is learns your readers' IP addresses: [Privacy](privacy.md#your-readers) says what that means for you.
 
-**Consent.** An ad with another company's code can wait until the reader let that company in, and `${GDPR}`, `${GDPR_CONSENT_755}`, `${GPP_STRING}` and `${GPP_SID}` in a tag become what the reader chose: [consent.md](consent.md).
+**Consent.** An ad with another company's code can wait until the reader let that company in, and `${GDPR}`, `${GDPR_CONSENT_755}`, `${GPP_STRING}` and `${GPP_SID}` in a tag become what the reader chose: [Consent](consent.md).
 
 **Who counts its clicks.** The ad's own page says that it was clicked, because yours can't see into it. A click on a page where the reader hasn't pressed anything yet isn't taken, in browsers that can tell. Past that you go by what the ad says, so take HTML ads only from companies you trust to count.
 

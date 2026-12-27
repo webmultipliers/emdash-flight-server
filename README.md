@@ -4,13 +4,13 @@
 
 [![Checks](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml) [![Releases](https://img.shields.io/github/v/release/webmultipliers/emdash-flight-server?label=release&color=2337ff)](https://github.com/webmultipliers/emdash-flight-server/releases) [![MIT license](https://img.shields.io/badge/license-MIT-2337ff)](LICENSE)
 
-It is for publishers who sell to their own sponsors, and would rather run the program than rent it. You run it in your own Cloudflare account, on the free plan or [from $5 a month](#what-it-costs). It sets no cookies.
+It is for publishers who sell to their own sponsors, and would rather run the program than rent it. You run it in your own Cloudflare account, on the free plan or [from $5 a month](#what-it-costs). It sets no cookies for your readers.
 
-**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](docs/tour.md) · [Run it with AI](docs/ai.md) · [Install it](#setting-up-your-own) · [Read the guides](#documentation) · [Compare it](docs/compare.md)
+**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) · [Run it with AI](docs/ai.md) · [Install it](#setting-up-your-own) · [Read the guides](#documentation) · [Compare it](docs/compare.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/readers-dark.png">
-  <img src="docs/graphics/readers.png" alt="A thousand squares, one for each reader, colored by the sponsor whose ad they got. Rye &amp; Sons bought 40% of the views and got 39.5%. Acme Tools bought 25% and got 25.1%. Copper Kettle bought 20% of the recipe pages and got 19.3%. Millbrook Flour takes what is left by day and got 17.3%. The website’s own ad had the other 7.7%." width="720">
+  <img src="docs/graphics/readers.png" alt="A thousand squares, one for each reader, colored by the sponsor whose ad they got. Rye &amp; Sons bought 40% of the views and got 39.5%. Acme Tools bought 25% and got 25.1%. Copper Kettle bought 20% of the views on recipe pages and got 19.3% of those. Millbrook Flour takes what is left by day and got 17.3% of all views. The website’s own ad had 7.7% of all views." width="720">
 </picture>
 
 A sponsor buys a part of the views and gets that part of whatever traffic there is. You can both check it afterwards.
@@ -50,14 +50,14 @@ Connect [your AI](docs/ai.md) to your server, and say what you want. The server 
 - **A page where sponsors book by themselves.** They pick a package, write their ad, see it on your website first, approve it, pay and read their results. They need no account. An agency can [have one](docs/bookings.md#let-a-sponsor-or-an-agency-sign-in).
 - **Prices you decide.** [They can depend on the days](docs/selling.md#prices-that-depend-on-the-days), with discount codes, sealed offers and a waiting list.
 - **What comes before a sale.** A [media kit](docs/selling.md#the-media-kit), a calendar of what is free, a list of who to pitch, [proposals](docs/selling.md#write-a-proposal) and insertion orders.
-- **What comes after it.** [Payments through your own Stripe account](docs/payments.md), instalments, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
+- **What comes after it.** [Payments through your own Stripe account](docs/payments.md) ([not yet tried for real](#what-hasnt-been-proven-yet)), whole or in parts, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
 - **Sponsored posts and podcast episodes**, with tracked links.
 
 ### Show
 
 - **On any website.** You choose an ad's spot by clicking on your page: in an article, in a list, at the window's edge or as a reader leaves. There are steps for [WordPress](docs/wordpress.md), and for [Ghost and EmDash](docs/ghost-and-emdash.md).
 - **[Ten kinds of ad](docs/ads.md)**, from a line of text to cards, coupons, polls, video and HTML ads with their own code.
-- **In [your emails](docs/email-ads.md) too.** A newsletter asks the server for a banner when it is opened.
+- **In [your emails](docs/email-ads.md) too**, as a picture that the server chooses when the email is opened. It is [not yet tried for real](#what-hasnt-been-proven-yet).
 - **For the right readers.** An ad can be for [some pages, topics, places, languages, devices and hours](docs/implementation.md#who-a-flight-can-be-for), without knowing who the reader is.
 - **Never beside a competitor.** One sponsor can also have a whole page.
 - **Something for the places nobody bought**, [step by step](docs/selling.md#when-nobody-bought-a-place): your own ads, affiliate links, “Advertise here” or a thank-you to your sponsors.
@@ -70,7 +70,7 @@ Connect [your AI](docs/ai.md) to your server, and say what you want. The server 
 
 ### Respect readers
 
-- **No cookies and no profiles.** A reader's browser keeps only what that reader pressed: a sponsor they chose not to see, and until they close the tab, an ad they closed. [What is kept, and for how long](docs/privacy.md).
+- **No cookies for readers, and no profiles.** A reader's browser keeps only what that reader pressed: a sponsor they chose not to see, and until they close the tab, an ad they closed. [What is kept, and for how long](docs/privacy.md).
 - **A yes first, where one is needed.** An ad with another company's code [waits for consent](docs/consent.md).
 - **Answers.** Readers can ask why they see an ad, report it or hide its sponsor. Political ads carry a label and a public notice.
 
@@ -86,7 +86,8 @@ You can look at all of this before you install anything.
 
 - **[The playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days: two competitors, a whole page, a goal, and readers who say no to other companies. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
 - **[Every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, on a light page and a dark one.
-- **[The tour](docs/tour.md).** Eleven screens of a real server follow one made-up sponsor from the first word to the renewal.
+- **[The tour](https://webmultipliers.github.io/emdash-flight-server/tour).** One made-up booking from the offer to the invoice, on the pages the server makes for it.
+- **[One sponsor, screen by screen](docs/tour.md).** Another made-up story, in eleven pictures of a real server, from the first word to the renewal.
 - **[What can never happen](docs/never.md).** The promises a server keeps, each with the test that tries to break it.
 - **[What runs on every change](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml).** The tests, a count of 1,000 showings that has to come out exactly, a pause that has to work at once, and an accessibility check of every kind of ad. A change that fails one isn't released.
 - **[What hasn't been proven yet](#what-hasnt-been-proven-yet)**, below.
@@ -123,24 +124,24 @@ The software is free, and Cloudflare bills you for what it uses. The free plan r
 
 ## What it doesn't do
 
-- **Your books and your tax.** It writes [invoices](docs/accounting.md) and files for your accounting program, but works out no tax, and doesn't make the official electronic invoices that some countries ask for. Money goes to your own Stripe account and never passes through this software.
+- **Your bookkeeping and your taxes.** It writes [invoices](docs/accounting.md) and files for your accounting program, but works out no tax, and doesn't make the official electronic invoices that some countries ask for. Money goes to your own Stripe account and never passes through this software.
 - **Ad networks and exchanges.** It connects to none, and you book every ad yourself. You can paste another company's tag as an HTML ad, and let it have [what nobody bought](docs/selling.md#when-nobody-bought-a-place).
-- **Limits for each reader**, such as three times a day. That needs a cookie.
-- **Very large inventories.** It is made for direct sponsors, and was tested with 10,000 sponsors, orders and ads on one server.
+- **Showing one reader an ad only so many times**, such as three times a day. That needs a cookie.
+- **Websites with an enormous number of ads.** It is made for direct sponsors, and was tested with 10,000 sponsors, orders and ads on one server.
 - **Catching every bot.** It leaves out those that say what they are. One that calls itself a browser is counted as a reader. Reports say how many showings came from networks of hosting companies, where most such programs run. It is "at least" that many, because no list of those is complete. With [emails](docs/emails.md) on, you hear when a placement suddenly gets far more traffic than usual.
 - **An admin in your language.** It is in English. What your sponsors read can be in [English, Spanish or Arabic](docs/selling.md#speak-your-sponsors-language).
 
 ## What hasn't been proven yet
 
-This is a young project: its first release was in December 2026. Its rules, limits and screens have automated tests, and it runs ads on a live website. As far as we know, these haven't been tried for real yet:
+This is a young project: its first release was in December 2026. Its rules, limits and screens have automated tests, and it runs ads on its owner's own website. As far as we know, these haven't been tried for real yet:
 
-- setting it up with the Deploy button from brand-new Cloudflare and GitHub accounts ([#27](https://github.com/webmultipliers/emdash-flight-server/issues/27)), and an update arriving in such a copy;
-- sending its emails through Cloudflare;
-- taking a live payment, with real money;
-- connecting an AI app other than Claude and OpenAI's Codex, though any that speaks MCP should work;
-- importing its files into QuickBooks Online or Xero;
-- [ads in emails](docs/email-ads.md), in a real inbox;
-- [bringing records](docs/importing.md) from a real Google Ad Manager or Paved account, and loading its file for leaving into a running Revive Adserver.
+- **Installing it from brand-new accounts** at Cloudflare and GitHub, with the Deploy button ([#27](https://github.com/webmultipliers/emdash-flight-server/issues/27)), and an update arriving in such a copy.
+- **Sending its emails through Cloudflare.**
+- **Taking a payment with real money.** Payments were tried in tests, against a stand-in for Stripe.
+- **AI apps other than Claude and OpenAI's Codex**, though any that speaks MCP should work.
+- **Loading its files into QuickBooks Online or Xero.**
+- **Ads in emails, in a real inbox.** [What was tried instead](docs/email-ads.md).
+- **Importing from a real Google Ad Manager or Paved account**, and loading its file for leaving into a running Revive Adserver. [What comes, and what doesn't](docs/importing.md).
 
 Some newer features were looked at only in Chromium, the browser behind Chrome and Edge. If you try one of these, [tell us how it went](https://github.com/webmultipliers/emdash-flight-server/issues).
 
@@ -152,7 +153,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. All of it is also on 
 | --- | --- |
 | **Start** | |
 | Go from nothing to a sold ad, with pictures and without code | [From nothing to a sold ad](docs/start.md) |
-| See its screens before you install anything | [A tour of one sponsor](docs/tour.md) |
+| See its screens before you install anything | [One sponsor, screen by screen](docs/tour.md) |
 | Decide between this and another product | [Compared with others](docs/compare.md) |
 | See which rules are held by a test | [What can never happen](docs/never.md) |
 | Know what it costs, and how much it can take | [Costs and limits](docs/costs.md) |

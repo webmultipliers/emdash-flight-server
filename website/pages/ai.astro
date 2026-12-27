@@ -38,9 +38,10 @@ const SAID: [string, string[]][] = [
 		<div>
 			<h1 id="ai">Run your ad server by asking</h1>
 			<p class="lead">
-				Connect the AI you already use to your server, and say what you want: why an ad isn’t showing, what is free in May, a draft for the sponsor who just called. It works on your real records, with {count} tools that do nearly everything the admin does.
+				Connect the AI you already use to your server, and say what you want: why an ad isn’t showing, what is free in May, a draft for the sponsor who just called. It works on your real records, and can do nearly everything you can do in the admin.
 			</p>
-			<p class="small">It is an MCP server, an open standard. <a href={guide("ai#connect-it")}>Claude, ChatGPT, Codex, Cursor and others connect to it</a>.</p>
+			<p>It drafts bookings and answers questions. It can’t reach your keys or your Stripe account, and it doesn’t choose which ad a reader sees.</p>
+			<p class="small">Apps connect to it through MCP, an open standard that AI apps share. <a href={guide("ai#connect-it")}>Claude, ChatGPT, Codex, Cursor and others connect to it</a>.</p>
 			<p class="actions">
 				<a class="main" href={guide("ai")}>Connect yours</a>
 				<a href="#talk">Read a conversation</a>
@@ -57,7 +58,7 @@ const SAID: [string, string[]][] = [
 		<div class="head">
 			<h2 id="talk-title">Two days at {facts.site}</h2>
 			<p>
-				The website is made up, and we wrote the questions and the AI’s sentences. The answers behind them are real: the server’s own tools gave them while this page was built. Open one to see it.
+				The website is made up, and we wrote the questions and the AI’s sentences. The numbers in them are real answers: the server’s own tools gave them while this page was built. Open a line such as “report” to see exactly what was asked and answered.
 			</p>
 		</div>
 		{
@@ -68,7 +69,7 @@ const SAID: [string, string[]][] = [
 				</div>
 			))
 		}
-		<p class="small">It is the same week as in <a href={`${BASE}tour`}>the tour</a>, where you see the pages the server made of it.</p>
+		<p class="small">It is the same made-up week as in <a href={`${BASE}tour`}>the tour</a> and <a href={`${BASE}playground/`}>the playground</a>, with the same five bookings.</p>
 	</section>
 
 	<section class="band" aria-labelledby="say">
@@ -121,7 +122,7 @@ const SAID: [string, string[]][] = [
 			<li><strong><a href={guide("api")}>An API</a></strong> with {calls} of these tools as calls, for a program with a key that you give as little as it needs.</li>
 			<li><strong><a href={guide("ai#teach-it-how-you-work")}>A skill</a></strong> that teaches your AI how to run a server well: what to look at first, and what to ask before.</li>
 			<li><strong><a href={`${REPOSITORY}/blob/main/AGENTS.md`}>Notes for coding agents</a></strong> in the repository, for when you want yours to work differently: where things are, and which rules break things.</li>
-			<li><strong><a href={whole("llms.txt")}>llms.txt</a></strong>, which leads a language model to every guide. Give it to yours, and ask it about this project.</li>
+			<li><strong><a href={whole("llms.txt")}>A plain-text summary for AI apps</a></strong> (llms.txt), which leads yours to every guide. Give it the address, and ask it about this project.</li>
 		</ul>
 	</section>
 

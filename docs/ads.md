@@ -1,6 +1,6 @@
 # The kinds of ad
 
-What each kind of ad is good for, what it needs, and what you see of it afterwards. You choose the kind when you add a creative. A placement shows only the kinds that are ticked under **Kinds of ad** in its settings, and a new one starts with text ads and image ads, so tick a new kind there first.
+What each kind of ad is good for, what it needs, and what you see of it afterwards. You choose the kind when you write the ad. A placement shows only the kinds that are ticked under **Kinds of ad** in its settings, and a new one starts with text ads and image ads, so tick a new kind there first.
 
 **[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with the places they can go.
 
@@ -22,7 +22,7 @@ What each kind of ad is good for, what it needs, and what you see of it afterwar
 | **Banner** | A picture in a fixed size |
 | **HTML ad** | A small page of its own, in a frame |
 
-None of them sets a cookie. What each one costs in requests and database rows is in [Costs and limits](costs.md#what-each-kind-of-ad-uses).
+None of them sets a cookie for your readers. What each one costs in requests and database rows is in [Costs and limits](costs.md#what-each-kind-of-ad-uses).
 
 **What everyone can use.** Each kind has a list of what it needs so that someone who can't see it, or uses no mouse, gets as much of it as anyone. A picture needs a description, for example. An ad that lacks something can be saved, but doesn't run, and its screen says what is missing.
 

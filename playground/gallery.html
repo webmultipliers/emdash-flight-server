@@ -27,12 +27,11 @@
 			<details class="pages">
 				<summary>Menu</summary>
 				<nav aria-label="Website">
-					<a href="./">Playground</a>
-					<a href="./gallery" aria-current="page">Every ad</a>
-					<a href="../ai">With AI</a>
+					<a href="../tour">Tour</a>
+					<a href="./" aria-current="true">Playground</a>
 					<a href="../docs">Guides</a>
 					<a href="../docs/compare">Compare</a>
-					<a href="https://github.com/webmultipliers/emdash-flight-server">GitHub</a>
+					<a href="../docs/start">Install</a>
 				</nav>
 			</details>
 		</header>
@@ -42,7 +41,7 @@
 				<p class="lead">
 					Each one is live, drawn by the same script that websites load.
 				</p>
-				<p>None of them sets a cookie. Each works with a keyboard, and with a screen reader.</p>
+				<p>None of them sets a cookie for your readers. Each works with a keyboard, and with a screen reader.</p>
 				<noscript><p class="note">The ads are drawn in your browser, so this page needs JavaScript.</p></noscript>
 				<p class="made-up"><strong>Everything here is made up:</strong> the website, the sponsors and their ads. Nothing you press here is sent anywhere.</p>
 			</div>
@@ -71,13 +70,30 @@
 				<h2 id="own-title">Show them on your own website</h2>
 				<p>The server runs in your own Cloudflare account, and sponsors pay you directly.</p>
 				<p class="actions">
-					<a class="main" href="https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server">Deploy to Cloudflare</a>
+					<a class="main" href="../docs/start">Install your own</a>
 					<a href="./">Buy a made-up ad and watch who sees it</a>
 					<a href="../docs/ads">More about each kind</a>
 				</p>
 			</section>
 		</main>
-		<footer class="foot"><a href="../">What this is</a> <a href="../docs/start">Set up your own</a> <a href="../docs/changelog">What changed</a> <a href="https://github.com/webmultipliers/emdash-flight-server/issues">Ask or report something</a></footer>
+		<footer class="foot">
+			<div>
+				<p class="name">EmDash Flight Server</p>
+				<p>Free and open source, under the <a href="https://github.com/webmultipliers/emdash-flight-server/blob/main/LICENSE">MIT license</a>. This website sets no cookies and counts nobody.</p>
+			</div>
+			<nav aria-label="More">
+				<a href="../docs">All guides</a>
+				<a href="../docs/costs">What it costs</a>
+				<a href="../docs/readme#what-it-doesnt-do">What it won’t do</a>
+				<a href="../docs/readme#what-hasnt-been-proven-yet">What hasn’t been tried yet</a>
+				<a href="./gallery">Every kind of ad</a>
+				<a href="../ai">Run it with your AI</a>
+				<a href="../docs/changelog">What changed</a>
+				<a href="https://github.com/webmultipliers/emdash-flight-server">The code on GitHub</a>
+				<a href="https://github.com/webmultipliers/emdash-flight-server/issues">Ask or report something</a>
+				<a href="https://github.com/webmultipliers/emdash-flight-server/security/policy">Report a security problem</a>
+			</nav>
+		</footer>
 		<script type="module" src="./gallery.ts"></script>
 	</body>
 </html>

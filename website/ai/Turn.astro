@@ -13,7 +13,7 @@ const { turn, open = true } = Astro.props;
 <div class="turn">
 	<p class="you"><b>You</b> {turn.you}</p>
 	<div class="calls">
-		<p>{open ? "Your AI asked the server" : `Your AI asked the server ${turn.calls.length === 1 ? "one question" : `${turn.calls.length} questions`}, with tools that only read.`}</p>
+		<p>{open ? "Your AI asked the server" : "Your AI used the server’s own tools."}</p>
 		{
 			open &&
 				turn.calls.map(({ name, sent, answered, marked }) => (

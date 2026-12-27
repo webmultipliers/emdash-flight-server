@@ -1,91 +1,53 @@
 ---
 import Turn from "../ai/Turn.astro";
-import { booking, DAY, reader, result, rows } from "../day.ts";
+import { booking, DRAWN, ORDER, result } from "../day.ts";
 import Page from "../Page.astro";
-import { BASE, costs, missing, NAME, opening, REPOSITORY } from "../site.ts";
+import { BASE, costs, NAME, opening } from "../site.ts";
 import { tour } from "../tour/surfaces.ts";
 
-const asked = (await tour()).talk.find(({ key }) => key === "delivered");
-if (!asked) throw new Error("The conversation with an AI has no question about what was delivered any more, and the home page shows it.");
+const asked = (await tour()).talk.find(({ key }) => key === "renew");
+if (!asked) throw new Error("The conversation with an AI has no booking made as a draft any more, and the home page shows it.");
 const { picture } = opening();
 const { free, paid, more, until } = costs();
 const guide = (to: string) => `${BASE}docs/${to}`;
 /** Drawn as each is on a website. Every kind is in the gallery. */
 const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
-const FIRST = 411;
-const first = reader(FIRST);
 const most = Math.max(...result.days.map(({ served }) => served));
 ---
 
-<Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight is an ad server built with EmDash and Cloudflare. Sponsors pick a package and pay you directly, and what they bought decides which ad your readers see. Free and self-hosted." path="" live>
-	<noscript><style is:inline set:html="#squares, .switch, #another, .slide, #kinds-part { display: none !important; }" /></noscript>
+<Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight helps a small website sell its own ads. Sponsors pick a package and pay you directly. A free ad server built with EmDash and Cloudflare." path="" live>
+	<noscript><style is:inline set:html=".squares, #kinds-part { display: none !important; }" /></noscript>
 	<div>
 		<section class="band hero" aria-labelledby="claim">
 			<div class="claim">
 				<h1 id="claim">Sell sponsorships on your own website</h1>
 				<p class="lead">
-					Flight is an ad server built with EmDash and Cloudflare, for websites that sell their own sponsorships. It is free. A sponsor picks a package on your page, writes their ad and pays you. That booking decides which ad your readers see, and afterwards you can both check that they got what they bought.
+					Flight helps a small website sell its own ads. You decide what to offer and what to charge. A sponsor picks a package, sends you their ad, and pays you. Flight shows the right ad to your readers and keeps a record you can both check.
 				</p>
 				<p>
-					It is for publishers who know their sponsors: a local paper, a small magazine, a newsletter with a website. It runs in your own Cloudflare account, which makes it a self-hosted ad server. It sets no cookies for your readers and takes no cut of the sale.
+					There is no ad network in the middle taking a cut or deciding what runs. Your readers aren’t followed around the internet. The money goes straight to you, and the records stay in your own account.
 				</p>
 				<p class="actions">
 					<a class="main" href={`${BASE}tour`}>See one booking, start to finish</a>
 					<a href={`${BASE}playground/`}>Try it in your browser</a>
 				</p>
-				<p class="small"><a href={`${BASE}docs`}>Read the guides</a> or <a href={guide("start")}>install your own</a></p>
+				<p class="small"><a href={`${BASE}docs`}>Read the guides</a>, or <a href={guide("start")}>install your own</a></p>
 			</div>
 			<div class="squares">
 				<div class="bar">
-					<p><strong>1,000 readers, one place for an ad.</strong> Each square is one reader, in the color of the sponsor they saw.</p>
+					<p><strong>One ad spot, shared by several sponsors.</strong> Each square is a reader. The colors show roughly the split each sponsor paid for.</p>
 					<p class="switch" role="group" aria-label="Order of the squares">
 						<button type="button" id="came" aria-pressed="false">As they came</button>
 						<button type="button" id="sort" aria-pressed="true">By sponsor</button>
 					</p>
 				</div>
-				<canvas id="squares" role="img" aria-label="A thousand squares in five colors. Sorted, each color is as wide as the part of the views that sponsor got. The table below has the numbers.">
+				<canvas id="squares" role="img" aria-label={`A thousand squares in five colors, one for each sponsor and one for the website’s own ad, as wide as what each paid for: ${ORDER.map((id) => `${DRAWN.names[id - 1]} ${[...DRAWN.saw].filter((one) => one === String(id)).length}`).join(", ")}.`}>
 				</canvas>
-				<div class="saw">
-					<p><span role="status">Reader <span id="whose">{FIRST}</span> saw <strong id="saw">{first.sponsor}</strong>.</span> <a href="#one">See why</a></p>
-					<button type="button" id="another">Show me another reader</button>
-				</div>
-				<table class="key">
-					<thead><tr><th scope="col">Sponsor</th><th scope="col">Bought</th><th scope="col">Got</th><th scope="col">Readers of 1,000</th></tr></thead>
-					<tbody>
-						{rows.map(({ id, name, bought, got, mine }) => <tr class={`tone-${id}`}><th scope="row">{name}</th><td>{bought}</td><td>{got}</td><td>{mine}</td></tr>)}
-					</tbody>
-				</table>
-			</div>
-		</section>
-
-		<section class="band one" aria-labelledby="one">
-			<div>
-				<h2 id="one">Why did they see that ad?</h2>
-				<p>
-					The server looks at who bought this page, at this hour, on this device. Then it draws, by the shares that were sold. So a week lands close to each share, not exactly on it. The check afterwards says how close.
-				</p>
-				<label class="slide"><span id="reader">Reader {FIRST}, {first.when}</span><input type="range" id="which" min="1" max="1000" value={FIRST} aria-label="Reader of the day" /></label>
-				<p class="small">Everything in this example is made up. The decisions aren’t: the server’s own code made them.</p>
-			</div>
-			<div class="paper">
-				<p class="masthead">The Daily Loaf</p>
-				<h3 id="title">{first.title}</h3>
-				<i></i><i></i>
-				<div id="ad" class={`ad tone-${first.winner}`}>
-					<small>Sponsored</small>
-					<p><strong id="sponsor">{first.words.sponsored}</strong> <span id="desc">{first.words.desc}</span> <u id="cta">{first.words.ctatext}</u></p>
-				</div>
-				<i></i><i></i><i></i>
-			</div>
-			<div>
-				<p id="said" class="said">{first.sponsor} was drawn, with {first.part} of the chances.</p>
-				<ul id="chances" class="chances">
-					{first.chances.map(({ id, name, part, why }) => <li class:list={[`tone-${id}`, { won: id === first.winner }]}><span>{name}</span><b>{part}</b><span class="line"><i style={`width:${part}`} /></span><small>{id === first.winner ? "Drawn" : why}</small></li>)}
-				</ul>
+				<p id="saw" class="saw">A day on The Daily Loaf, a made-up website.</p>
 			</div>
 		</section>
 	</div>
-	<script is:inline type="application/json" id="data" set:html={JSON.stringify(DAY)} />
+	<script is:inline type="application/json" id="data" set:html={JSON.stringify(DRAWN)} />
 
 	<section class="band story" aria-labelledby="story">
 		<h2 id="story">How a sponsorship works</h2>
@@ -93,10 +55,8 @@ const most = Math.max(...result.days.map(({ served }) => served));
 			<li id="sell">
 				<h3>You say what you sell</h3>
 				<div>
-					<p>
-						A package is a share of the views for some days, such as a quarter of the views in articles for a week. You set the price. The page that sponsors see is made from your records, so it never shows an old price or a week that is taken.
-					</p>
-					<p class="see"><a href={`${BASE}tour/offer`}>See the offer in the tour</a><a href={guide("selling")}>Guide: selling to sponsors</a></p>
+					<p>For example, a quarter of the ad views in your articles for a week, for {booking.total.replace(/\.00$/, "")}. You set the price, and sponsors always see the current offer, never an old price or a week that is already taken.</p>
+					<p class="see"><a href={`${BASE}tour/offer`}>See the offer in the tour</a></p>
 				</div>
 				<div class="order tone-1">
 					<p class="of">Advertise on The Daily Loaf</p>
@@ -112,35 +72,29 @@ const most = Math.max(...result.days.map(({ served }) => served));
 			<li id="ask">
 				<h3>A sponsor asks</h3>
 				<div>
-					<p>They pick a package, write their ad, and see it on your website before they send it. They need no account. Asking books nothing until you say yes.</p>
-					<p class="see"><a href={`${BASE}tour/ask`}>See the request in the tour</a><a href={guide("bookings")}>Guide: running a booking</a></p>
+					<p>They pick a package and send you their ad. You can say yes, say no, or talk it over first.</p>
+					<p class="see"><a href={`${BASE}tour/ask`}>See the request in the tour</a></p>
 				</div>
 			</li>
 			<li id="agree-and-pay">
 				<h3>You agree, and they pay you</h3>
 				<div>
-					<p>
-						The agreed words are written down once and kept exactly. The money goes into your own Stripe account, and the server never touches it. An ad you approved runs on its days even if the sponsor pays an invoice later, unless you chose to wait for the money.
-					</p>
-					<p class="see"><a href={`${BASE}tour/agree`}>See the agreement in the tour</a><a href={guide("payments")}>Guide: taking payments</a></p>
+					<p>The agreement is written down once, exactly as agreed. Their payment goes into your own Stripe account. Flight never touches the money.</p>
+					<p class="see"><a href={`${BASE}tour/agree`}>See the agreement in the tour</a></p>
 				</div>
 			</li>
 			<li id="run">
 				<h3>Readers see one ad</h3>
 				<div>
-					<p>
-						Your page asks your server, and the server answers with the ad that was drawn. It counts how often each was shown, seen and clicked. It keeps nothing about who the reader is.
-					</p>
-					<p class="see"><a href={`${BASE}tour/read`}>See the reader’s page in the tour</a><a href={guide("privacy")}>Guide: privacy</a></p>
+					<p>When someone opens a page, Flight picks among the sponsors who bought that spot. Nobody is tracked to make the choice.</p>
+					<p class="see"><a href={`${BASE}tour/read`}>See the reader’s page in the tour</a></p>
 				</div>
 			</li>
 			<li id="prove">
 				<h3>You can both check</h3>
 				<div>
-					<p>
-						{booking.words.sponsored} bought {result.sold} of the views for a week and got {result.got}: {result.served} of {result.asked}. Neither side has to trust the other’s spreadsheet. If a booking falls short, the server says why and suggests a credit. Then come the invoice and the next booking.
-					</p>
-					<p class="see"><a href={`${BASE}tour/prove`}>See the results in the tour</a><a href={guide("bookings#did-they-get-what-they-bought")}>Guide: did they get it?</a></p>
+					<p>Afterwards, you and the sponsor can see how often the ad was shown, seen, and clicked. If it fell short of what was sold, Flight says so and suggests a fair credit.</p>
+					<p class="see"><a href={`${BASE}tour/prove`}>See the results in the tour</a></p>
 				</div>
 				<div class="proof">
 					<p class="verdict">{result.verdict}</p>
@@ -152,7 +106,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 					<ol class="week" aria-label="How often it was shown on each day">
 						{result.days.map(({ day, served, seen }) => <li><b>{served}</b><span style={`height:${(served / most) * 6}rem`}><i style={`height:${(seen / served) * 100}%`} /></span>{day}</li>)}
 					</ol>
-					<p class="small">The dark part was seen: half of the ad in view, for a second.</p>
+					<p class="small">One made-up week. The dark part is how often the ad was seen, not just shown.</p>
 				</div>
 			</li>
 		</ol>
@@ -160,7 +114,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 
 	<section class="band try" aria-labelledby="try">
 		<h2 id="try">Every kind of ad</h2>
-		<p>Pictures, coupons, polls, films and more. <a href={`${BASE}playground/gallery`}>Look at each one, live</a></p>
+		<p>Pictures, coupons, polls, short films, and plain text. <a href={`${BASE}playground/gallery`}>Look at each one, live</a></p>
 		<div id="kinds-part">
 			<div id="ads" class="wall" tabindex="0" role="group" aria-label="Three kinds of ad, live">
 				{
@@ -177,71 +131,64 @@ const most = Math.max(...result.days.map(({ served }) => served));
 
 	<section class="band desk" aria-labelledby="desk">
 		<h2 id="desk">You run it from one place</h2>
+		<p>One screen shows what is running, what ends soon, and what needs your attention. Sponsors get their own simple page for packages and sending you their ad.</p>
 		<div class="screens">
 			<figure>
 				<img src={picture} width="2040" height="1422" loading="lazy" alt="The Overview: what is live, what ends soon and what was counted on each day, with made-up sponsors" />
-				<figcaption>What you see: what is live, what ends soon, what needs you.</figcaption>
+				<figcaption>What you see.</figcaption>
 			</figure>
 			<figure>
 				<div class="glimpse"><iframe src={`${BASE}tour/surfaces/shop`} title="The page where a sponsor picks a package, a first day and writes their ad" loading="lazy" tabindex="-1" /></div>
-				<figcaption>What a sponsor sees: your packages, and a form for their ad. <a href={`${BASE}tour/ask`}>Look closer</a></figcaption>
+				<figcaption>What a sponsor sees. <a href={`${BASE}tour/ask`}>Look closer</a></figcaption>
 			</figure>
 		</div>
 		<ul class="links three">
-			<li><strong>Works on any website.</strong> Paste one script, then click the place for the ad on your own page. <a href={guide("wordpress")}>WordPress</a>, <a href={guide("ghost-and-emdash")}>Ghost</a>, <a href={guide("implementation")}>anything else</a></li>
-			<li><strong>Works in newsletters.</strong> Picture ads only, chosen when the email is opened. <a href={guide("email-ads")}>Ads in your emails</a></li>
-			<li><strong>Fits the page, not the person.</strong> Choose by page, topic, place, device and hour. <a href={guide("implementation#who-a-flight-can-be-for")}>Who an ad can be for</a></li>
-			<li><strong>Fills what nobody bought</strong> with your own ads or an “Advertise here”. <a href={guide("selling#when-nobody-bought-a-place")}>What fills it</a></li>
-			<li><strong>Works for a team.</strong> Each person has a job, and a log says who changed what. <a href={guide("admin#letting-others-in")}>Let others in</a></li>
-			<li><strong>Lets you leave.</strong> Bring your bookings from a spreadsheet or another ad server, and take them with you again. <a href={guide("importing")}>Importing</a></li>
+			<li><strong>Works on any website.</strong> Paste one small piece of code, then click the spot where ads should go. <a href={guide("wordpress")}>WordPress</a>, <a href={guide("ghost-and-emdash")}>Ghost</a>, or <a href={guide("implementation")}>anything else</a>.</li>
+			<li><strong>Works in newsletters too.</strong> Picture ads, chosen when the email is opened. <a href={guide("email-ads")}>Ads in your emails</a></li>
+			<li><strong>Chosen by the page, not the person.</strong> You can aim an ad at a section, a topic, a place, a device, or a time of day, without following readers around. The trade-off: the same reader may see the same ad more than once. <a href={guide("implementation#who-a-flight-can-be-for")}>Aim an ad</a></li>
+			<li><strong>Never an empty spot.</strong> Unsold space shows your own ad, or an “Advertise here” message. <a href={guide("selling#when-nobody-bought-a-place")}>Fill unsold space</a></li>
+			<li><strong>Works for a small team.</strong> Everyone gets their own login and job, and a log shows who changed what. <a href={guide("admin#letting-others-in")}>Let others in</a></li>
+			<li><strong>You can leave.</strong> Bring bookings in from a spreadsheet or another ad server, and take them with you if you go. <a href={guide("importing")}>Move your bookings</a></li>
 		</ul>
 	</section>
 
 	<section class="band costs" aria-labelledby="costs">
-		<div class="head">
-			<h2 id="costs">What it costs to run</h2>
-			<p>The software is free. Cloudflare bills you for what it uses, and nobody takes a part of what your sponsors pay you. <a href={guide("costs")}>What was measured, and how to set a limit</a></p>
+		<div class="head top-of">
+			<h2 id="costs">What it costs</h2>
+			<div>
+				<p class="lead">Most small websites pay nothing. The free plan covers about {free} ads a day.</p>
+				<p>
+					Bigger sites pay $5 a month for about {paid} ads a month, then about {more} for each extra million that month, up to about {until}. Flight itself is free, and it takes no cut of what sponsors pay you.
+				</p>
+				<p><a href={guide("costs")}>How the costs work</a></p>
+			</div>
 		</div>
-		<dl>
-			<div><dt>Free plan</dt><dd>$0</dd><dd>for about {free} ads a day</dd></div>
-			<div><dt>Paid plan</dt><dd>$5</dd><dd>a month, for about {paid} ads a month</dd></div>
-			<div><dt>After that</dt><dd>{more}</dd><dd>for another million that month, up to about {until}</dd></div>
-		</dl>
 	</section>
 
 	<section class="band asking" aria-labelledby="asking">
 		<div>
 			<h2 id="asking">Or just ask</h2>
 			<p>
-				Connect the AI app you already use, such as Claude or ChatGPT. It can find out why an ad isn’t showing, say which weeks are free, or draft a booking.
+				Connect the AI app you already use, like Claude or ChatGPT, and ask it plain questions: Why isn’t this ad showing? Which weeks are free? Did everyone get what they bought last week?
 			</p>
-			<p>It books drafts. What puts an ad live is marked, so that your app can ask you first. It can’t reach your keys or your Stripe account, and no AI decides which ad a reader sees.</p>
+			<p>It can prepare a booking, but only as a draft, and a draft never goes live by itself. It can’t reach your payment account, and no AI decides which ad a reader sees.</p>
 			<p class="actions"><a class="main" href={`${BASE}ai`}>Read a whole conversation</a><a href={guide("ai")}>Connect yours</a></p>
 		</div>
 		<div>
 			<Turn turn={asked} open={false} />
-			<p class="small">We wrote the sentences. The numbers are what the server answered about the made-up week.</p>
-		</div>
-	</section>
-
-	<section class="band honest" id="wont" aria-labelledby="honest">
-		<h2 id="honest">What it won’t do</h2>
-		<ul>{missing().map((one) => <li>{one}</li>)}</ul>
-		<div>
-			<p><a href={guide("readme#what-it-doesnt-do")}>Each of these, explained</a></p>
-			<p>When Sponsy, Broadstreet or Revive is the better choice, <a href={guide("compare")}>this page says so</a>.</p>
+			<p class="small">The same made-up sponsor. The days and the price are the server’s own answer.</p>
 		</div>
 	</section>
 
 	<section class="band own" aria-labelledby="own">
 		<h2 id="own">Put a sold ad on your website</h2>
 		<div>
-			<p>You need a Cloudflare account and a GitHub account, both free to try, and a way to paste one script into your website. The guide has pictures and needs no code.</p>
 			<p class="actions">
 				<a class="main" href={guide("start")}>Install your own</a>
+				<a href={`${BASE}tour`}>See one booking first</a>
 				<a href={`${BASE}docs`}>Read the guides</a>
-				<a href={`${REPOSITORY}/issues`}>Ask a question on GitHub</a>
 			</p>
+			<p>Built for FreeWP.com and shared for any small website that sells its own sponsorships.</p>
 		</div>
 	</section>
 </Page>

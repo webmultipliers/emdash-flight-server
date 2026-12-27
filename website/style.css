@@ -296,162 +296,21 @@ figcaption {
 	cursor: crosshair;
 }
 .saw {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem 1.5rem;
-	align-items: center;
-	justify-content: space-between;
-	min-height: 3.1rem;
+	min-height: 1.6em;
 	margin: 0.6rem 0 0;
-}
-.saw p {
-	margin: 0;
-}
-.saw button {
-	min-height: 2.75rem;
-	padding: 0 0.9rem;
-	border: 2px solid var(--ink);
-	border-radius: 0.3rem;
-	background: none;
-	color: inherit;
-	font: inherit;
-	font-size: 0.9375rem;
-	font-weight: 650;
-	cursor: pointer;
-}
-.key {
-	width: 100%;
-	margin-top: 0.75rem;
-	border-collapse: collapse;
-	font-size: 0.9375rem;
-}
-.key :is(th, td) {
-	padding: 0.32rem 0.75rem 0.32rem 0;
-	vertical-align: top;
-	text-align: left;
-}
-.key :is(th, td):last-child {
-	padding-right: 0;
-	text-align: right;
-}
-.key thead th {
 	color: var(--soft);
-	font-weight: 500;
 }
-.key tbody th {
-	position: relative;
-	padding-left: 1.4rem;
+.saw[class*="tone-"] {
+	color: inherit;
 	font-weight: 700;
 }
-.key tbody th::before {
-	position: absolute;
-	top: 0.6rem;
-	left: 0;
+.saw[class*="tone-"]::before {
+	display: inline-block;
 	width: 0.85rem;
 	height: 0.85rem;
+	margin-right: 0.55rem;
 	background: var(--tone);
 	content: "";
-}
-.key td:last-child {
-	font-weight: 700;
-}
-
-.one {
-	display: grid;
-	gap: 2.5rem 3.5rem;
-	background: var(--quiet);
-}
-.one h2 {
-	font-size: clamp(1.6rem, 2.6vw, 2.1rem);
-}
-.slide {
-	display: block;
-	margin: 1.5rem 0;
-	font-weight: 700;
-}
-.slide input {
-	display: block;
-	width: 100%;
-	height: 2rem;
-	margin: 0.25rem 0 0;
-	accent-color: var(--ink);
-}
-.paper {
-	align-self: start;
-	padding: 1.25rem 1.5rem 1.75rem;
-	background: light-dark(#fffaf2, #1d1712);
-	box-shadow: 0 1.25rem 2.5rem -1.25rem #0005;
-	color: light-dark(#33261b, #efe4d6);
-}
-.paper .masthead {
-	margin: 0 0 1rem;
-	padding-bottom: 0.5rem;
-	border-bottom: 3px double currentcolor;
-	font:
-		1.15rem Georgia,
-		serif;
-	text-align: center;
-}
-.paper h3 {
-	margin: 0 0 0.9rem;
-	font:
-		700 1.6rem/1.15 Georgia,
-		serif;
-}
-.paper > i {
-	display: block;
-	height: 0.55rem;
-	margin: 0.6rem 0;
-	background: light-dark(#eadfcd, #3a2f26);
-}
-.paper > i:nth-of-type(3n) {
-	width: 62%;
-}
-.ad {
-	min-height: 7.25rem;
-	margin: 1.1rem 0;
-	padding: 0.7rem 1rem 0.9rem;
-	border: 2px solid var(--tone);
-	border-left-width: 0.75rem;
-	background: light-dark(#fff, #14100c);
-}
-.ad p {
-	margin: 0.15rem 0 0;
-	line-height: 1.4;
-}
-.said {
-	min-height: 3.1em;
-	font-size: 1.1rem;
-	font-weight: 700;
-}
-.chances {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-.chances li {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 0 1rem;
-	min-height: 3.6rem;
-	padding: 0.2rem 0;
-}
-.chances .won span:first-child {
-	font-weight: 750;
-}
-li > .line {
-	grid-column: 1 / -1;
-	height: 0.6rem;
-	background: var(--line);
-}
-li > .line i {
-	display: block;
-	height: 100%;
-	background: var(--tone);
-}
-.chances small {
-	grid-column: 1 / -1;
-	font-size: 0.875rem;
 }
 
 /* Selling. */
@@ -905,27 +764,6 @@ li > .line i {
 	margin-top: 2.5rem;
 }
 
-.costs dl {
-	display: grid;
-	gap: 1.25rem 3rem;
-	margin: 0;
-}
-.costs dl div {
-	padding-top: 0.75rem;
-	border-top: 0.5rem solid var(--tone-4);
-}
-.costs dt {
-	font-weight: 700;
-}
-.costs dd {
-	margin: 0;
-}
-.costs dd:nth-of-type(1) {
-	font-size: clamp(3rem, 8vw, 5.5rem);
-	font-weight: 800;
-	line-height: 1.1;
-	letter-spacing: -0.05em;
-}
 .honest {
 	display: grid;
 	gap: 1.5rem 4rem;
@@ -977,7 +815,6 @@ li > .line i {
 		max-width: 34rem;
 	}
 	.head,
-	.one,
 	.honest,
 	.own {
 		grid-template-columns: 1fr 1fr;
@@ -985,10 +822,12 @@ li > .line i {
 	.head {
 		align-items: end;
 	}
-	.head :is(h2, p) {
+	.top-of {
+		align-items: start;
+	}
+	.head > :is(h2, p) {
 		margin: 0;
 	}
-	.one > :first-child,
 	.honest > h2 {
 		grid-column: 1 / -1;
 	}
@@ -996,9 +835,6 @@ li > .line i {
 		display: grid;
 		grid-template-columns: repeat(2, 1fr);
 		gap: 0 3rem;
-	}
-	.costs dl {
-		grid-template-columns: repeat(3, 1fr);
 	}
 }
 @media (min-width: 64rem) {
@@ -1019,11 +855,9 @@ li > .line i {
 	.claim {
 		padding-top: 2.5rem;
 	}
-	.one,
 	.honest {
 		grid-template-columns: 1fr 1fr 1fr;
 	}
-	.one > :first-child,
 	.honest > h2 {
 		grid-column: auto;
 	}

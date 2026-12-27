@@ -9,7 +9,7 @@ import type { Reason } from "../src/flight/engine.ts";
 import { priceIn } from "../src/flight/orders.ts";
 import { percent } from "../src/flight/report.ts";
 import { WHY } from "../src/flight/screens/test.ts";
-import { auditOf, countDay, decided, FIRST, PACKAGES, PAGES, priceOf, READERS, readersOf, storyOf, YOU } from "../playground/story.ts";
+import { auditOf, countDay, decided, FIRST, PACKAGES, priceOf, READERS, readersOf, storyOf, YOU } from "../playground/story.ts";
 
 const story = storyOf(FIRST);
 const [day] = story.days;
@@ -41,15 +41,15 @@ const readers = readersOf(day).map((reader) => {
 
 /** The sponsors in the order of the squares, by how much they bought. */
 export const ORDER = [2, 1, 3, 4, 5];
-/** What the page's script gets. */
+/** The day, for the pictures in the guides. */
 export const DAY = {
 	readers,
 	splits,
 	order: ORDER,
 	names: NAMES,
-	ads: ads.map(({ words }) => words),
-	pages: Object.values(PAGES).map(({ title, says }) => ({ title, says })),
 };
+/** What the page's script gets: the number of the sponsor each reader saw, one after the other, the order of the colors, and the names. */
+export const DRAWN = { saw: readers.map(([winner]) => winner).join(""), order: ORDER, names: NAMES.with(-1, "The website’s own ad") };
 
 /** How many of the thousand opened a recipe. */
 const RECIPES = readers.filter(([, , , page]) => page === 0).length;
@@ -67,20 +67,6 @@ const everyone = story.sponsors.map(({ id, name }, at) => {
 	};
 });
 export const rows = ORDER.map((id) => everyone[id - 1]);
-/** One reader as the page says it before its script runs: what they saw, and what each sponsor's chance was. */
-export function reader(number: number) {
-	const [winner, ad, minute, page, device, split] = readers[number - 1];
-	return {
-		winner,
-		sponsor: NAMES[winner - 1],
-		words: ads[ad].words,
-		title: Object.values(PAGES)[page].title,
-		when: `at ${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}, on a ${device ? "computer" : "phone"}`,
-		part: splits[split][winner - 1].part,
-		chances: ORDER.map((id) => ({ id, name: NAMES[id - 1], ...splits[split][id - 1] })),
-	};
-}
-
 const price = priceOf(FIRST);
 /** The visitor's booking, as the page for sponsors says it. */
 export const booking = {

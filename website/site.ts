@@ -76,14 +76,10 @@ export function costs() {
 	return {
 		free: find(/about ([\d,]+) ads a day/),
 		paid: find(/about ([\d.]+ million) ads a month/),
-		more: find(/another million cost about (\$[\d.]+\d)/),
+		more: `${Math.round(Number(find(/another million cost about \$([\d.]+\d)/)) * 100)} cents`,
 		until: find(/From about ([\d.]+ million) a month/),
 	};
 }
-
-/** What the README says it doesn't do, each in its first words. */
-export const missing = (): string[] =>
-	[...part("what-it-doesnt-do").matchAll(/<li>\s*(?:<p>)?<strong>(.*?)<\/strong>/gs)].map(([, said]) => plain(said).replace(/\.$/, ""));
 
 /** The guides by what someone came to do. One that no group names is in the last. */
 const GROUPS: [string, string[]][] = [

@@ -4,7 +4,7 @@ Each claim made in public, on the website, in the README or on GitHub. "Explaine
 
 | Claim | Explained in | Shown by | Say with it |
 | --- | --- | --- | --- |
-| What was sold decides which ad shows | `docs/never.md` | `engine.ts`, and the tests that `docs/never.md` names; the home page's 1,000 readers are drawn by it | Shares are drawn, so a week lands close to one and not exactly on it |
+| What was sold decides which ad shows | `docs/never.md` | `engine.ts`, and the tests that `docs/never.md` names; the home page's squares are drawn by it | Shares are drawn, so a week lands close to one and not exactly on it |
 | A share is of something | `docs/selling.md` | `audit.ts` | Always name of what: all views, or the views on recipe pages |
 | It sets no cookies for readers and keeps no profiles | `docs/privacy.md` | `docs/privacy.md` lists all that is kept | "For your readers": whoever signs in gets a cookie |
 | Both sides can check what was got | `docs/bookings.md` | The sponsor's results, and the tour's sixth stop | For ads on some pages only, such as recipes, the server can't always tell |
@@ -18,7 +18,7 @@ Each claim made in public, on the website, in the README or on GitHub. "Explaine
 | You can install it without code | `docs/start.md` | A server was set up this way | It needs a Cloudflare and a GitHub account |
 | Bring bookings from another ad server, and leave again | `docs/importing.md` | Tests with files made from the programs' documentation | Which parts of each come, and which don't |
 | Files for QuickBooks Online and Xero | `docs/accounting.md` | Tests of the files | Import one small month first |
-| Works with any AI app that speaks MCP | `docs/ai.md` | Tried with Claude and OpenAI's Codex | Name more than one app. Whether an app asks before it acts is up to the app |
+| Works with any AI app that speaks MCP | `docs/ai.md` | Tried with Claude and OpenAI's Codex | Name more than one app. Whether an app asks before it acts is up to the app, so say that a draft never goes live by itself, not that nothing goes live without a yes |
 | No AI chooses an ad | `docs/ai.md` | `engine.ts` calls nothing | |
 | It is better or worse than another program | `docs/compare.md` | Each program's own pages, on the date that page gives | Link to it and don't repeat its rows |
 

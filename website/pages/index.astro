@@ -22,10 +22,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 			<div class="claim">
 				<h1 id="claim">Sell sponsorships on your own website</h1>
 				<p class="lead">
-					Flight helps a small website sell its own ads. You decide what to offer and what to charge. A sponsor picks a package, sends you their ad, and pays you. Flight shows the right ad to your readers and keeps a record you can both check.
-				</p>
-				<p>
-					There is no ad network in the middle taking a cut or deciding what runs. Your readers aren’t followed around the internet. The money goes straight to you, and the records stay in your own account.
+					You set the price, sponsors pay you directly, and Flight shows their ads. No ad network takes a cut or follows your readers around.
 				</p>
 				<p class="actions">
 					<a class="main" href={`${BASE}tour`}>See one booking, start to finish</a>
@@ -35,7 +32,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 			</div>
 			<div class="squares">
 				<div class="bar">
-					<p><strong>One ad spot, shared by several sponsors.</strong> Each square is a reader. The colors show roughly the split each sponsor paid for.</p>
+					<p><strong>One ad spot, shared by several sponsors.</strong> Each square is a reader.</p>
 					<p class="switch" role="group" aria-label="Order of the squares">
 						<button type="button" id="came" aria-pressed="false">As they came</button>
 						<button type="button" id="sort" aria-pressed="true">By sponsor</button>

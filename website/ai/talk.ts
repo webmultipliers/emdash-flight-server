@@ -82,8 +82,8 @@ export async function onThursday(desk: Desk, placement: number): Promise<Turn[]>
 	];
 }
 
-/** Monday morning, when the week is over: what was delivered, what else could have been sold, and the next week. */
-export async function onMonday(desk: Desk, placement: number, order: number, week: [string, string]): Promise<Turn[]> {
+/** Monday morning, when the week is over: what was delivered, and the next week. */
+export async function onMonday(desk: Desk, order: number, week: [string, string]): Promise<Turn[]> {
 	const when = "Monday, 9 AM";
 	const turns: Turn[] = [];
 
@@ -113,28 +113,6 @@ export async function onMonday(desk: Desk, placement: number, order: number, wee
 		calls: checked.calls,
 		says: `${list(kept.map(([name]) => name))} did. For Copper Kettle I can’t tell you: they bought part of the recipe pages, and the server counts requests for a whole place, not for each page.`,
 		table: { head: ["Sponsor", "Sold", "Got, of all views", "Result"], rows },
-	});
-
-	const tried = asker(desk);
-	const flight = report.sold_and_served.bookings.find((one: Answer) => one.order_id === order).flight_id;
-	const { bookings, day } = await tried.call(
-		"try_change",
-		{ placement_id: placement, day: "2027-03-12", flight_id: flight, voice: 50 },
-		({ day: of, bookings: all }) => ({
-			day: of,
-			bookings: all.map(({ sponsor, by_the_rules, would_have }: Answer) => ({ sponsor, by_the_rules, would_have })),
-		}),
-	);
-	const of = (name: string) => bookings.find((one: Answer) => one.sponsor === name);
-	const [acme, mill, rye] = [of("Acme Tools"), of("Millbrook Flour"), of("Rye & Sons")];
-	sure(acme.would_have === "50%" && Number.parseFloat(mill.would_have) < Number.parseFloat(mill.by_the_rules) / 2, "Millbrook Flour loses most of its part");
-	sure(rye.would_have === rye.by_the_rules, "Rye & Sons keeps its part");
-	turns.push({
-		key: "what-if",
-		when,
-		you: "What if I had sold Acme half of it instead of a quarter?",
-		calls: tried.calls,
-		says: `Take ${named(day)}: Acme Tools would have had ${acme.would_have} instead of ${acme.by_the_rules}. Millbrook Flour, who splits what others leave, would have been left with ${mill.would_have} instead of ${mill.by_the_rules}. Rye & Sons would keep their ${rye.would_have}. That is how a day that is over would have gone, not a forecast.`,
 	});
 
 	const renewed = asker(desk);

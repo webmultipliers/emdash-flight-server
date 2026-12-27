@@ -292,35 +292,14 @@ export function happened(hard: Hard, { spots }: Seen): boolean {
 const many = (count: number): string => count.toLocaleString("en-US");
 export const clock = (minute: number): string => `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}`;
 
-/** What happened, in words, with the numbers of these very days. */
-export function toldOf(hard: Hard, days: HardDay[]): string[] {
+/** What happened, in one sentence, with the numbers of this very day. */
+export function toldOf(hard: Hard, days: HardDay[]): string {
 	const [first] = days;
 	const hit = first.seen.filter((one) => happened(hard, one)).length;
-	if (hard.key === "rivals")
-		return [
-			"Rye & Sons and Millbrook Flour both sell flour, so no page shows both.",
-			`The top of the page chooses first, because the largest share was sold there. Rye & Sons was drawn there for ${many(first.served.get(1) ?? 0)} of ${many(READERS)} readers, and on those pages Millbrook Flour was left out of the article.`,
-		];
-	if (hard.key === "whole")
-		return [
-			"Hearth & Home bought the whole page for 25% of the readers. A whole page is drawn once, in the first spot, and what it wins there it has everywhere.",
-			`${many(hit)} of ${many(READERS)} readers got a page with Hearth & Home in both spots and no other sponsor. The other ${many(READERS - hit)} didn’t see it at all.`,
-			`So its share is a share of pages, and no reader sees it next to anyone else. The others give way on those pages.`,
-		];
-	if (hard.key === "goal") {
-		const part = first.served.get(1) ?? 0;
-		const last = first.seen.findIndex((one) => happened(hard, one));
-		return [
-			`Saturday Market bought 40% of the views until its ad was served 1,400 times. A goal is spread over the days that are left: ${many(part)} on the first day.`,
-			`Reader ${many(last)}, at ${clock(first.seen[last - 1].reader.minute)}, was number ${many(part)}. After that it stepped aside until midnight, and the others had its part.`,
-			`After ${days.length} days it had been served all of them, and stopped.`,
-		];
-	}
-	return [
-		"The ad of Acme Tools was built by an agency, and loads a file from another company. This website shows such an ad only to readers who agreed to that.",
-		`${many(READERS - hit)} of ${many(READERS)} readers had agreed. For the other ${many(hit)}, the ad was no candidate, and the server chose among the others.`,
-		"The server never learns who said no: the page sends one word with its question, and nothing is kept.",
-	];
+	if (hard.key === "rivals") return `Both sell flour. Where Rye & Sons showed, on ${many(hit)} pages, Millbrook Flour stayed away.`;
+	if (hard.key === "whole") return `${many(hit)} readers got a page with Hearth & Home in both spots and no other sponsor.`;
+	if (hard.key === "goal") return `It showed ${many(first.served.get(1) ?? 0)} times a day for ${days.length} days, and then stopped.`;
+	return `${many(READERS - hit)} readers had agreed, and only they could get the ad.`;
 }
 
 /** What the audit says of a booking: to the website, and to its sponsor, who never learns who else was there. */

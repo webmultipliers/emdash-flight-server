@@ -1,97 +1,18 @@
 # Flight
 
-**What you sold decides which ad shows, and you own both.** Flight is an ad server built with [EmDash](https://github.com/emdash-cms/emdash) and Cloudflare, for any website that sells its own sponsorships. It is also the place where you sell them. A sponsor picks a package and pays you, and that booking is what puts their ad on your page.
+**Flight helps a small website sell its own ads.** You decide what to offer and what to charge. A sponsor picks a package, sends you their ad and pays you. Flight, an ad server built with [EmDash](https://github.com/emdash-cms/emdash) and Cloudflare, shows it to your readers and keeps a record that you can both check.
 
 [![Checks](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml) [![Releases](https://img.shields.io/github/v/release/webmultipliers/emdash-flight-server?label=release&color=2337ff)](https://github.com/webmultipliers/emdash-flight-server/releases) [![MIT license](https://img.shields.io/badge/license-MIT-2337ff)](LICENSE)
 
-It is for publishers who sell to their own sponsors, and would rather run the program than rent it. You run it in your own Cloudflare account, on the free plan or [from $5 a month](#what-it-costs). It sets no cookies for your readers.
+No ad network stands in the middle, and your readers aren't followed around the internet. The money goes straight to you, and your records stay in your own Cloudflare account.
 
-**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) · [Run it with AI](docs/ai.md) · [Install it](#setting-up-your-own) · [Read the guides](#documentation) · [Compare it](docs/compare.md)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/readers-dark.png">
-  <img src="docs/graphics/readers.png" alt="A thousand squares, one for each reader, colored by the sponsor whose ad they got. Rye &amp; Sons bought 40% of the views and got 39.5%. Acme Tools bought 25% and got 25.1%. Copper Kettle bought 20% of the views on recipe pages and got 19.3% of those. Millbrook Flour takes what is left by day and got 17.3% of all views. The website’s own ad had 7.7% of all views." width="720">
-</picture>
-
-A sponsor buys a part of the views and gets that part of whatever traffic there is. You can both check it afterwards.
-
-## How it works
-
-You paste one script into your website. When a reader comes to a place for an ad, the page asks your server what shows there. The server answers with one ad, by what is booked at that moment, and counts what was served, seen and clicked.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/how-dark.png">
-  <img src="docs/graphics/how.png" alt="A page of your website asks your server what shows, gets one ad and says what was served, seen and clicked. The server is one Cloudflare Worker with a database and storage, and it chooses, counts and sells. Your sponsor uses private pages, you use the admin, and your tools use MCP, the API and messages. The sponsor pays into your own Stripe account." width="720">
-</picture>
-
-The admin and its sign-in come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
-
-## Run it by asking
-
-Connect [your AI](docs/ai.md) to your server, and say what you want: why an ad isn't showing, what is free, a proposal, a draft booking. The server speaks MCP, an open standard, so any app that does can work in it: Claude, ChatGPT, Codex, Cursor and more. More than sixty tools do nearly everything the admin does.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/ask-dark.png">
-  <img src="docs/graphics/ask.png" alt="Someone asks: did everyone get what they bought last week? Two of the server’s tools are asked, deals and report. The AI answers that Acme Tools, Millbrook Flour and Rye &amp; Sons did, and that it can’t tell for Copper Kettle. A table has what each got: Acme Tools 24.6% of the 25% sold, Rye &amp; Sons 40.2% of 40%." width="720">
-</picture>
-
-- **You stay in charge.** It books drafts, can say what a change would do before it makes it, and marks what puts an ad live or deletes something, so that your app can ask you first. Every change is logged under your name.
-- **It has no keys.** Who can sign in, Stripe and backups [stay with you](docs/ai.md#what-it-leaves-to-you).
-- **No AI chooses your ads.** The server's own rules do.
-
-[Read a whole conversation](https://webmultipliers.github.io/emdash-flight-server/ai), with what each tool answered.
-
-## What you get
+**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) · [Install it](#setting-up-your-own) · [Read the guides](#documentation)
 
 ![The Overview: what is live, what ends soon and what was counted on each day](docs/overview.png)
 
-### Sell
-
-- **A page where sponsors book by themselves.** They pick a package, write their ad, see it on your website first, approve it, pay and read their results. They need no account. An agency can [have one](docs/bookings.md#let-a-sponsor-or-an-agency-sign-in).
-- **Prices you decide.** [They can depend on the days](docs/selling.md#prices-that-depend-on-the-days), with discount codes, sealed offers and a waiting list.
-- **What comes before a sale.** A [media kit](docs/selling.md#the-media-kit), a calendar of what is free, a list of who to pitch, [proposals](docs/selling.md#write-a-proposal) and insertion orders.
-- **What comes after it.** [Payments through your own Stripe account](docs/payments.md), whole or in parts, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
-- **Sponsored posts and podcast episodes**, with tracked links.
-
-### Show
-
-- **On any website.** You choose an ad's spot by clicking on your page: in an article, in a list, at the window's edge or as a reader leaves. There are steps for [WordPress](docs/wordpress.md), and for [Ghost and EmDash](docs/ghost-and-emdash.md).
-- **[Ten kinds of ad](docs/ads.md)**, from a line of text to cards, coupons, polls, video and HTML ads with their own code.
-- **In [your emails](docs/email-ads.md) too**, as a picture that the server chooses when the email is opened.
-- **For the right readers.** An ad can be for [some pages, topics, places, languages, devices and hours](docs/implementation.md#who-a-flight-can-be-for), without knowing who the reader is.
-- **Never beside a competitor.** One sponsor can also have a whole page.
-- **Something for the places nobody bought**, [step by step](docs/selling.md#when-nobody-bought-a-place): your own ads, affiliate links, “Advertise here” or a thank-you to your sponsors.
-
-### Prove
-
-- **Did they get what they bought?** [Each booking is checked](docs/bookings.md#did-they-get-what-they-bought), day by day, with the reasons and with credit for what fell short.
-- **Results a sponsor can pass on**, on a page of their own.
-- **Ads that are looked after.** Each day the server checks that pictures are there and links open, and [emails you](docs/emails.md) when something stops.
-
-### Respect readers
-
-- **No cookies for readers, and no profiles.** A reader's browser keeps only what that reader pressed: a sponsor they chose not to see, and until they close the tab, an ad they closed. [What is kept, and for how long](docs/privacy.md).
-- **A yes first, where one is needed.** An ad with another company's code [waits for consent](docs/consent.md).
-- **Answers.** Readers can ask why they see an ad, report it or hide its sponsor. Political ads carry a label and a public notice.
-
-### Run
-
-- **With others.** [Jobs with their own rights](docs/admin.md#letting-others-in), for some websites or all, and a log of who changed what.
-- **With your other programs.** [An API](docs/api.md), [messages and files](docs/connections.md) for a CRM or a spreadsheet.
-- **On your terms.** [Your own domain](docs/own-domain.md), [the version you choose](docs/updating.md), and [the whole server in one file](docs/backup.md). [Bring your bookings](docs/importing.md) from a spreadsheet, Google Ad Manager or Revive Adserver, and leave for Revive if you want to.
-
-## See for yourself
-
-- **[The playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy an ad, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days. It runs in your browser with the server's own rules, and sends nothing anywhere.
-- **[Every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, on a light page and a dark one.
-- **[The tour](https://webmultipliers.github.io/emdash-flight-server/tour).** One booking from the offer to the invoice, on the pages the server makes for it.
-- **[One sponsor, screen by screen](docs/tour.md).** Another story, in eleven pictures of a real server, from the first word to the renewal.
-- **[What can never happen](docs/never.md).** The promises a server keeps, each with the test that tries to break it.
-- **[What runs on every change](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml).** The tests, a count of 1,000 showings that has to come out exactly, a pause that has to work at once, and an accessibility check of every kind of ad. A change that fails one isn't released.
-
 ## Setting up your own
 
-You need a Cloudflare account and a GitHub account. The free plan is enough to try it. The Workers Paid plan, from $5 a month, is recommended.
+You need a Cloudflare account and a GitHub account. Both are free to start with.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server)
 
@@ -110,27 +31,47 @@ You need a Cloudflare account and a GitHub account. The free plan is enough to t
 
 ## What it costs
 
-The software is free, and Cloudflare bills you for what it uses. The free plan runs out at about 30,000 ads a day. The $5 plan includes about 3.3 million ads a month, and another million cost about $0.90. From about 15 million a month, another million cost about $4.20.
+Most small websites pay nothing. The software is free, and Cloudflare's free plan covers about 30,000 ads a day. Its $5 plan covers about 3.3 million ads a month, and another million cost about $0.90, up to about 15 million. [Costs and limits](docs/costs.md) has the numbers behind it, and how to set a spending limit.
+
+## How it works
+
+You paste one script into your website. When a reader comes to a place for an ad, the page asks your server what shows there. The server answers with one ad, by what is booked at that moment, and counts what was served, seen and clicked.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/cost-dark.png">
-  <img src="docs/graphics/cost.png" alt="A line of the monthly bill by ads shown: $5 up to 3.3 million, about $16 at 15 million, and about $36 at 20 million." width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/how-dark.png">
+  <img src="docs/graphics/how.png" alt="A page of your website asks your server what shows, gets one ad and says what was served, seen and clicked. The server is one Cloudflare Worker with a database and storage, and it chooses, counts and sells. Your sponsor uses private pages, you use the admin, and your tools use MCP, the API and messages. The sponsor pays into your own Stripe account." width="720">
 </picture>
 
-[Costs and limits](docs/costs.md) has the numbers behind it, how busy a website can be, and how to set a spending limit.
+## What you get
 
-## What it doesn't do
+### Sell
 
-- **Your bookkeeping and your taxes.** It writes [invoices](docs/accounting.md) and files for your accounting program, but works out no tax, and doesn't make the official electronic invoices that some countries ask for. Money goes to your own Stripe account and never passes through this software.
-- **Ad networks and exchanges.** It connects to none, and you book every ad yourself. You can paste another company's tag as an HTML ad, and let it have [what nobody bought](docs/selling.md#when-nobody-bought-a-place).
-- **Showing one reader an ad only so many times**, such as three times a day. That needs a cookie.
-- **Websites with an enormous number of ads.** It is made for direct sponsors, and was tested with 10,000 sponsors, orders and ads on one server.
-- **Catching every bot.** It leaves out those that say what they are. One that calls itself a browser is counted as a reader. Reports say how many showings came from networks of hosting companies, where most such programs run. It is "at least" that many, because no list of those is complete. With [emails](docs/emails.md) on, you hear when a placement suddenly gets far more traffic than usual.
-- **An admin in your language.** It is in English. What your sponsors read can be in [English, Spanish or Arabic](docs/selling.md#speak-your-sponsors-language).
+- **A page where sponsors book by themselves.** They pick a package, write their ad, see it on your website first, pay and read their results. They need no account.
+- **Prices you decide.** [They can depend on the days](docs/selling.md#prices-that-depend-on-the-days), with discount codes and a waiting list.
+- **A [media kit](docs/selling.md#the-media-kit), [proposals](docs/selling.md#write-a-proposal) and agreements** made from your own records.
+- **[Payments into your own Stripe account](docs/payments.md)**, invoices, and [files for QuickBooks Online and Xero](docs/accounting.md).
+- **Sponsored posts and podcast episodes**, with tracked links.
+
+### Show
+
+- **On any website.** You click on your page to choose where an ad goes. There are steps for [WordPress](docs/wordpress.md), [Ghost and EmDash](docs/ghost-and-emdash.md).
+- **[Ten kinds of ad](docs/ads.md)**, from a line of text to coupons, polls and video, and [pictures in your emails](docs/email-ads.md).
+- **Aimed by the page, not the person.** An ad can be for [some pages, topics, places, devices or hours](docs/implementation.md#who-a-flight-can-be-for), and never beside a competitor's.
+- **Never an empty spot.** [What nobody bought](docs/selling.md#when-nobody-bought-a-place) goes to your own ads, affiliate links or “Advertise here”.
+- **Fair to readers.** They can ask why they see an ad, report it or hide its sponsor. An ad with another company's code [waits for their yes](docs/consent.md).
+
+### Check and run
+
+- **Did they get what they bought?** [Each booking is checked](docs/bookings.md#did-they-get-what-they-bought), with the reasons and a suggested credit when it fell short.
+- **Broken pictures and links** are found every day, and [you get an email](docs/emails.md).
+- **[Your own AI can run it](docs/ai.md).** Ask Claude, ChatGPT or another app why an ad isn't showing, or for a draft booking.
+- **[Jobs for your team](docs/admin.md#letting-others-in)**, with a log of who changed what.
+- **[An API](docs/api.md)**, and [messages and files](docs/connections.md) for a CRM or a spreadsheet.
+- **You can leave.** [Bring your bookings](docs/importing.md) from a spreadsheet or another ad server, keep [the whole server in one file](docs/backup.md), and take it with you.
 
 ## Documentation
 
-Start with **[From nothing to a sold ad](docs/start.md)**. All of it is also on [the project’s website](https://webmultipliers.github.io/emdash-flight-server/docs), and in your own server, for the version you run: sign in, then open the server's address.
+New here? Start with **[From nothing to a sold ad](docs/start.md)**. The guides are also in your own server, for the version you run: sign in, then open the server's address.
 
 | To | Read |
 | --- | --- |

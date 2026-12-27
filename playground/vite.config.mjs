@@ -5,13 +5,12 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 import { smallerScripts } from "../scripts/smaller.mjs";
-import { kindsInWords, placesInWords, storyInWords } from "./words.ts";
+import { kindsInWords, placesInWords } from "./words.ts";
 
-/** Puts what the scripts show into the pages in words, where each names it. */
+/** Puts what the gallery’s script shows into its page in words, for whoever runs none. */
 const inWords = {
 	name: "playground-in-words",
-	transformIndexHtml: (html) =>
-		html.replace(/<!-- in words: (\w+) -->/g, (_, name) => ({ kinds: kindsInWords, places: placesInWords, story: storyInWords })[name]()),
+	transformIndexHtml: (html) => html.replace(/<!-- in words: (\w+) -->/g, (_, name) => ({ kinds: kindsInWords, places: placesInWords })[name]()),
 };
 
 export default defineConfig({

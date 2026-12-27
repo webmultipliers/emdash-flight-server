@@ -14,20 +14,17 @@ const { turn, open = true } = Astro.props;
 	<p class="you"><b>You</b> {turn.you}</p>
 	{
 		open && (
-			<div class="calls">
-				<p>Your AI asked the server</p>
+			<details class="calls">
+				<summary>What it asked the server</summary>
 				{turn.calls.map(({ name, sent, answered, marked }) => (
-					<details>
-						<summary>
-							<code>{name}</code> {marked && <span>asks first</span>} <small>See what was asked and answered</small>
-						</summary>
-						<p>Asked</p>
+					<>
+						<p><code>{name}</code>{marked && ", which most apps ask you about first"}</p>
 						<pre tabindex="0"><code>{sent}</code></pre>
-						<p>Answered, in part</p>
+						<p>The answer, in part</p>
 						<pre tabindex="0"><code>{answered}</code></pre>
-					</details>
+					</>
 				))}
-			</div>
+			</details>
 		)
 	}
 	<div class="says">

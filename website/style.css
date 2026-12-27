@@ -371,9 +371,6 @@ figcaption {
 }
 
 /* A question, the tools it took, and the answer. */
-.turn + .small {
-	margin: 0.9rem 0 0;
-}
 .asking {
 	display: grid;
 	gap: 2.5rem 5rem;
@@ -433,25 +430,11 @@ figcaption {
 	border-left: 0.35rem solid var(--tone-4);
 	font-size: 0.9375rem;
 }
-.calls > p:first-child {
-	color: var(--soft);
-}
 .calls summary {
 	padding: 0.2rem 0;
 	cursor: pointer;
 }
-.calls summary span {
-	margin-left: 0.4rem;
-	color: var(--soft);
-}
-.calls summary small {
-	margin-left: 0.4rem;
-	color: var(--soft);
-}
-.calls [open] > summary small {
-	visibility: hidden;
-}
-.calls details p {
+.calls p {
 	margin: 0.5rem 0 0.25rem;
 	color: var(--soft);
 }
@@ -462,38 +445,14 @@ figcaption {
 	background: var(--paper);
 	font-size: 0.8125rem;
 }
-.calls pre:first-of-type {
+.calls pre:nth-of-type(odd) {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 
 /* The page about it. */
 .ai-top {
-	display: grid;
-	gap: 2.5rem 5rem;
 	padding-top: clamp(1.5rem, 5vw, 4.5rem);
-}
-.facts {
-	display: grid;
-	gap: 1.25rem;
-	margin: 0;
-}
-.facts div {
-	display: grid;
-	grid-template-columns: 6.5rem 1fr;
-	gap: 1.25rem;
-	align-items: center;
-	padding-top: 1rem;
-	border-top: 0.5rem solid var(--tone-4);
-}
-.facts dt {
-	font-size: 4rem;
-	font-weight: 800;
-	line-height: 1;
-	letter-spacing: -0.05em;
-}
-.facts dd {
-	margin: 0;
 }
 .talk {
 	background: var(--quiet);
@@ -551,7 +510,6 @@ figcaption {
 }
 @media (min-width: 48rem) {
 	.asking,
-	.ai-top,
 	.said-list {
 		grid-template-columns: 1fr 1fr;
 	}
@@ -562,9 +520,6 @@ figcaption {
 @media (min-width: 64rem) {
 	.asking {
 		grid-template-columns: 5fr 7fr;
-	}
-	.ai-top {
-		grid-template-columns: 7fr 5fr;
 	}
 	.said-list {
 		grid-template-columns: repeat(3, 1fr);
@@ -766,20 +721,6 @@ figcaption {
 .guides > details > summary {
 	font-weight: 700;
 	cursor: pointer;
-}
-.guides .ways {
-	margin-bottom: 3rem;
-}
-.guides .every {
-	display: block;
-	columns: 15rem;
-}
-.guides .every li {
-	padding: 0.25rem 0;
-}
-.guides .every a {
-	font-size: 1rem;
-	font-weight: 500;
 }
 .guides section {
 	display: grid;
@@ -1026,6 +967,9 @@ pre {
 	list-style: none;
 	counter-reset: stop;
 }
+.route + .small {
+	margin-top: 2rem;
+}
 .route li {
 	padding-top: 0.9rem;
 	border-top: 3px solid var(--ink);
@@ -1046,12 +990,6 @@ pre {
 .route a:hover strong {
 	text-decoration: underline;
 	text-decoration-thickness: 2px;
-}
-.route small {
-	display: block;
-	margin-top: 0.4rem;
-	color: var(--soft);
-	font-size: 0.9rem;
 }
 .stops {
 	padding: 0.5rem var(--side);
@@ -1127,16 +1065,9 @@ pre {
 	font-weight: 700;
 	letter-spacing: -0.01em;
 }
-.stop .surface h2 {
-	margin-top: 1.25rem;
-}
 .notes p {
 	margin: 0.15rem 0 0;
 	max-width: 34rem;
-}
-.surface > p:not(.small) {
-	max-width: 42rem;
-	margin: 0.15rem 0 0;
 }
 .also {
 	display: grid;

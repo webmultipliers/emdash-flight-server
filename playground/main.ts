@@ -148,10 +148,7 @@ function showReader(): void {
 	at("reader").textContent =
 		`What reader ${many(come)} sees: ${PAGES[reader.page].says}, ${reader.device === "phone" ? "on a phone" : "on a computer"}, at ${clock(reader.minute)}.`;
 	const chance = chances.get(winner) ?? 0;
-	at("said").replaceChildren(
-		make("strong", its.id === YOU ? "Your ad shows." : `${its.name} shows.`),
-		` It had ${percent(chance, 1)} of the chances${its.ads.length > 1 ? ", and its two ads take turns" : ""}. The draw did the rest.`,
-	);
+	at("said").replaceChildren(make("strong", its.id === YOU ? "Your ad shows." : `${its.name} shows.`), ` It had ${percent(chance, 1)} of the chances.`);
 	at("who").replaceChildren(
 		...story.sponsors.map(({ id, name, sold }) => {
 			const part = chances.get(id) ?? 0;
@@ -293,11 +290,7 @@ function showResults(week?: Counted[]): void {
 			stat("You paid", priceIn(price.total, price.currency), `${priceIn(Math.round((price.total * 1000) / Math.max(1, seen)), price.currency)} for 1,000 seen`),
 		),
 		wide,
-		make(
-			"p",
-			"A small difference is chance, because every view is drawn. The real server looks back at every booking the same way, and tells the website when one got less than it was sold, and why.",
-			"hint",
-		),
+		make("p", "A small difference is chance, because every view is drawn.", "hint"),
 	);
 }
 
@@ -368,7 +361,7 @@ function showCase(): void {
 				}),
 			),
 		]),
-		...toldOf(hard, hardDays).map((one) => make("p", one)),
+		make("p", toldOf(hard, hardDays)),
 		make("h4", "What the server’s check of the booking says"),
 		...auditsOf(hard, hardDays).flatMap((one) => {
 			const its = hard.booked.find((each) => each.id === one.flight) as Booked;
@@ -385,11 +378,6 @@ function showCase(): void {
 				),
 			];
 		}),
-		make(
-			"p",
-			"A sponsor reads the same check on their own page, in words that never name another sponsor. The real server keeps a day’s totals, so it knows the reason and the days. Only this page knows every reader, so only it can count the pages.",
-			"hint",
-		),
 	);
 	showHardReader();
 }
@@ -450,15 +438,9 @@ const wanted = Math.max(
 
 function showKind(): void {
 	const values = new FormData(at<HTMLFormElement>("kinds"));
-	const { ad, what, keyboard, most } = kinds[Number(values.get("kind"))];
+	const { ad, what } = kinds[Number(values.get("kind"))];
 	shop.draw(ad, values.get("dark") !== null);
-	at("costs").replaceChildren(
-		...[
-			`It is ${what}.`,
-			`With the keyboard: ${keyboard}`,
-			`One showing is at most ${most.requests} requests and about ${most.rows} rows in the database.`,
-		].map((one) => make("p", one)),
-	);
+	at("costs").textContent = `It is ${what}.`;
 }
 
 // All together.
@@ -539,11 +521,6 @@ choices(
 	wanted,
 );
 at("kinds").addEventListener("input", showKind);
-// The story in words stands open for whoever runs no script. Here it opens when someone asks for it.
-const openWords = () => at<HTMLDetailsElement>("told").toggleAttribute("open", location.hash === "#words");
-openWords();
-document.querySelector("#read a")?.addEventListener("click", () => at("told").setAttribute("open", ""));
-
 showBooking();
 showKind();
 showCase();

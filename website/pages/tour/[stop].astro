@@ -18,7 +18,7 @@ const [before, after] = [stops[at - 1], stops[at + 1]];
 const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 ---
 
-<Page title={`Tour, ${at + 1} of ${stops.length}: ${stop.title}`} description={`Step ${at + 1} of one sponsorship, on the pages an ad server makes: ${stop.turn[0].toLowerCase()}${stop.turn.slice(1)}.`} path={`tour/${stop.key}`} frames live={stop.key === "read"} skip="stop">
+<Page title={`Tour, ${at + 1} of ${stops.length}: ${stop.title}`} description={`Step ${at + 1} of one sponsorship, on the pages an ad server makes: ${stop.title[0].toLowerCase()}${stop.title.slice(1)}.`} path={`tour/${stop.key}`} frames live={stop.key === "read"} skip="stop">
 	<nav class="stops" aria-label="The stops of the tour">
 		<ol>
 			{
@@ -55,25 +55,15 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 					</>
 				)
 			}
-			<h2>What is on this page</h2>
-			<p>{stop.sees}</p>
 		</div>
 		<div class="notes">
 			<section>
-				<h2>Who is looking</h2>
-				<p>{stop.who}</p>
-			</section>
-			<section>
-				<h2>What happened</h2>
+				<h2>What happens</h2>
 				<p>{stop.what}</p>
 			</section>
 			<section>
-				<h2>The rule at work</h2>
-				<p>{stop.rule}</p>
-			</section>
-			<section>
-				<h2>What happens next</h2>
-				<p>{stop.next}</p>
+				<h2>What it means for you</h2>
+				<p>{stop.means}</p>
 			</section>
 		</div>
 		{
@@ -88,7 +78,6 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 					<div class="notes">
 						<h2>{stop.also.title}</h2>
 						<p>{stop.also.says}</p>
-						<p>{stop.also.sees}</p>
 					</div>
 				</section>
 			)
@@ -101,7 +90,7 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 					<>
 						<iframe src={frame(stop.deeper.surface)} title={stop.deeper.shows} loading="lazy" />
 						<p class="small">
-							{stop.deeper.shows}. {stop.deeper.sees} <a href={frame(stop.deeper.surface)}>Open it on its own</a>
+							<a href={frame(stop.deeper.surface)}>Open it on its own</a>
 						</p>
 					</>
 				)

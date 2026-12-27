@@ -48,7 +48,7 @@ export const PLACES = [
 /** An ad in an email, which no script draws: a picture in a link, which the server chooses as the email is opened. */
 export const EMAIL = {
 	name: "In an email",
-	says: "A newsletter runs no script, so the ad is a picture in a link. The server chooses it each time the email is opened, and a click opens the ad that reader saw. Nothing is pasted that stays as it was.",
+	says: "A picture with a link. The server chooses it when the email is opened, and a click opens the ad that reader saw.",
 };
 
 /** What each kind needs besides the sponsor's name, and where it can go if not in any place that takes it. docs/ads.md has all of it. */

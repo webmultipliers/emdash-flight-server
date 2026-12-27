@@ -129,10 +129,9 @@ const GRAPHICS = {
 		);
 		return titled(
 			`${sorted.length.toLocaleString("en")} readers, and whose ad each one got`,
-			"One place for an ad, on one day. Every square is a reader.",
+			"One place for an ad, on one day",
 			`<svg width="${across * size - 2}" height="${down * size - 2}">${squares}</svg>
 			<table style="margin-top:18px"><tr><th>Sponsor</th><th>Bought</th><th>Got</th></tr>${said.join("")}</table>`,
-			"The website and its sponsors are made up. The choices are the server’s own.",
 		);
 	},
 
@@ -147,7 +146,6 @@ const GRAPHICS = {
 			<div class="box"><small>Your AI</small>${says}
 				<table style="margin-top:14px"><tr>${table.head.map((one) => `<th>${one}</th>`).join("")}</tr>${table.rows.map(([first, ...rest]) => `<tr><td><b>${first}</b></td>${rest.map((one) => `<td>${one}</td>`).join("")}</tr>`).join("")}</table>
 			</div>`,
-			"The website is made up and the sentences are an example. The table is what the server’s tools answered.",
 		);
 	},
 
@@ -224,7 +222,7 @@ const GRAPHICS = {
 			`<svg width="${width}" height="${height + 34}">${lines.join("")}${bars.join("")}
 				<path d="M${left} ${y(sold)}H${width}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/></svg>
 			<div class="legend" style="margin-top:14px"><span><svg width="26" height="10" style="display:inline-block"><path d="M0 6H26" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/></svg>&ensp;What was sold: ${result.sold}</span></div>`,
-			"A made-up week, decided and checked by the server’s own rules. Every view is drawn, so no day is exact.",
+			"Every view is drawn, so no day is exact.",
 		);
 	},
 
@@ -314,7 +312,7 @@ const GRAPHICS = {
 			`${rules.join("")}
 			<div class="box" style="margin-top:12px;padding:18px"><b>Then one draw, among those that are left</b><small>Who bought a share has that chance. Who takes what is left shares the rest.</small>
 			<div style="display:flex;gap:3px;margin-top:16px">${bar.join("")}</div></div>`,
-			"One moment of a made-up day. Nobody had bought the rest just then, so the website’s own ad could have it.",
+			"Nobody had bought the rest just then, so the website’s own ad could have it.",
 		);
 	},
 
@@ -524,7 +522,6 @@ async function kinds() {
 			"Every kind of ad, on one website",
 			"",
 			`<div style="columns:2;column-gap:20px">${taken[light].map(([name, picture]) => `<figure style="break-inside:avoid;margin:0 0 22px"><figcaption style="margin-bottom:8px;font-weight:700">${name}</figcaption><img src="data:image/png;base64,${picture}" style="display:block;width:100%"></figure>`).join("")}</div>`,
-			"Drawn by the script that websites load. The ads are made up.",
 		),
 	);
 }

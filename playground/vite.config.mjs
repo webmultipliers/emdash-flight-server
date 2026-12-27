@@ -23,7 +23,8 @@ export default defineConfig({
 		outDir: "../dist-playground",
 		emptyOutDir: true,
 		rollupOptions: { input: ["index", "gallery"].map((name) => fileURLToPath(new URL(`${name}.html`, import.meta.url))) },
-		assetsInlineLimit: 100_000,
+		// Pictures go into the page, which asks no address for them. The typeface is a file, so that the page shows before it has come.
+		assetsInlineLimit: (file) => !file.endsWith(".woff2"),
 		modulePreload: { polyfill: false },
 	},
 });

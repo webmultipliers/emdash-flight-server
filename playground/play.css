@@ -124,7 +124,8 @@ textarea { resize: vertical; }
 .note { padding: 0.5rem 0.75rem; border-radius: 0.4rem; background: var(--note); font-size: 0.95rem; margin-bottom: 0.5rem; }
 button, .actions a { min-height: 2.75rem; padding: 0.55rem 1.1rem; border: 1px solid var(--soft); border-radius: 0.3rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
 button.main, .actions a.main { border-color: var(--main); background: var(--main); color: var(--on-main); }
-:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+:focus-visible, iframe:focus { outline: 3px solid var(--link); outline-offset: 2px; }
+.skip:not(:focus) { position: absolute; left: -999rem; }
 .controls, .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; max-width: none; }
 .actions a { display: inline-flex; align-items: center; }
 .clock { display: block; margin-top: 1rem; font-weight: 600; }

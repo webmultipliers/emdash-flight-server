@@ -135,7 +135,9 @@ function showBars(): void {
 	);
 	at<HTMLInputElement>("time").value = String(come);
 	const now = readers[come - 1];
-	at("clock").textContent = `${written(story.days[0])}, ${clock(now.minute)}. Reader ${many(come)} of ${many(READERS)}`;
+	const when = `${written(story.days[0])}, ${clock(now.minute)}. Reader ${many(come)} of ${many(READERS)}`;
+	at("clock").textContent = when;
+	at("time").setAttribute("aria-valuetext", when);
 }
 
 function showReader(): void {

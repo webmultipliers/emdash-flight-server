@@ -1,6 +1,6 @@
 # From nothing to a sold ad
 
-Six steps from here, a sponsor can buy an ad on your website and pay you for it. You write no code. You press one button, paste one script and decide on a price.
+Six steps from here, a sponsor can buy an ad on your website and pay you for it. You write no code. You install Flight with one button, paste one script and decide on a price.
 
 Want to see it before you install anything? [The tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows one booking to the end, and [the playground](https://webmultipliers.github.io/emdash-flight-server/playground/) lets you make one yourself.
 

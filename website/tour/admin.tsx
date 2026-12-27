@@ -27,5 +27,7 @@ export function drawn(title: string, all: Block[]): string {
 		if (kept) Object.defineProperty(globalThis, "localStorage", kept);
 		else Reflect.deleteProperty(globalThis, "localStorage");
 	}
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${kumo.replace(" | https://tailwindcss.com", "")}</style><style>${look}</style><style>body { margin: 0; padding: 1.25rem; } button, input, select, textarea { pointer-events: none; }</style></head><body class="bg-kumo-base text-kumo-default"><main>${screen}</main></body></html>`;
+	// A menu gets its name from its label by a script, which isn't here either.
+	const named = screen.replace(/id="([^"]+)" role="combobox"/g, (tag, id: string) => (screen.includes(`id="${id}-label"`) ? `${tag} aria-labelledby="${id}-label ${id}"` : tag));
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${kumo.replace(" | https://tailwindcss.com", "")}</style><style>${look}</style><style>body { margin: 0; padding: 1.25rem; } button, input, select, textarea { pointer-events: none; }</style></head><body class="bg-kumo-base text-kumo-default"><main>${named}</main></body></html>`;
 }

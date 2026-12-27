@@ -127,17 +127,22 @@ function showEmail(): void {
 
 // Until here the page has them in words only (words.ts), for whoever runs no script.
 for (const id of ["all", "spots"]) at(id).replaceChildren();
-kinds.forEach(showKind);
-PLACES.forEach(showPlace);
-showEmail();
 const draw = () => {
 	draws.forEach((one) => one(isDark()));
 };
+/** One after another, with a breath between them, so that the page can be scrolled and pressed while they come. */
+async function showAll(): Promise<void> {
+	for (const show of [...kinds.map((kind) => () => showKind(kind)), ...PLACES.map((place) => () => showPlace(place)), showEmail]) {
+		show();
+		draws.at(-1)?.(isDark());
+		await new Promise((done) => setTimeout(done));
+	}
+	// Its parts are made here, so the browser found none when it looked.
+	if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}
 at("looks").addEventListener("change", ({ target }) => {
 	if ((target as HTMLInputElement).name === "light") draw();
 	else document.body.classList.toggle("phone", new FormData(at<HTMLFormElement>("looks")).get("width") === "phone");
 });
 if (matchMedia("(prefers-color-scheme: dark)").matches) at<HTMLInputElement>("dark").checked = true;
-draw();
-// Its parts are made here, so the browser found none when it looked.
-if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+void showAll();

@@ -2,7 +2,7 @@
 
 Somebody wants an ad with you. From here you agree on it, get the ad ready, keep an eye on it while it runs, and show the sponsor what they got for their money. Then you ask them to stay.
 
-It is the same whether the booking came through [your page for sponsors](selling.md) or you [made it yourself](admin.md#book-an-ad-yourself). To see it before you do it, [the tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows a made-up booking on the sponsor's own pages.
+In Flight it is the same whether the booking came through [your page for sponsors](selling.md) or you [made it yourself](admin.md#book-an-ad-yourself). To see it before you do it, [the tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows a booking on the sponsor's own pages.
 
 The **order** is what you and the sponsor agreed. A **flight** is one ad in one place on your website, for some days. An order is a **draft** until you set it to **Authorized**, which is your approval: only then do its ads run. [The other words](admin.md#the-words-it-uses) are explained there.
 
@@ -145,7 +145,7 @@ The screen of an order and of a flight says it under **Did it get what it was so
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/week-dark.png">
-  <img src="graphics/week.png" alt="Seven bars, one for each day of a made-up week: a sponsor who bought 25% of the views got between 23.2% and 26.1% each day, and 24.6% in all. A dashed line marks the 25%." width="720">
+  <img src="graphics/week.png" alt="Seven bars, one for each day of a week: a sponsor who bought 25% of the views got between 23.2% and 26.1% each day, and 24.6% in all. A dashed line marks the 25%." width="720">
 </picture>
 
 | Result | What it means |

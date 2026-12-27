@@ -2,19 +2,35 @@
 import Turn from "../ai/Turn.astro";
 import { DRAWN, ORDER, PRICE } from "../day.ts";
 import Page from "../Page.astro";
-import { BASE, costs, NAME, opening } from "../site.ts";
+import { BASE, costs, NAME, opening, REPOSITORY, WHAT, whole } from "../site.ts";
 import { tour } from "../tour/surfaces.ts";
 
 const asked = (await tour()).talk.find(({ key }) => key === "renew");
 if (!asked) throw new Error("The conversation with an AI has no booking made as a draft any more, and the home page shows it.");
 const { picture } = opening();
 const { free, paid, more, until } = costs();
+const facts = [
+	{
+		"@type": "SoftwareApplication",
+		"@id": `${whole("")}#software`,
+		name: NAME,
+		description: `${NAME} is ${WHAT}, for websites that sell their own sponsorships.`,
+		url: whole(""),
+		applicationCategory: "BusinessApplication",
+		operatingSystem: "Cloudflare Workers",
+		isAccessibleForFree: true,
+		license: `${REPOSITORY}/blob/main/LICENSE`,
+		offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+		author: { "@type": "Organization", name: "Web Multipliers", url: "https://github.com/webmultipliers" },
+		sameAs: REPOSITORY,
+	},
+];
 const guide = (to: string) => `${BASE}docs/${to}`;
 /** Drawn as each is on a website. Every kind is in the gallery. */
 const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 ---
 
-<Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight helps a small website sell its own ads. Sponsors pick a package and pay you directly. A free ad server built with EmDash and Cloudflare." path="" live>
+<Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight helps a small website sell its own ads. Sponsors pick a package and pay you directly. A free ad server built with EmDash and Cloudflare." path="" facts={facts} live>
 	<noscript><style is:inline set:html=".squares, #kinds-part { display: none !important; }" /></noscript>
 	<div>
 		<section class="band hero" aria-labelledby="claim">

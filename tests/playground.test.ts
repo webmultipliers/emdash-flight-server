@@ -118,7 +118,9 @@ for (const name of ["index", "gallery"])
 		const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(page)?.[1] ?? "";
 		for (const rule of ["default-src 'none'", "connect-src 'none'", "form-action 'none'", "img-src data:"]) assert.ok(policy.includes(rule), rule);
 		assert.doesNotMatch(policy, /https?:|\*/);
-		for (const [, address] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) assert.match(address, /^(?:\.\/|data:)/);
+		// The canonical address only names the page. A browser never loads it.
+		const loads = page.replace(/<link rel="canonical"[^>]*>/, "");
+		for (const [, address] of loads.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) assert.match(address, /^(?:\.\/|data:)/);
 	});
 
 const hardOf = (key: string) => HARD.find((one) => one.key === key) as (typeof HARD)[number];

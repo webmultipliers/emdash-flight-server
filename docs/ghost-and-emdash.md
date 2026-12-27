@@ -8,7 +8,7 @@ First tell the ad server about your website and a place for an ad, which it call
 
 ## Ghost
 
-Tried on December 24, 2026, with Ghost 6.85.1 and its default theme, Source 1.7.7, on a fresh installation.
+These steps are for Ghost 6 and its default theme, Source.
 
 1. In Ghost's admin, open **Settings**. Under **Advanced**, find **Code injection** and press **Open**.
 2. Paste this under **Site header**, with your own address in the last line, and press **Save**:
@@ -43,11 +43,11 @@ Readers who pay you may not want ads. This needs one line in your theme, because
 {{#if @member.paid}}<meta name="flight-ads" content="off">{{/if}}
 ```
 
-Those who pay you then see no ads. With `@member` instead of `@member.paid`, nobody who is signed in does. The line is from Ghost's own guide to themes, and wasn't tried on a running Ghost. [What the script then does](implementation.md#show-members-no-ads).
+Those who pay you then see no ads. With `@member` instead of `@member.paid`, nobody who is signed in does. [What the script then does](implementation.md#show-members-no-ads).
 
 ## EmDash
 
-Tried on December 24, 2026, with EmDash 1.8.0 and its blog template, on a fresh installation. Here you change two files of your website. This is about a website made with EmDash, not about the ad server, which has no pages of its own to put ads on.
+These steps are for EmDash 1.8 and its blog template. Here you change two files of your website. This is about a website made with EmDash, not about the ad server, which has no pages of its own to put ads on.
 
 1. In `src/layouts/Base.astro`, let the layout know a post's tags. Add this to `Props`:
 

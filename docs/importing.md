@@ -2,8 +2,6 @@
 
 You don't have to start over, or type in what you already sold. Bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see. Nothing goes live by itself.
 
-**What was tried:** the parts for Google Ad Manager and Paved were made from what those companies document, and not tried with a real account. The file for leaving to Revive wasn't tried in a running Revive. So read closely what a file would become before you import it.
-
 An administrator does this, in the admin under **Server**, **Backup**, with **Choose a file**. The same screen has a file for [leaving for Revive](#leaving-for-revive-adserver).
 
 ## From a spreadsheet
@@ -33,7 +31,7 @@ What to know:
 
 ## From Google Ad Manager
 
-Ad Manager has no file of your bookings, but a report has most of what is in them. This reads the report's columns by the names that Google documents. No export of a real account was tried, so read closely what it would become.
+Ad Manager has no file of your bookings, but a report has most of what is in them. This reads the report's columns by the names that Google documents.
 
 1. **Add your website first**, as in [From nothing to a sold ad](start.md).
 2. **Make a report.** In Ad Manager, open **Reports** and create an interactive one, for a time that has every booking you want. A line item is in it only if it had an impression or whatever else the report counts.
@@ -65,7 +63,7 @@ A flight comes turned off when it had a limit that can't be kept: how often one 
 
 Paved has no file of your sponsorships. Its help shows the list on its screen, with the columns Advertiser, Format, Status, Due By and Run Date. Copy that table into a spreadsheet with those names on top, save it as CSV, and choose it.
 
-Your sponsors come. Their bookings don't, and the screen names each one: they are written into a newsletter, and this server puts no ad there but [a banner it serves itself](email-ads.md). No list of a real account was tried.
+Your sponsors come. Their bookings don't, and the screen names each one: they are written into a newsletter, and this server puts no ad there but [a banner it serves itself](email-ads.md).
 
 The report of Paved's Ad Network, with its earnings for each send, names no sponsor, so nothing comes from it.
 
@@ -157,8 +155,6 @@ What stays behind:
 - **Every other kind of ad**, such as HTML ads, cards and films.
 - **Whom a flight is for.** The list says what each one had, for you to add as delivery rules.
 - **What was counted, invoices, payments, packages, requests, posts, notes and tags.** Download a [backup](backup.md) and your reports.
-
-The file was loaded into a MariaDB database with Revive's own tables, and read back here the same. It wasn't tried in a running Revive.
 
 ## What next
 

@@ -4,8 +4,6 @@ A sponsor who is about to pay you looks at the address. Your server comes with o
 
 The easiest time is before you sign in to a new server for the first time. Later works too, and takes a few more steps.
 
-**What was tried:** moving a running server and giving each website its own address were tried on a computer with two addresses, not yet on Cloudflare. The rule that slows down a flood follows Cloudflare's documentation, and wasn't tried on a server.
-
 ## What you get
 
 - **Sponsors see your name** on your page about advertising, the booking pages, their results and the links in your emails.
@@ -32,8 +30,6 @@ Choose a name that ad blockers leave alone. Common lists stop every address that
 ## Move a server that already runs
 
 Nothing stops when you add a domain: the server answers at both addresses. The **Site URL** says which one is the main one. Leave the old one on, and you can take your time with the rest.
-
-The first two steps were tried on December 24, 2026, with EmDash 1.8.0 on a computer with two addresses, not yet on Cloudflare.
 
 1. In the admin at the old address, open Settings, General. Beside **Site URL**, press **Change domain**, enter the new one and press **Check and switch**. The check can fail although the domain works, because a Worker can't always reach itself. If your server opens at the new address in your browser, press **Use … anyway**.
 2. On the same page, press **Continue on** your new address. It signs you in there once, within 5 minutes. Add a passkey: the one you have works only at the old address.
@@ -68,7 +64,7 @@ A domain on Cloudflare's free plan gets [one rate limiting rule](https://develop
 3. Let it count by **IP**, and enter 500 requests in 10 seconds. An office or a school can have one address for everybody, and the server itself allows a network that many.
 4. Choose **Block**, for 10 seconds, and press **Deploy**.
 
-It slows a flood down and doesn't end one. Whoever is blocked can go on after 10 seconds, and [Cloudflare's data centers count by themselves](https://developers.cloudflare.com/waf/rate-limiting-rules/request-rate/). It also stops nothing at your old `workers.dev` address. These steps follow Cloudflare's documentation of December 2026 and weren't tried on a server.
+It slows a flood down and doesn't end one. Whoever is blocked can go on after 10 seconds, and [Cloudflare's data centers count by themselves](https://developers.cloudflare.com/waf/rate-limiting-rules/request-rate/). It also stops nothing at your old `workers.dev` address.
 
 ## Several websites
 
@@ -87,7 +83,7 @@ What it changes:
 
 "Advertise here" ads that you made before go on leading to the old address, which works. To change one, edit its link.
 
-A website without an address of its own uses the main one, as before. Two websites can't share one, and neither the website's own domain nor the main address can be chosen. Tried in December 2026 on a computer, with two addresses, not yet on Cloudflare.
+A website without an address of its own uses the main one, as before. Two websites can't share one, and neither the website's own domain nor the main address can be chosen.
 
 ## What next
 

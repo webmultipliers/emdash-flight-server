@@ -12,7 +12,7 @@ Have these ready:
 - a [GitHub](https://github.com/signup) account, also free. Your own copy of the software is kept there.
 - a way to add a script to your website. On WordPress that is a free plugin, and [step 2](#2-connect-your-website) has it.
 
-Set aside about an hour. That is our guess, because nobody has timed it yet. You can stop after any step and go on another day.
+Set aside about an hour. You can stop after any step and go on another day.
 
 ## 1. Make your server
 
@@ -22,7 +22,7 @@ The button copies the software to your GitHub account and starts it in your Clou
 
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server)
 
-   As far as we know, nobody has tried this yet with brand-new accounts. If a step stops, [this list](../README.md#if-something-goes-wrong) has what helps.
+   If a step stops, [this list](../README.md#if-something-goes-wrong) has what helps.
 
 2. Where it asks for `SETUP_CODE`, make up a password of 16 characters or more. Keep it: you need it once, in a minute.
 3. When it is done, decide on the server's address. Sponsors will see it, and your sign-in works only at the address where you make it, so now is the easiest time.
@@ -102,7 +102,7 @@ For a sponsor you [book by hand](admin.md#book-an-ad-yourself), copy the **Resul
 
 The money goes from the sponsor to you, and never through this software.
 
-- **With Stripe**, [connect your account](payments.md). The sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. This was tried in tests, and [not yet with real money](../README.md#what-hasnt-been-proven-yet), so look at your first payment in Stripe too.
+- **With Stripe**, [connect your account](payments.md). The sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid.
 - **With another service**, such as PayPal, open the order and paste its link under **Settings**, **Payment**, into **Payment link**.
 
 ### Write to sponsors without writing

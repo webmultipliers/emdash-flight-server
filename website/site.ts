@@ -9,8 +9,6 @@ export const NAME = "EmDash Flight Server";
 export const REPOSITORY = `https://github.com/${UPSTREAM}`;
 export const DEPLOY = `https://deploy.workers.cloudflare.com/?url=${REPOSITORY}`;
 export const BASE = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-/** What nobody has tried for real yet: the one list, for wherever something is said that is on it. */
-export const UNPROVEN = `${BASE}docs/readme#what-hasnt-been-proven-yet`;
 /** A page's whole address, for search engines and for whoever shares it. */
 export const whole = (path: string): string => new URL(BASE + path, import.meta.env.SITE).href;
 
@@ -86,12 +84,6 @@ export function costs() {
 /** What the README says it doesn't do, each in its first words. */
 export const missing = (): string[] =>
 	[...part("what-it-doesnt-do").matchAll(/<li>\s*(?:<p>)?<strong>(.*?)<\/strong>/gs)].map(([, said]) => plain(said).replace(/\.$/, ""));
-/** What it says nobody has tried for real yet, each in its first words. */
-export const untried = (): string[] => {
-	const all = [...part("what-hasnt-been-proven-yet").matchAll(/<li>\s*(?:<p>)?<strong>(.*?)<\/strong>/gs)].map(([, said]) => plain(said).replace(/\.$/, ""));
-	if (all.length === 0) throw new Error("README.md lists nothing that hasn't been proven any more. Say so on the home page, and take its tags away.");
-	return all;
-};
 
 /** The guides by what someone came to do. One that no group names is in the last. */
 const GROUPS: [string, string[]][] = [

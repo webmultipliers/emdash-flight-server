@@ -4,7 +4,7 @@ You can sell a place in your newsletter as you sell one on your website. You pas
 
 It is always a picture. An email can't run a script, so a picture that is asked for when the email is opened is the only ad a server can still choose by then.
 
-**This is new, and nobody has tried it in a real inbox yet.** It was tried against a running server with made-up readers. Send yourself a test with your own service before you sell it. [Two services](#your-service), Kit and Substack, don't work yet.
+Send yourself a test before you sell it, as you would with any change to your template. [Two services](#the-ones-that-dont-work-yet), Kit and Substack, don't work yet.
 
 ## Set it up
 
@@ -34,8 +34,6 @@ Each service has its own way to write those two codes.
 | beehiiv | `{{current_date_ymd_dashed}}` | `{{subscriber_id}}` | Paste it in an HTML Snippet, which needs a paid plan or a trial, and show the snippet in the email only. The code for the email is its day, so two emails sent on one day (UTC) count as one. |
 | Ghost 6.17 or newer | A code you type for each post | `%%{uuid}%%` | Paste it in an HTML card, shown in the email only. Use `%%{uuid}%%` and never `%%{key}%%`, or Ghost stops counting its own clicks. |
 | Another service | What it writes for an email | What it writes for a subscriber | An ID, never the email address. |
-
-These names are from each service's own guides of December 2026. They were not tried by sending.
 
 ### The ones that don't work yet
 

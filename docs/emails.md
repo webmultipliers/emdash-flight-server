@@ -2,8 +2,6 @@
 
 You shouldn't have to open the admin every day to find out that a sponsor wrote. The server can email you when something needs you, and your sponsors about their bookings. Both are off until you set up a mail service.
 
-Sending through Cloudflare was built from its documentation and is [not yet tried for real](../README.md#what-hasnt-been-proven-yet). Send yourself the test in step 3 before you count on it.
-
 Without emails, look at the Overview now and then. It always shows what needs you.
 
 ## Turn emails on

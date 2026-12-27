@@ -4,8 +4,6 @@ Sponsors pay you, not this software. They press **Pay** on their private page, t
 
 Nobody takes a part of it but Stripe, which charges its usual fees. The server never sees a card number. If you would rather be paid by bank transfer or another way, you can leave Stripe out: record each payment on the order by hand, or give the order a **Payment link** of your own.
 
-It was tried in tests, against a stand-in for Stripe, and [not yet with real money](../README.md#what-hasnt-been-proven-yet). Look at your first payment in Stripe too.
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/money-dark.png">
   <img src="graphics/money.png" alt="The sponsor presses Pay, Stripe’s own page takes the payment, and the money lands in your Stripe account, less Stripe’s fee. Your server is beside it: it opens the page, asks whether the money arrived, and marks the order as paid." width="720">

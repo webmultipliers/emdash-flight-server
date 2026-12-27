@@ -1,6 +1,6 @@
 ---
 import Page from "../../Page.astro";
-import { BASE, UNPROVEN } from "../../site.ts";
+import { BASE } from "../../site.ts";
 import Banner from "../../tour/Banner.astro";
 import Onward from "../../Onward.astro";
 import { stopsOf } from "../../tour/stops.ts";
@@ -92,11 +92,6 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 						<h2>{stop.also.title}</h2>
 						<p>{stop.also.says}</p>
 						<p>{stop.also.sees}</p>
-						{stop.untried && (
-							<p class="small">
-								{stop.untried}. <a href={UNPROVEN}>What hasn’t been tried yet</a>
-							</p>
-						)}
 					</div>
 				</section>
 			)

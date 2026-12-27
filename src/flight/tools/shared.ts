@@ -105,6 +105,8 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		try_page: "the page of the website they see it on, one with placements, such as https://example.com/an-article. Empty is the home page",
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
+		share_image:
+			"an image's key, from the images tool, for where a link to its public pages is shared, such as in a chat or on a social network: 1200 by 630 is best, PNG or JPEG. Empty is the logo",
 		color: "of the buttons on those pages, such as #0a7d4b",
 		address: "an address of its own on this server for its sponsors, such as sponsors.example.com, added in Cloudflare first; empty is the server's main one",
 		language: `of the pages and emails its sponsors get: ${words(LANGUAGES)}, or empty for English`,

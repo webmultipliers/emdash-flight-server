@@ -92,6 +92,7 @@ async function fill({ get, db, sqlite }) {
 		timing: true,
 		selling: true,
 		listing: true,
+		share_image: "01ARZ3NDEKTSV4RRFFQ69G5FAV.png",
 	});
 	const other = await add("sites", { name: "Tienda", key: "tienda", domains: "tienda.example", time_zone: "Europe/Madrid", language: "es" });
 	const spot = (name, more = {}, at = site) => add("placements", { site_id: at, name, key: name.toLowerCase(), formats, sizes: "300x250", ...more });

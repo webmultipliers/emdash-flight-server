@@ -15,6 +15,15 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.102.0
+
+A link to your media kit or your page for sponsors now shows a picture and a few words when somebody shares it, in a chat or on a social network.
+
+- If an AI app works on your server, open **Plugins** and turn **Agent access** off and on again once this version runs: its tools know the new picture. Ads, the admin and the API go on without it.
+- **Choose the picture** on the site's screen, under **Settings**, **Selling**: 1200 by 630 pixels, as a PNG or JPEG. Without one, your logo is shown.
+- **The words are your own**: the page's title, and what your page for sponsors says first. The page that names your sponsors and the public results of an order have a title and the picture too.
+- **Private pages show no picture**: a sponsor's order, proposal and invoice stay as they were.
+
 ## 0.101.11
 
 The guides you look things up in are shorter, and begin with what you came to do. Nothing in how a server works changed.

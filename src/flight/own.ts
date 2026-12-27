@@ -47,7 +47,7 @@ export async function atOwn(request: Request, db: D1Database, tooMany: () => Pro
 			: null;
 	if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
 	if (!site.selling) return say(404, "There is nothing here yet", `${site.name} isn’t taking requests from sponsors.`);
-	return mediaKit(db, site.key, now, undefined, true);
+	return mediaKit(db, site.key, now, url.origin, undefined, true);
 }
 
 /** Whether an address answers as this server, as far as that can be told from here. */

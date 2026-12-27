@@ -1,5 +1,6 @@
 /** The pages a sponsor opens, and what becomes of a request. */
 
+import "./platform.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -14,6 +15,8 @@ import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
 import { everything, ACTOR, add, NOW, setUp, r2, storage } from "./helpers.ts";
 
+// It takes its script as text, which platform.ts reads for it, so it comes after.
+const { mediaKit } = await import("../src/flight/kit.ts");
 const SERVER = "https://ads.example";
 const FORM = "0123456789abcdef0123456789abcdef";
 
@@ -552,6 +555,33 @@ test("a sponsor has several contacts, and what they asked for is found by any of
 	const { contact, notes } = await of();
 	assert.deepEqual([contact, notes], ["", ""]);
 	assert.equal((await everything(db)).requests[0].email, "");
+});
+
+test("a link to a site's public pages shows its picture and what it says, and one to a private page nothing", async () => {
+	const { db, sqlite, site, read, link } = await selling();
+	await add(db, "sites", { pitch: "" }, site);
+	const [LOGO, SHARED] = ["01ARZ3NDEKTSV4RRFFQ69G5FAV.png", "01ARZ3NDEKTSV4RRFFQ69G5FAW.png"];
+	const kit = async () => (await mediaKit(db, null, NOW, "https://ads.example")).text();
+	const plain = await read("/shop/sponsor");
+	assert.match(plain, /og:title" content="Sponsor Shop"[\s\S]*og:description" content="Put your message in front of the readers of Shop\./);
+	assert.match(plain, /name="twitter:card" content="summary"/);
+	assert.doesNotMatch(plain, /og:image/);
+
+	await add(db, "sites", { logo: LOGO, pitch: `Bread & "butter".\n\n${"Many words follow here. ".repeat(20)}` }, site);
+	assert.match(await read("/shop/sponsor"), new RegExp(`og:image" content="https://ads\\.example/v1/image/${LOGO}"[\\s\\S]*content="summary"`));
+	await assert.rejects(add(db, "sites", { share_image: "https://elsewhere.example/a.png" }, site), /picture for shared links/);
+	await add(db, "sites", { share_image: SHARED }, site);
+	for (const page of [await read("/shop/sponsor"), await kit()]) {
+		assert.match(page, new RegExp(`og:image" content="https://ads\\.example/v1/image/${SHARED}"[\\s\\S]*content="summary_large_image"`));
+		assert.match(page, /og:description" content="Bread &#38; &#34;butter&#34;\. Many[^"]{100,200}…"/);
+	}
+	assert.match((await keeps(db, SHARED)) ?? "", /what shows where a link to Shop’s pages is shared/);
+
+	assert.doesNotMatch(await read(await link()), /og:|twitter:/);
+	// A backup can bring any value.
+	sqlite.prepare("UPDATE sites SET share_image = '\"><script>', logo = ''").run();
+	const odd = await read("/shop/sponsor");
+	assert.deepEqual([odd.includes("og:image"), odd.includes('"><script>')], [false, false]);
 });
 
 test("a site's pages carry its own logo and color, and only good ones", async () => {

@@ -159,6 +159,7 @@ export async function namedPage(request: Request, db: D1Database, key: string, t
 			t`Who sponsors ${site.name}`,
 			namedWords(site, sponsors, { others: has?.others === 1, links: has?.links === 1, closes: has?.closes === 1 }),
 			site,
+			{ shared: { about: "", server: new URL(request.url).origin } },
 		);
 	} catch (error) {
 		failed(error);

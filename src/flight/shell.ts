@@ -40,12 +40,32 @@ function look(site: Site | undefined): { style: string; own: string; icon: strin
 	};
 }
 
+/** What shows where a link to a page is shared. Nothing in it is this product's. A picture's address has to be a whole one. */
+function sharing(title: string, { about, server }: { about: string; server: string }, site: Site | undefined): string {
+	const [large, small] = [site?.share_image ?? "", site?.logo ?? ""].map((key) => (IMAGE_KEY.test(key) ? key : ""));
+	const file = large || small;
+	const words = about.replace(/\s+/g, " ").trim();
+	const told: [property: string, content: string][] = [
+		["type", "website"],
+		["title", title],
+		["site_name", site?.name ?? ""],
+		["description", words.length > MOST_ABOUT ? `${words.slice(0, MOST_ABOUT).replace(/\s+\S*$/, "")}…` : words],
+		["image", file && `${server}/v1/image/${file}`],
+		["image:alt", file && (site?.name ?? "")],
+	];
+	return `${told.map(([name, content]) => (content ? `<meta property="og:${name}" content="${esc(content)}">` : "")).join("")}<meta name="twitter:card" content="${large ? "summary_large_image" : "summary"}">`;
+}
+/** As much of a description as is shown where a link is. */
+const MOST_ABOUT = 200;
+
 export const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
 
 /** What a page has beyond the plain ones: its own styles and script, and what surrounds its main part. */
 export interface Extra {
 	/** What goes in its head, as HTML. */
 	head?: string;
+	/** For a page anyone may pass on: what it is about, as typed, and the address it was opened at. Never for a page whose address is its key. */
+	shared?: { about: string; server: string };
 	style?: string;
 	script?: string;
 	before?: string;
@@ -58,7 +78,7 @@ export function page(
 	title: string,
 	body: string,
 	site?: Site,
-	{ head = "", style: more = "", script = "", before = "", after = "" }: Extra = {},
+	{ head = "", shared, style: more = "", script = "", before = "", after = "" }: Extra = {},
 ): Response {
 	const once = script && newKey();
 	const { style, own, icon, logo } = look(site);
@@ -70,7 +90,7 @@ export function page(
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="robots" content="noindex">
 		<title>${esc(title)}</title>
-		${icon}${head}
+		${icon}${head}${shared ? sharing(title, shared, site) : ""}
 		<style>${STYLE}${more}${style}</style>${own}
 	</head>
 	<body>

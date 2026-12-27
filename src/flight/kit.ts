@@ -14,7 +14,7 @@ import { isPost, kindsOf, LEAST, saySizes } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { answering } from "./speaking.ts";
-import { asking, KINDS, pageNames, type Shop, shopOf, telling } from "./sponsor.ts";
+import { asking, inviting, KINDS, pageNames, type Shop, shopOf, telling } from "./sponsor.ts";
 import { esc, page, paragraphs } from "./shell.ts";
 import type { Person } from "./staff.ts";
 import { LATELY, type Package } from "./store.ts";
@@ -31,7 +31,7 @@ const said = (many: number): string => many.toLocaleString(locale());
  */
 export const mediaKit = (...asked: Parameters<typeof kitFor>): Promise<Response> => answering(() => kitFor(...asked));
 
-async function kitFor(db: D1Database, key: string | null, now: number, person?: Person, alone = false): Promise<Response> {
+async function kitFor(db: D1Database, key: string | null, now: number, server: string, person?: Person, alone = false): Promise<Response> {
 	await ready(db);
 	const signedIn = person !== undefined;
 	const which = signedIn ? (person.sites ? `AND (selling = 1 OR id IN ${listOf(person.sites)})` : "") : "AND selling = 1";
@@ -57,6 +57,7 @@ async function kitFor(db: D1Database, key: string | null, now: number, person?: 
 		: "";
 	return page(200, t`Sponsor ${shop.site.name}: media kit`, kit(shop), shop.site, {
 		style: STYLE,
+		shared: { about: inviting(shop.site), server },
 		script: shop.sold.length > 0 ? script : "",
 		before: alone ? "" : bar + note,
 	});
@@ -78,7 +79,7 @@ function kit(shop: Shop): string {
 	const head = `<header>
 			<p class="hint">${domain ? t`Media kit for <a href="https://${esc(domain)}/">${esc(domain)}</a>` : t`Media kit`}</p>
 			<h1>${t`Sponsor ${esc(site.name)}`}</h1>
-			${paragraphs(site.pitch) || `<p>${t`Put your message in front of the readers of ${esc(site.name)}. See what is on offer, try your ad, and ask for the days you want.`}</p>`}
+			${paragraphs(inviting(site))}
 			${sold.length > 0 ? `<p class="buttons">${sold.every(isPost) ? "" : `<a class="button" href="#try">${t`Try your ad`}</a> `}<a class="button${sold.every(isPost) ? "" : " plain"}" href="#packages">${t`See packages and prices`}</a></p>` : ""}
 		</header>`;
 	if (sold.length === 0) return `${head}<p>${t`Nothing is on offer right now.`}</p>`;

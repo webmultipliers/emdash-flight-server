@@ -962,6 +962,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const terms = text(values, "terms").replace(/\r\n?/g, "\n");
 		const logo = text(values, "logo");
 		if (logo !== "" && !IMAGE_KEY.test(logo)) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library as the logo.");
+		const shared = text(values, "share_image");
+		if (shared !== "" && !IMAGE_KEY.test(shared))
+			throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library as the picture for shared links.");
 		const color = text(values, "color")
 			.toLowerCase()
 			.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3")
@@ -1024,6 +1027,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			terms,
 			logo,
 			color,
+			share_image: shared,
 			address,
 			language,
 			styles,
@@ -1605,6 +1609,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "code" && "format" in row) return row.code ? "its HTML" : "its HTML taken away";
 				if (isSeveral(name)) return row[name] ? `its ${LABELS[name]}` : `its ${LABELS[name]} taken away`;
 				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
+				if (name === "share_image") return row.share_image ? "the picture for shared links" : "the picture for shared links taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";

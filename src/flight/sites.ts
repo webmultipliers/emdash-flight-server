@@ -41,6 +41,8 @@ export interface Site {
 	/** What its pages for sponsors show: a picture's key and a color, or empty. */
 	logo: string;
 	color: string;
+	/** What shows where a link to its public pages is shared: a picture's key, or empty for the logo. */
+	share_image: string;
 	/** An address of its own on this server, such as sponsors.example.com, or empty for the main one (own.ts). */
 	address: string;
 	/** Its own CSS on those pages, and whether they use it (styles.ts). */

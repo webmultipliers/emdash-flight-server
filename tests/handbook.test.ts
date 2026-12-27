@@ -30,7 +30,7 @@ async function serving() {
 	const { db, site, placement } = records;
 	const other = await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "UTC" });
 	const pack = await add(db, "packages", { name: "Top <b>week</b>", placements: [String(placement)], days: 7, amount: "300", currency: "usd" });
-	const kit = async (key: string | null = null, person?: Person) => (await mediaKit(db, key, NOW, person)).text();
+	const kit = async (key: string | null = null, person?: Person) => (await mediaKit(db, key, NOW, SERVER, person)).text();
 	const guide = async (path: string, person: Person = {}) => {
 		const reader: Reader = { db, person, server: SERVER, now: NOW, docs, emails: false };
 		return (await handbook(path, reader))?.text();

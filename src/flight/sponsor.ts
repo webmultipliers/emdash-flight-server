@@ -137,6 +137,10 @@ const MOST_UPLOAD = 6_000_000;
 /** How many of the last things about an ad are open. Earlier ones are a press away. */
 const RECENT = 4;
 
+/** What a site says first to whoever may sponsor it, in its own words or else in ours. */
+export const inviting = (site: Site): string =>
+	site.pitch.trim() || t`Put your message in front of the readers of ${site.name}. See what is on offer, try your ad, and ask for the days you want.`;
+
 /** Some days, where a sentence starts with them. */
 export const span = (starts: string, ends: string): string => {
 	return capital(days(starts, ends));
@@ -327,6 +331,8 @@ async function offers(
 		page(code, t`Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms, undefined, theirs, mine), site, {
 			script: (codes.length > 0 || sold.some(isMoving) ? pricer : "") + cuts + tries,
 			style: cuts && CUTTER,
+			// With "with", the address is made from a sponsor's own private one.
+			...(!url.searchParams.has("with") && { shared: { about: inviting(site), server: url.origin } }),
 		});
 
 	if (request.method !== "POST" && url.searchParams.has("listed"))
@@ -1113,6 +1119,7 @@ export async function shownPage(request: Request, db: D1Database, key: string, t
 			<p class="hint">${t`${esc(it.site)} shows this with the sponsor’s consent, given on ${esc(date(dayIn(one.at, site?.time_zone ?? "UTC")))}. The numbers were counted by the server that shows the ads.`}</p>
 			${site?.selling ? `<p><a href="${homeOf(site, "")}/${esc(site.key)}/sponsor">${t`Sponsor ${esc(site.name)}`}</a></p>` : ""}`,
 			site,
+			{ shared: { about: "", server: new URL(request.url).origin } },
 		);
 	} catch (error) {
 		failed(error);

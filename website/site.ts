@@ -15,6 +15,8 @@ export const SHORT = "Flight";
 export const WHAT = "an ad server built with EmDash and Cloudflare";
 export const REPOSITORY = `https://github.com/${UPSTREAM}`;
 export const DEPLOY = `https://deploy.workers.cloudflare.com/?url=${REPOSITORY}`;
+/** Shows Google Search Console that the website is the project's. Google looks for it again now and then, so it stays. */
+export const GOOGLE = "eK-o0lqYZa0ZitPuKr8tAQdRqp9se1UOeDwaGeYfAms";
 export const BASE = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 /** A page's whole address, for search engines and for whoever shares it. */
 export const whole = (path: string): string => new URL(BASE + path, import.meta.env.SITE).href;

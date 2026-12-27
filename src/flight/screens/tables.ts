@@ -9,6 +9,7 @@ import { isDue } from "../deals.ts";
 import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { POSTS } from "../pricing.ts";
+import { isWide } from "../reach.ts";
 import { type AdDid, rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import { type Code, contactsOf, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Prospect, type Records } from "../store.ts";
@@ -35,6 +36,7 @@ import {
 	where,
 	yours,
 	yoursIn,
+	packageOn,
 } from "./shared.ts";
 import { placeOf } from "../positions.ts";
 
@@ -325,7 +327,7 @@ export function packageTable(packages: Package[], all: Records, today: Today, li
 		],
 		packages.map((one) => ({
 			open: open("packages", one.id, one.name),
-			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
+			site: packageOn(one, all),
 			state: one.enabled ? "On" : "Off",
 			offers: one.offers_until && brief(one.offers_until),
 			...(one.placements !== "" && { days: one.days }),
@@ -333,7 +335,7 @@ export function packageTable(packages: Package[], all: Records, today: Today, li
 			by: { amount: one.amount ?? 0, offers: one.offers_until },
 			placements: all.placements
 				.filter((placement) => parts(one.placements).includes(String(placement.id)))
-				.map((placement) => placement.name)
+				.map((placement) => (isWide(one, all.placements) ? named(all).placement(placement) : placement.name))
 				.join(", "),
 			post: POSTS[one.post] ?? "",
 			pages:
@@ -349,7 +351,7 @@ export function packageTable(packages: Package[], all: Records, today: Today, li
 											.join(", ")
 							}`,
 			voice: one.placements === "" ? "" : `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
-			problems: packageProblems(one, all.placements, today.site(one.site_id)).join(" "),
+			problems: packageProblems(one, all.placements, today.site(one.site_id), all.sites).join(" "),
 		})),
 		"No packages yet.",
 		"packages",

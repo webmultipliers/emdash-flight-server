@@ -10,6 +10,7 @@ import { tellFailed, writeFailed } from "./failed.ts";
 import { tidyCode } from "./html.ts";
 import { tidyImports } from "./import.ts";
 import { attempt, type Job, tellStuck } from "./jobs.ts";
+import { spread } from "./network.ts";
 import { correspond, tellLate } from "./letters.ts";
 import { lookAtAds } from "./look.ts";
 import { lookForPayments } from "./pay.ts";
@@ -45,6 +46,7 @@ const HOURLY: Partial<Record<Job, Work>> = {
 	usage: (db, _, now) => takeUsage(db, now),
 	look: lookAtAds,
 	repairs: (db) => repair(db),
+	network: (db, _, now) => spread(db, now),
 };
 
 /** The minute of the hour of each hourly job, by its place among them. Every tenth minute is left to the clicks and payments. */

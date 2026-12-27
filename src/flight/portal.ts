@@ -242,8 +242,8 @@ async function home(request: Request, session: Session, { db, now, script }: Por
 		const its = requests.results.filter((one) => one.order_id === id);
 		const sponsor = booked.orders[0].sponsor_id;
 		const role = linked.find((one) => one.sponsor === sponsor)?.role;
-		const { where } = names(booked);
-		const stage = stageOf(booked, where, now);
+		const { where, who } = names(booked);
+		const stage = stageOf(booked, who, now);
 		const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 		const waits =
 			role === "order" && !stage.over && isWaiting(booked.orders[0], needsOf(booked.orders[0], { ...booked, requests: its }, answers, today), today);

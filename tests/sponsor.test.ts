@@ -332,7 +332,9 @@ test("a request keeps what its package was, and a package keeps its placements",
 	const far = await add(db, "placements", { site_id: String(elsewhere), name: "Far" });
 	const refuse = (values: Values, said: RegExp) =>
 		assert.rejects(save(db, "packages", null, { name: "X", days: 7, placements: [String(placement)], ...values }, ACTOR, NOW), said);
-	await refuse({ placements: [String(placement), String(far)] }, /of one site/);
+	// One can be for several sites, and then for every page of them.
+	assert.ok(await save(db, "packages", null, { name: "Both", days: 7, placements: [String(placement), String(far)] }, ACTOR, NOW));
+	await refuse({ placements: [String(placement), String(far)], pages: ["/blog/*"] }, /page/);
 	await refuse({ placements: [] }, /at least one placement/);
 	await refuse({ placements: ["999"] }, /can be chosen/);
 	await refuse({ days: 0 }, /from 1 to 366/);

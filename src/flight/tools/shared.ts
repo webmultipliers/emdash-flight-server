@@ -143,15 +143,20 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		autoplay:
 			"true or false: whether a video may begin by itself here, without sound, for readers who didn't ask for less motion or data; false unless changed",
 		thanks: `the words before the names in a thank-you, ${MOST_WORDS} characters at most; empty is "${THANK_WORDS}"`,
+		network: "true or false: whether it is a part of the network, so that what is sold on the entire network runs here too; true unless changed",
 		enabled: "true or false",
 	},
 	packages: {
-		site_id: "only for one that is a post alone, without placements, when there are several sites; otherwise it is its placements' own",
+		site_id:
+			"its own site, whose money, codes and terms it goes by and which holds its post: one it has a placement on, or any one for a network package or a post alone. Left out, it is the site of its first placement",
+		network:
+			"text, image or banner to sell that kind of ad on the entire network: every placement that is a part of it, on every site, those added later included. placements, pages and choose are then left empty. Empty sells its placements",
 		name: "as sponsors see it",
 		about: "as sponsors see it",
-		placements: "a list of placement IDs, all of one site, with a kind of ad in common",
-		pages: "a list of keys from its site's pages; empty is every page",
-		choose: "true or false: whether the sponsor picks one of those pages",
+		placements:
+			"a list of placement IDs, with a kind of ad in common. They can be on several sites: it is then sold as a whole on the page for sponsors of each, and booked as one order",
+		pages: "a list of keys from its site's pages; empty is every page, and the only choice for one on several sites",
+		choose: "true or false: whether the sponsor picks one of those pages; not for one on several sites",
 		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
 		whole:
 			"true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. Its placements should be all the ones those pages have",
@@ -183,7 +188,7 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		site_id: "only for a new one",
 		code: "4 to 24 letters and numbers, such as SPRING10",
 		note: "who it is for; only the operator sees it",
-		packages: "a list of package IDs of its site; empty is all of them",
+		packages: "a list of IDs of packages whose own site it is; empty is all of those",
 		percent: "what it takes off, 1 to 100, or 0 when it is an amount",
 		amount: "what it takes off when that isn't a percentage, such as 50.00",
 		currency: "of that amount; it works only for packages in the same one",
@@ -199,7 +204,7 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		contact: "one on a line: an email address, then who it is",
 		source: "where the operator knows them from",
 		pitch: "what to offer them",
-		package_id: "a package of the same site, or 0",
+		package_id: "a package sold on that site, or 0",
 		starts: "the first day it could run, YYYY-MM-DD, or empty",
 		touched: "the last day they were in touch, YYYY-MM-DD, or empty",
 		next: "the day to follow up, YYYY-MM-DD, or empty; one that is due is in the Monday email",
@@ -275,6 +280,8 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 			"the last day for its ad to be written, sent and approved, YYYY-MM-DD, or empty. Its sponsor reads it on their page and is reminded; it never stops an ad",
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
 		whole: "true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. It needs a flight in each",
+		network:
+			"true or false: whether it is for the entire network, so that a placement that joins it while the order runs gets its ads too, within the hour, for the days that are left and at no extra price",
 		shares: "true or false: whether its sponsor sees, with their results, the part of the views they were sold and got",
 		political:
 			"true or false: whether its ads are political. Their label then says so and links to a public notice, and they don't run while the notice has a gap",
@@ -462,6 +469,7 @@ export const asked = (one: SponsorRequest) => ({
 	package_id: one.package_id || undefined,
 	package: one.package,
 	placements: one.placements,
+	entire_network: one.network === 1 || undefined,
 	pages: one.pages,
 	voice: one.voice,
 	whole: one.whole === 1,

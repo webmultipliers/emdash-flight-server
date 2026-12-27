@@ -9,6 +9,7 @@
  * that was saved starts again from the record.
  */
 
+import type { Joining } from "./network.ts";
 import type { Size } from "./backup.ts";
 import type { Asking } from "./screens/amending.ts";
 import type { Listed } from "./accounts.ts";
@@ -158,6 +159,8 @@ export interface Details {
 	/** On an order's screen: its insertion orders, and whom the last ones on its site named. */
 	papers?: Papers & { last: { publisher: string; sponsor: string } };
 	/** On an order's screen: what its sponsor asked to change. */
+	/** For an order on the entire network: what joined that and doesn’t have it yet. */
+	joining?: Joining[];
 	amending?: Asking[];
 	/** On an order's screen: what was recorded as paid. */
 	payments?: Payment[];

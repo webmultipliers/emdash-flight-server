@@ -17,7 +17,7 @@ import { homeOf } from "../sites.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
 import { placeInLine } from "../waiting.ts";
-import { byWhom, clashing, EMAILS, go, heading, type Listing, listing, looking, open, opens, pageNames, table, today, when } from "./shared.ts";
+import { byWhom, clashing, EMAILS, go, heading, type Listing, listing, looking, named, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -372,6 +372,15 @@ export function requests(
 			],
 			[
 				["Package", one.package],
+				[
+					"Where",
+					all.sites.length > 1 && one.placements !== ""
+						? `${one.network ? "The entire network. Now that is " : ""}${all.placements
+								.filter((each) => parts(one.placements).includes(String(each.id)))
+								.map(named(all).placement)
+								.join(", ")}`
+						: "",
+				],
 				[
 					"Pages",
 					parts(one.pages)

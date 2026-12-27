@@ -38,6 +38,7 @@ import { outcomes, setTeller } from "./outcomes.ts";
 import { type AdDid, adsDid, csv, fromHosts, leftOut, money, inView, readAsked, report, splitOf } from "./report.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, packageOpenings, pagesOf } from "./requests.ts";
 import { POSTS } from "./pricing.ts";
+import { isWide, sayWide } from "./reach.ts";
 import { onSites } from "./sites.ts";
 import { onPage, type Want, wantOf } from "./load.ts";
 import {
@@ -299,12 +300,14 @@ const RECORDS: Record<string, Tool> = {
 				const all = await load(desk, { now, booked: one.placements.split(",").map(Number).filter(Boolean) });
 				const today = todayIn(all, now).site(one.site_id);
 				const page = pages[0] ?? "";
+				const where = one.network || isWide(one, all.placements) ? sayWide(one, all.placements, all.sites) : undefined;
 				if (one.choose && page === "") throw new Problem(`This package is for one page the sponsor picks. Give it in pages: ${one.pages}.`);
 				const open = packageOpenings(one, pagesOf(one, page), all.placements, held(all, today), today);
 				return {
 					note: UNTRUSTED,
 					today,
 					days: one.days,
+					where,
 					can_start: open.map(({ starts, ends }) => ({ from: starts, to: ends })),
 				};
 			}
@@ -458,7 +461,7 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	book: tool({
 		description:
-			"Book an ad in placements: makes the order and a flight for each placement, as a draft that doesn't run. Use a creative there already, or give the words of a new ad. With package_id, its placements, days, share and price come from the package, by the price of those days without a discount code: codes are for requests. A post or an episode can go with it. order_prices splits what is owed into parts. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
+			"Book an ad in placements: makes the order and a flight for each placement, as a draft that doesn't run. Use a creative there already, or give the words of a new ad. One order can span sites: give placements of several, or network for all of them and those added later. With package_id, its placements, days, share and price come from the package, by the price of those days without a discount code: codes are for requests. A post or an episode can go with it. order_prices splits what is owed into parts. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
 		input: z.object({
 			booking: z.string().min(1).max(100).describe("A name for this booking, such as northwind-march-2027"),
 			creative_id: id.optional(),
@@ -472,7 +475,13 @@ const RECORDS: Record<string, Tool> = {
 			url: z.string().optional().describe("For a new ad: its link"),
 			img: z.string().optional().describe("For a new image ad or banner: a picture's key, from images"),
 			alt: z.string().optional().describe("What that picture shows"),
-			placements: z.array(id).default([]),
+			placements: z.array(id).default([]).describe("They can be on several sites"),
+			network: z
+				.boolean()
+				.default(false)
+				.describe(
+					"Instead of placements: the entire network, which is every placement of it with room for the ad, and those that join it while the order runs",
+				),
 			package_id: id.optional().describe("The package that was sold. What it says goes before what is sent, but for the name, amount and held_until"),
 			page: z.string().default("").describe("Where the package lets a sponsor pick one page: its key, such as /blog/*"),
 			post: z
@@ -527,6 +536,7 @@ const RECORDS: Record<string, Tool> = {
 					post: { kind: its.kind, site: its.site_id, name: its.name || POSTS[its.kind], day: its.day ?? sent.starts, link: its.link || sent.url || "" },
 				}),
 				// Its parts add up to its own price, so not to another one.
+				...(from && { site: from.site }),
 				...(from?.prices && !post && sent.amount === undefined && { prices: from.prices }),
 			};
 			const { id: order, again } = await book(

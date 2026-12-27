@@ -1241,4 +1241,15 @@ export default {
 	"In the last {0} days, the picture in emails was loaded {1} times. A load is not a reader, and it is what happened, not a promise.":
 		"En los últimos {0} días, la imagen de los correos se cargó {1} veces. Una carga no es un lector, y es lo que ocurrió, no una promesa.",
 	"Clicked {0} of the times its picture was loaded.": "Pulsado en el {0} de las veces que se cargó su imagen.",
+	Network: "Red",
+	"Also on websites that are added while it runs, at no extra cost": "También en los sitios web que se añadan mientras esté en marcha, sin coste adicional",
+	"This is the entire network today. Websites that are added while your ad runs are included":
+		"Esta es toda la red hoy. Los sitios web que se añadan mientras tu anuncio esté en marcha están incluidos",
+	"{0} other websites": "otros {0} sitios web",
+	"Another website": "Otro sitio web",
+	"the entire network, which is {0} for now": "toda la red, que por ahora es {0}",
+	"the entire network of {0} websites: {1}": "toda la red de {0} sitios web: {1}",
+	"The entire network, with the websites that are added while your ad runs. Today it is ":
+		"Toda la red, con los sitios web que se añadan mientras tu anuncio esté en marcha. Hoy es ",
+	"{0} on {1}, {2}": "{0} en {1}, {2}",
 } satisfies Words;

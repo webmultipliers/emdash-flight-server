@@ -5,7 +5,7 @@ import type { Block, FormField } from "@emdash-cms/blocks/server";
 import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { TAG_CHANGES } from "../consent.ts";
-import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
+import { DEFAULT_FORMATS, FORMATS, inWords, LIMITS, SIZES } from "../creative.ts";
 import { megabytes } from "../film.ts";
 import { ANSWERS, FILM_KEY, IMAGE_KEY, MOST_COUPON, MOST_FILM, MOST_SPOKEN, SOUND_KEY } from "../limits.ts";
 import { type Format, formatOf } from "../formats.ts";
@@ -16,6 +16,7 @@ import type { Image } from "../library.ts";
 import { MOST_EARLY, MOST_LESS, POSTS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, writeParts } from "../orders.ts";
 import { CLOCKS, DATA, DEVICES, type Page, parts, SOURCES, WEEKDAYS, writePages } from "../pages.ts";
+import { NETWORK_KINDS, soldOn } from "../reach.ts";
 import { placesIn } from "../regions.ts";
 import type { Code, Flight, Mention, Order, Package, Prospect, Records, Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
@@ -39,7 +40,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		YOURS,
 	],
 	orders: [
-		["Days", ["starts", "ends", "whole"]],
+		["Days and places", ["starts", "ends", "whole", "network"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
 		["Holding and deadlines", ["held_until", "ad_due", "renew_days"]],
 		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
@@ -53,7 +54,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["When nothing is sold", ["fill_1", "fill_2", "fill_3", "consent", "thanks"]],
 	],
 	packages: [
-		["What it sells", ["placements", "voice", "days"]],
+		["What it sells", ["network", "placements", "voice", "days"]],
 		["Price", ["amount", "currency"]],
 		["With a post or an episode", ["post", "post_price", "site_id"]],
 		["Pages", ["pages", "choose", "whole"]],
@@ -412,6 +413,16 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					initial_value: Number(value("renew_days", "0")),
 				},
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
+				...(all.sites.length > 1 || value("network") === "1"
+					? [
+							toggle(
+								"Also on placements that join your network",
+								"For a campaign on your entire network. A website or a placement you add while it runs gets its ads too, for the days that are left and at no extra price.",
+								"network",
+								"0",
+							),
+						]
+					: []),
 				toggle(
 					"It is a political ad",
 					"For a party, a candidate, an election, a vote or a law. Its label says so and links to a public notice, which you fill in on this order after saving. It doesn’t run before that.",
@@ -531,6 +542,9 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"0",
 				),
 				toggle("On", "Off shows nothing here."),
+				...(all.sites.length > 1 || value("network") === "0"
+					? [toggle("Part of your network", "What is sold for your entire network runs here too.", "network")]
+					: []),
 				select("fill_1", "First", steps, "house"),
 				{ ...select("fill_2", "If there is none", steps, ""), condition: { field: "fill_1", neq: "" } },
 				{ ...select("fill_3", "And then", steps, ""), condition: { field: "fill_2", neq: "" } },
@@ -580,7 +594,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		}
 		case "prospects": {
 			const kept = record as Prospect | undefined;
-			const its = all.packages.filter((one) => (kept ? one.site_id === kept.site_id : true));
+			const its = kept ? soldOn(all, kept.site_id) : all.packages;
 			const says = (one: Package) => (kept || all.sites.length < 2 ? one.name : `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`);
 			return [
 				...(kept ? [] : [records("site_id", "Site to pitch them for", all.sites, (one) => one.name)]),
@@ -636,6 +650,9 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		}
 		case "packages": {
 			const names = pageNames(all);
+			// With one website, its placements are the entire network.
+			const several = all.sites.length > 1 || value("network") !== "";
+			const own = several && { condition: { field: "network", eq: "" } };
 			const chosen = parts(value("pages"));
 			for (const key of chosen) if (!names.has(key)) names.set(key, `${key} (no longer on the site’s list)`);
 			const pages: FormField[] = [
@@ -645,8 +662,9 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					label: "Pages it is for (none ticked is every page)",
 					options: options(Object.fromEntries(names)),
 					initial_value: chosen,
+					...own,
 				},
-				toggle("The sponsor picks one of these pages", "For selling pages one by one, such as one category for a month.", "choose", "0"),
+				{ ...toggle("The sponsor picks one of these pages", "For selling pages one by one, such as one category for a month.", "choose", "0"), ...own },
 			];
 			const kept = record as Package | undefined;
 			const part = (field: "post_price", label: string): FormField => ({
@@ -656,12 +674,25 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 			return [
 				input("name", "Name, as sponsors see it", { placeholder: "Sidebar for a month" }),
 				input("about", "Description, as sponsors see it (optional)", { multiline: true }),
+				...(several
+					? [
+							select(
+								"network",
+								"Where it runs. The entire network is every placement that is a part of it and takes that kind of ad, also on websites you add later",
+								[
+									{ value: "", label: "In placements you choose, on one website or several" },
+									...Object.entries(NETWORK_KINDS()).map(([kind, label]) => ({ value: kind, label: `The entire network: ${inWords(label)}s` })),
+								],
+							),
+						]
+					: []),
 				{
 					type: "checkbox",
 					action_id: "placements",
-					label: "Placements, all of one site. Sponsors see their names",
+					label: several ? "Placements. With some on several websites, it is on the page for sponsors of each" : "Placements. Sponsors see their names",
 					options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })),
 					initial_value: parts(value("placements")),
+					...own,
 				},
 				...(names.size > 0 ? pages : []),
 				{
@@ -679,8 +710,8 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				]),
 				...(all.sites.length > 1
 					? [
-							select("site_id", "Site of the post or episode, when there is nothing else in the package", [
-								{ value: "", label: "The one of its placements" },
+							select("site_id", "Its own website. A post or an episode in it is out there, and its discount codes and waiting list are that website’s", [
+								{ value: "", label: "The first one of its placements" },
 								...all.sites.map((one) => ({ value: String(one.id), label: one.name })),
 							]),
 						]
@@ -1027,9 +1058,21 @@ export function booking(all: Records, today: string): Block {
 					{ type: "text_input", action_id: "desc", label: `Message (${LIMITS.desc} characters)`, multiline: true },
 					{ type: "text_input", action_id: "ctatext", label: `Link text (${LIMITS.ctatext} characters)` },
 					{ type: "text_input", action_id: "url", label: "Link", placeholder: "https://" },
+					...(all.sites.length > 1
+						? [
+								{
+									type: "toggle",
+									action_id: "network",
+									label: "The entire network",
+									description: "Every placement that is a part of it and takes text ads, also on websites you add while it runs.",
+									initial_value: false,
+								} as FormField,
+							]
+						: []),
 					{
 						type: "checkbox",
 						action_id: "placements",
+						...(all.sites.length > 1 && { condition: { field: "network", eq: false } }),
 						label: "Placements",
 						options: all.placements.filter((one) => parts(one.formats).includes("text")).map((one) => ({ label: name.placement(one), value: String(one.id) })),
 					},

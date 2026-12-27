@@ -7,13 +7,14 @@
 import { ADS_OF, adsOf, HOLDS, holds, readMore } from "./ads.ts";
 import { everyLabel } from "./labels.ts";
 import { COUNTS, CREDITED, FOLLOWED, INVOICED, RECEIVED } from "./orders.ts";
+import { PACKAGES, toPackages } from "./reach.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
 import { TOTAL } from "./sums.ts";
 import type { Letter } from "./sending.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import type { Code, Creative, Flight, Mention, Order, Package, Placement, Prospect, Records, Sponsor, SponsorRequest, Table, Waiting } from "./store.ts";
-import { LATELY, USED_CODE } from "./store.ts";
+import type { Code, Creative, Flight, Mention, Order, Placement, Prospect, Records, Sponsor, SponsorRequest, Table, Waiting } from "./store.ts";
+import { LATELY, siteOf, USED_CODE } from "./store.ts";
 import { addDays } from "./time.ts";
 import type { Saved } from "./views.ts";
 
@@ -581,7 +582,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	const [sites, placements, packages, codes, waiting, refused, proposed, amending, missed, facts, ...seeds] = await db.batch([
 		db.prepare(`SELECT * FROM sites WHERE ${of("id")} ORDER BY name`),
 		db.prepare(`SELECT * FROM placements WHERE ${of("site_id")} ORDER BY site_id, name`),
-		db.prepare(`SELECT * FROM packages WHERE ${of("site_id")} ORDER BY site_id, id`),
+		db.prepare(`${PACKAGES}${want.sites ? ` WHERE k.id IN (${within("packages", want.sites)})` : ""} ORDER BY k.site_id, k.id`),
 		db.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE ${of("c.site_id")} ORDER BY c.id DESC`),
 		db.prepare(`SELECT * FROM waitlist WHERE ${of("site_id")} ORDER BY id`),
 		want.refused
@@ -628,7 +629,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
 		placements: placements.results as Placement[],
-		packages: packages.results as Package[],
+		packages: toPackages(packages.results),
 		codes: codes.results as Code[],
 		prospects: [...found.prospects.values()].sort((a, b) => Number(a.next === "") - Number(b.next === "") || a.next.localeCompare(b.next) || byNewest(a, b)),
 		waiting: waiting.results as Waiting[],
@@ -697,7 +698,12 @@ export function wantOf({ view, id, given = {} }: { view: Listed; id?: number | "
 }
 
 /** One order and what it runs, and nothing of anyone else's. */
-export const loadOrder = (db: D1Database, id: number): Promise<Records> => loadOrders(db, [id]);
+export async function loadOrder(db: D1Database, id: number): Promise<Records> {
+	const all = await loadOrders(db, [id]);
+	// The website it is kept with comes first: its language, its look and its time zone are the ones its sponsor sees.
+	const first = all.orders[0] && siteOf(all.orders[0], all);
+	return first ? { ...all, sites: [first, ...all.sites.filter((one) => one !== first)] } : all;
+}
 
 /** What was read of several orders, for one of them. */
 export function onlyOrder(all: Records, id: number): Records {

@@ -544,7 +544,7 @@ export function partsWith(order: Order, more: number, paid: boolean, today: stri
 const TRIES = 5;
 const ORDER_COLUMNS = ["ends", "amount", "parts", "due"] as const;
 /** What the part of a flight after a break has from the part before it. */
-export const COPIED = `order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, enabled, pays, ${AIMS.join(", ")}`;
+export const COPIED = `order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, enabled, pays, joined, ${AIMS.join(", ")}`;
 
 /**
  * Make a change of share or a pause: all of it or none, and only while nothing

@@ -149,6 +149,13 @@ async function fill({ get, db, sqlite }) {
 	await save(db, "orders", gone.id, { status: "cancelled" }, actor, NOW - 20 * DAY);
 	await add("mentions", { order_id: half.id, kind: "post", site_id: site, name: "A post", day: "2026-12-20", link: "https://half.example/post" });
 	await add("packages", { site_id: site, name: "A week", placements: String(top), days: "7", voice: "25", amount: "150", currency: "USD", enabled: true });
+	// Sold on both websites, and on the entire network.
+	const priced = { days: "7", voice: "10", amount: "150", currency: "USD", enabled: true };
+	await add("packages", { name: "Both", placements: [String(side), String(far)], ...priced });
+	await add("packages", { name: "Everywhere", network: "text", ...priced });
+	const wide = await sold("Everywhere", { amount: "500", network: true }, [{ placement_id: side }, { placement_id: far }]);
+	const joined = await add("flights", { order_id: wide.id, creative_id: wide.creative, placement_id: last, tier: "paid", pays: "free", ...days });
+	sqlite.prepare("UPDATE flights SET joined = 1 WHERE id = ?").run(joined);
 	await add("codes", { site_id: site, code: "BREAD", percent: "10" }).catch(() => {});
 	await add("prospects", { site_id: site, name: "Maybe" });
 

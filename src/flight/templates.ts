@@ -57,7 +57,21 @@ const CARDS = numbersOf("cards").flatMap((number) => fieldsOf("cards", number));
 const HOLDS: Record<Kind, string[]> = {
 	packages: [
 		...["about", "pages", "choose", "voice", "whole", "prepaid", "renew_days", "days", "amount", "currency", "rate", "seasons", "rises", "early_days"],
-		...["early_percent", "bundle", "history", "pictures", "changing", "voice_least", "voice_most", "pause_most", "post", "post_price", "name", "spots"],
+		...[
+			"early_percent",
+			"bundle",
+			"history",
+			"pictures",
+			"changing",
+			"voice_least",
+			"voice_most",
+			"pause_most",
+			"post",
+			"post_price",
+			"name",
+			"spots",
+			"network",
+		],
 	],
 	creatives: [
 		...["name", "format", "sponsored", "title", "desc", "ctatext", "url", "alt", "size", "companies", "tags", "html", "coupon", "answers", "captions"],
@@ -139,7 +153,7 @@ export async function keepTemplate(db: D1Database, view: string, id: number, all
 		case "packages": {
 			const its = all.packages.find((each) => each.id === id);
 			if (!its) throw gone;
-			const spots = all.placements.filter((each) => its.placements.split(",").includes(String(each.id))).map((each) => each.key);
+			const spots = its.network ? [] : all.placements.filter((each) => its.placements.split(",").includes(String(each.id))).map((each) => each.key);
 			return add(db, { kind: "packages", name: its.name, values: { ...without("packages", typed("packages", its)), spots: spots.join(",") } }, actor, now);
 		}
 		case "creatives": {
@@ -218,7 +232,7 @@ export function fill(which: string, view: string, id: number | undefined, templa
 		Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]),
 	);
 	if (view === "packages") {
-		given.placements = placed(spots ? spots.split(",") : [], values.whole === true, all.placements);
+		given.placements = given.network ? "" : placed(spots ? spots.split(",") : [], values.whole === true, all.placements);
 		const known = all.sites.flatMap((site) => site.pages.map((page) => page.key as string));
 		given.pages = (given.pages ?? "")
 			.split(",")

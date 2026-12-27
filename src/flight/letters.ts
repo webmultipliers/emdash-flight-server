@@ -29,7 +29,7 @@ import { addressesIn, blankIn, type Kind, type Letter, LETTERS, MOST_PEOPLE, rec
 import { homeOf, type Site } from "./sites.ts";
 import { load } from "./load.ts";
 import { speaking } from "./speaking.ts";
-import { contactsOf, homeFor, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
+import { contactsOf, homeFor, type Order, Problem, type Records, type SponsorRequest, sayOn, siteOf, standing } from "./store.ts";
 import type { Note } from "./talk.ts";
 import { addDays, dayIn, hourIn, span, written } from "./time.ts";
 import { locale, t, told } from "./words.ts";
@@ -262,32 +262,34 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 	const page = links.order ? linkAddress(home, "order", links.order) : "";
 	const results = links.results ? linkAddress(home, "results", links.results) : "";
 	const dates = span(order.starts, order.ends);
+	// Every website it is on. The email is signed by the one the order is kept with.
+	const on = sayOn(order, all);
 	if (kind === "approve") {
 		const ad = all.creatives.find((each) => each.id === one.creative);
 		// They can only answer on their page.
 		if (!page || !ad) return null;
-		return letter(t`Please look at your ad on ${name}`, [
-			t`Your ad on ${name} is ready for you to look at. It is booked for ${dates}.`,
+		return letter(t`Please look at your ad on ${on}`, [
+			t`Your ad on ${on} is ready for you to look at. It is booked for ${dates}.`,
 			[...(isWorded(ad.format) ? wordsIn(ad.format).map((name) => ad[name]) : [ad.sponsored]), ad.url].filter(Boolean).join("\n"),
 			t`${order.ad_due >= dayIn(now, site.time_zone) ? t`Please answer by ${written(order.ad_due)}. ` : ""}Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
 		]);
 	}
 	if (kind === "talk") {
 		if (!page) return null;
-		return letter(t`There is news about your ad on ${name}`, [
+		return letter(t`There is news about your ad on ${on}`, [
 			t`${name} wrote something about your ad, or answered a change you asked for. Read it on your private page, and answer there:\n${page}#ad-${one.creative}`,
 		]);
 	}
 	if (kind === "change") {
 		if (!page) return null;
-		return letter(t`About the change to your booking on ${name}`, [
-			t`There is an answer about a change to your booking on ${name}. Read it on your private page:\n${page}#change`,
+		return letter(t`About the change to your booking on ${on}`, [
+			t`There is an answer about a change to your booking on ${on}. Read it on your private page:\n${page}#change`,
 		]);
 	}
 	if (kind === "ad") {
 		const today = dayIn(now, site.time_zone);
-		return letter(t`Your ad on ${name} is needed by ${written(order.ad_due)}`, [
-			t`Your ad on ${name} is booked for ${dates}. The last day for it is ${written(order.ad_due)}: ${timeLeft(order.ad_due, today)}.`,
+		return letter(t`Your ad on ${on} is needed by ${written(order.ad_due)}`, [
+			t`Your ad on ${on} is booked for ${dates}. The last day for it is ${written(order.ad_due)}: ${timeLeft(order.ad_due, today)}.`,
 			t`What is still missing:\n${lacking(one.needs ?? [])
 				.map((need) => `- ${need.what === "approved" ? t`Your yes` : need.name}. ${need.says}`)
 				.join("\n")}`,
@@ -298,8 +300,8 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 	if (kind === "pay" || kind === "late") {
 		const { day, owed: units } = one.part as Part;
 		const owed = priceIn(units, order.currency);
-		return letter(kind === "pay" ? t`Payment for your ad on ${name}, due ${written(day)}` : t`Payment for your ad on ${name} was due ${written(day)}`, [
-			`${kind === "pay" ? t`${owed} for your ad on ${name} (${dates}) is due on ${written(day)}.` : t`${owed} for your ad on ${name} (${dates}) was due on ${written(day)}.`}${order.reference ? t` The reference is ${order.reference}.` : ""}`,
+		return letter(kind === "pay" ? t`Payment for your ad on ${on}, due ${written(day)}` : t`Payment for your ad on ${on} was due ${written(day)}`, [
+			`${kind === "pay" ? t`${owed} for your ad on ${on} (${dates}) is due on ${written(day)}.` : t`${owed} for your ad on ${on} (${dates}) was due on ${written(day)}.`}${order.reference ? t` The reference is ${order.reference}.` : ""}`,
 			page && (order.pay_url || (stripe && isPayableHere(order, dayIn(now, site.time_zone)))) ? t`You can pay from your private page:\n${page}` : "",
 			kind === "late" ? t`If you have paid it already, reply and say so.` : "",
 		]);
@@ -309,20 +311,20 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		const said = priceIn(amount, currency);
 		return letter(what === "invoice" ? t`Invoice ${code} from ${name}` : t`Credit note ${code} from ${name}`, [
 			what === "invoice"
-				? t`Here is invoice ${code}, for your ad on ${name} (${dates}). It comes to ${said}${due ? t`, and is due on ${written(due)}` : ""}.`
-				: t`Here is credit note ${code}. It takes ${said} off an invoice for your ad on ${name} (${dates}).`,
+				? t`Here is invoice ${code}, for your ad on ${on} (${dates}). It comes to ${said}${due ? t`, and is due on ${written(due)}` : ""}.`
+				: t`Here is credit note ${code}. It takes ${said} off an invoice for your ad on ${on} (${dates}).`,
 			t`Read it, print it or save it as a PDF. You can pass this link on:\n${invoiceAddress(home, key ?? "")}`,
 		]);
 	}
 	if (kind === "live")
-		return letter(t`Your ad on ${name} is live`, [
-			t`Your ad is showing on ${name}: ${dates}.`,
+		return letter(t`Your ad on ${on} is live`, [
+			t`Your ad is showing on ${on}: ${dates}.`,
 			results ? t`How it is doing, day by day. You can pass this link on:\n${results}` : "",
 			page ? t`Where your booking stands, for you alone:\n${page}` : "",
 		]);
 	if (kind === "renew")
-		return letter(t`Keep your place on ${name}?`, [
-			t`Your ad on ${name} runs until ${written(order.ends)}.`,
+		return letter(t`Keep your place on ${on}?`, [
+			t`Your ad on ${on} runs until ${written(order.ends)}.`,
 			t`If you want to go on, you come first: the days after it aren’t offered to anyone else until ${written(renewsUntil(order))}. Reply to this email to keep them.`,
 			results ? t`How it is doing so far:\n${results}` : "",
 		]);
@@ -381,8 +383,9 @@ async function report(
 		const clicks = `${one.clicks === 1 ? t`about 1 click` : t`about ${one.clicks.toLocaleString(locale())} clicks`}${one.automatic > 0 ? t`, and ${one.automatic.toLocaleString(locale())} more that look automatic` : ""}`;
 		return `${one.name}, ${written(one.day)}: ${[...people, clicks].filter(Boolean).join(", ")}`;
 	};
-	const words = letter(t`Your ad on ${site.name}: ${span(days.starts, days.ends)}`, [
-		t`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
+	const on = sayOn(order, all);
+	const words = letter(t`Your ad on ${on}: ${span(days.starts, days.ends)}`, [
+		t`How your ad did on ${on}, ${span(days.starts, days.ends)}:`,
 		placed ? say(these) : "",
 		first || !placed ? "" : t`Since it started on ${written(order.starts)}:\n${say(since)}`,
 		links.length > 0 ? t`In posts and episodes, so far\n${links.map(link).join("\n")}` : "",
@@ -624,7 +627,7 @@ export async function tellLate(db: D1Database, now: number): Promise<void> {
 					db,
 					{
 						subject: `${sponsor} still owes ${priceIn(part.owed, order.currency)}`,
-						text: `It was due on ${written(part.day)}, for order #${order.id} on ${site.name}. The ad goes on until you pause the order. If it was paid another way, record it on the order’s screen, under Payments.`,
+						text: `It was due on ${written(part.day)}, for order #${order.id} on ${sayOn(order, all)}. The ad goes on until you pause the order. If it was paid another way, record it on the order’s screen, under Payments.`,
 					},
 					now,
 				),

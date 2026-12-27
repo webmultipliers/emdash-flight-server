@@ -18,7 +18,7 @@ import { clean } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { named, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
-import { type Actor, type Flight, type Mention, type Order, Problem, type Records, siteOf, type Values } from "./store.ts";
+import { type Actor, type Flight, type Mention, type Order, Problem, type Records, sayOn, siteOf, type Values } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
 import type { Aims } from "./pages.ts";
 import { asWords, locale, t, told } from "./words.ts";
@@ -71,10 +71,10 @@ export const renewing = (days: number): string =>
 export const UNPRICED = asWords("To be agreed");
 const MENTIONED: Record<string, string> = asWords({ post: "Sponsored post", episode: "Podcast episode" });
 
-/** What is in an order: its flights that are on, and its mentions. */
+/** What is in an order as it was agreed: its flights that are on, and its mentions. One it got later, on a website that joined the network, is no part of that. */
 export function soldIn(order: Order, { flights, mentions }: Pick<Records, "flights" | "mentions">): { flights: Flight[]; mentions: Mention[] } {
 	const its = <T extends { id: number; order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id);
-	return { flights: its(flights).filter((one) => one.enabled), mentions: its(mentions) };
+	return { flights: its(flights).filter((one) => one.enabled && !one.joined), mentions: its(mentions) };
 }
 
 export const orderPrice = (order: Order): string =>
@@ -192,6 +192,7 @@ export function orderLines(order: Order, all: Records, bill?: { taxed: string })
 			];
 		}),
 		...mentions.map((one): [string, string] => [told(MENTIONED[one.kind]) || t`Mention`, [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
+		[t`Network`, order.network && !bill ? t`Also on websites that are added while it runs, at no extra cost` : ""] as [string, string],
 		[t`Label`, order.political ? t`Political advertisement, with a public notice that names who pays, how much and for what` : ""] as [string, string],
 		[t`In return`, traded ? order.trade : ""] as [string, string],
 		[t`Payment`, paidHow(order)] as [string, string],
@@ -222,6 +223,7 @@ export function dealOf(order: Order, all: Records): string {
 			...(order.kind === "comp" && order.trade ? [order.trade] : []),
 			...(partsOf(order).length > 0 ? [order.parts, order.deposit] : []),
 			...(order.political ? ["political"] : []),
+			...(order.network ? ["network"] : []),
 		],
 		flights.map((one) => [
 			...[one.placement_id, voiceOf(one), one.starts, one.ends, one.goal],
@@ -253,7 +255,7 @@ export const acceptable = (order: Order, all: Records, today: string): boolean =
 export function writeWords(order: Order, all: Records, site: Site, ask: Ask, accepted: number): Words {
 	return {
 		number: `${order.id}-${accepted + 1}`,
-		site: site.name,
+		site: sayOn(order, all),
 		publisher: ask.publisher,
 		sponsor: ask.sponsor,
 		lines: orderLines(order, all),

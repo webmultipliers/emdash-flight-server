@@ -97,8 +97,8 @@ export function readWish(
 	return { wish, problems, wanted, page };
 }
 
-/** Put someone on the list. False when this sender or this site has too many. Who is on it already stays once, and hears the same. */
-export async function join(db: D1Database, site: Site, wanted: Package, page: string, { from, address }: Wish, sender: string, now: number): Promise<boolean> {
+/** Put someone on the list. False when this sender or this site has too many. Who is on it already stays once, and hears the same. It is the list of the package's own site, wherever they joined it, so that everyone who waits for it is in one line. */
+export async function join(db: D1Database, wanted: Package, page: string, { from, address }: Wish, sender: string, now: number): Promise<boolean> {
 	await ready(db);
 	const ends = postOnly(wanted) ? from : addDays(from, wanted.days - 1);
 	const [, kept] = await db.batch([
@@ -110,7 +110,7 @@ export async function join(db: D1Database, site: Site, wanted: Package, page: st
 				`INSERT INTO waitlist (site_id, package_id, page, starts, ends, email, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
 				WHERE changes() > 0 AND (SELECT COUNT(*) FROM waitlist WHERE site_id = ?1) < ${LISTED} ON CONFLICT DO NOTHING`,
 			)
-			.bind(site.id, wanted.id, page, from, ends, address, now),
+			.bind(wanted.site_id, wanted.id, page, from, ends, address, now),
 	]);
 	if (kept.meta.changes > 0) return true;
 	return (

@@ -1130,6 +1130,17 @@ export const MIGRATIONS: string[][] = [
 	],
 	// 0.102.0: the picture that shows where a site's public pages are shared, by its key.
 	["ALTER TABLE sites ADD COLUMN share_image TEXT NOT NULL DEFAULT ''"],
+	// 0.103.0: packages and bookings on several websites (reach.ts, network.ts). The kind of ad a package sells on the entire network, or empty;
+	// which placements are a part of it; and for an order: whether it runs there too, the placements it was put in so far, and the flights it got later.
+	[
+		"ALTER TABLE packages ADD COLUMN network TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE placements ADD COLUMN network INTEGER NOT NULL DEFAULT 1",
+		"ALTER TABLE sponsor_requests ADD COLUMN network INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN network INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN placed TEXT NOT NULL DEFAULT ''",
+		"CREATE INDEX IF NOT EXISTS orders_network ON orders (network) WHERE network = 1",
+		"ALTER TABLE flights ADD COLUMN joined INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

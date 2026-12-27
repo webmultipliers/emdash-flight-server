@@ -32,6 +32,7 @@ import { showcaseAddress, showcaseOf, shownFor } from "../showcase.ts";
 import { homeOf, onSites, type Site } from "../sites.ts";
 import { scriptTag, slotTag } from "../snippet.ts";
 import { weakSpots } from "../spots.ts";
+import { isWide, sayWide } from "../reach.ts";
 import { type Creative, homeFor, type Order, Problem, type Records, readCode, requestsOf, type Table } from "../store.ts";
 import { addDays, isDay } from "../time.ts";
 import { todayIn } from "../today.ts";
@@ -56,7 +57,7 @@ async function priced(desk: Desk, which: number, starts: string, page: string, c
 	if (code !== "" && !(its && works(its, one, today))) throw new Problem("That code doesn’t work for this package today.");
 	const left = isRising(one) ? leftOf(one, pagesOf(one, page), starts, all.placements, held(all, today)) : [];
 	const days = daysOf(one, starts);
-	return { one, days, today, placements: all.placements, said: quote(one, days, today, its, left) };
+	return { one, days, today, placements: all.placements, sites: all.sites, said: quote(one, days, today, its, left) };
 }
 
 /** What a package brings to a booking, as booking a request for it would. */
@@ -67,9 +68,10 @@ export async function soldAs(desk: Desk, which: number, starts: string, page: st
 		values: {
 			...{ name: one.name, starts, ends: days.at(-1) ?? starts, currency: one.currency, voice: one.voice, whole: one.whole === 1, share: 1 },
 			...{ prepaid: one.prepaid === 1, renew_days: one.renew_days, amount: said ? fromUnits(said.total, said.currency) : "" },
-			...{ placements: one.placements.split(",").map(Number).filter(Boolean), pages: pagesOf(one, page).filter(Boolean) },
+			...{ network: one.network !== "", placements: one.placements.split(",").map(Number).filter(Boolean), pages: pagesOf(one, page).filter(Boolean) },
 		},
 		post: one.post ? { kind: one.post, site_id: one.site_id, name: "", day: starts, link: "" } : undefined,
+		site: one.site_id,
 		prices: said?.shares,
 		steps: said ? [priceIn(said.total, said.currency), ...sayQuote(said)] : ["This package has no price of its own, so the order has none yet."],
 	};
@@ -265,12 +267,16 @@ export async function oneRequest(desk: Desk, which: number) {
 				const spot = { sponsor: known?.id ?? one.sent_by, placement, tier: "paid", voice: one.voice, pages: parts(one.pages), except: [], devices: [] };
 				const here = today.placement(placement);
 				const days = within(taken(spot, held(all, here)), { starts: one.starts > here ? one.starts : here, ends: one.placed_until || one.ends });
-				return days.length > 0 ? [{ placement_id: placement, days: spans(days, all) }] : [];
+				return days.length > 0 ? [{ placement_id: placement, site: siteNamed(all, placement), days: spans(days, all) }] : [];
 			}),
 		),
 		other_offers: some(rivalsOf(one, all.requests).map(({ offer, meets }) => ({ ...asked(offer), wants_the_same_days: meets }))),
 	};
 }
+
+/** The site a placement is on, where there are several. */
+const siteNamed = ({ sites, placements }: Records, which: number): string | undefined =>
+	sites.length > 1 ? sites.find((one) => one.id === placements.find((each) => each.id === which)?.site_id)?.name : undefined;
 
 const oneSite = (sites: Site[], which: number): Site => {
 	const site = sites.find((one) => one.id === which);
@@ -290,14 +296,15 @@ export const reading: Record<string, Tool> = {
 		}),
 		destructive: false,
 		async run(desk, { package_id: which, starts, page, code }) {
-			const { one, said, days, today, placements } = await priced(desk, which, starts, page, code);
+			const { one, said, days, today, placements, sites } = await priced(desk, which, starts, page, code);
 			return {
 				note: UNTRUSTED,
 				...{ package: one.name, starts, ends: days.at(-1) ?? starts },
+				where: isWide(one, placements) ? sayWide(one, placements, sites) : undefined,
 				...(said
 					? { price: priceIn(said.total, said.currency), steps: sayQuote(said) }
 					: { price: "This package has no price of its own. It is agreed with each sponsor." }),
-				problems: some(packageProblems(one, placements, today)),
+				problems: some(packageProblems(one, placements, today, sites)),
 			};
 		},
 	}),

@@ -9,7 +9,7 @@
 
 import { alerting } from "./alerts.ts";
 import { type Held, leftOn, openings, type Span, taken } from "./availability.ts";
-import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
+import { bannerSize, FORMATS, inWords, isWebAddress, LIMITS } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { newKey } from "./links.ts";
 import { fromUnits, priceIn, renewTime, toUnits } from "./orders.ts";
@@ -18,7 +18,9 @@ import { type Cut, fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Pictu
 import { picturesOf, shelve } from "./shelf.ts";
 import { MOST_ADS } from "./ads.ts";
 import { askingPrice, POSTS, quote, sayQuote } from "./pricing.ts";
+import { isWide, sayWhere } from "./reach.ts";
 import { ready } from "./schema.ts";
+import { listOf } from "./scope.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
 import { nameKey, UNSEEN } from "./same.ts";
@@ -67,20 +69,25 @@ export interface Wants {
 	sizes: string[];
 }
 
+/** A placement as a page for sponsors has it: with the name of its site, where what is sold there is on several. */
+export type Place = Placement & { site?: string };
+const calledAs = ({ name, site }: Place): string => (site ? `${name} (${site})` : name);
+
 /** Whether a package is a post or an episode and nothing else, which needs no ad. */
 export const isPost = (one: Pick<Package, "post" | "placements">): boolean => one.post !== "" && one.placements === "";
 
 /** The kinds of ad a sponsor can send for a package: what all of its placements take. A banner comes in the sizes they have, one of them at least for each. */
-export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[]; wants: Wants[] } {
+export function kindsOf(one: Package, placements: Place[]): { formats: string[]; sizes: string[]; wants: Wants[] } {
 	if (isPost(one)) return { formats: [], sizes: [], wants: [] };
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
-	const wants = its.map((placement) => ({ name: placement.name, sizes: parts(placement.sizes) }));
+	const wants = its.map((placement) => ({ name: calledAs(placement), sizes: parts(placement.sizes) }));
 	const sizes = [...new Set(wants.flatMap((each) => each.sizes))];
 	const takes = (format: string) => its.every((placement) => parts(placement.formats).includes(format));
 	// A stranger can't send every kind: an HTML ad is a program.
 	const formats = Object.keys(FORMATS).filter(
 		(format) =>
 			formatOf(format).asked &&
+			(one.network === "" || one.network === format) &&
 			takes(format) &&
 			(format === "text" || one.pictures === 1) &&
 			(format !== "banner" || (wants.length > 0 && wants.every((each) => each.sizes.length > 0))),
@@ -89,12 +96,12 @@ export function kindsOf(one: Package, placements: Placement[]): { formats: strin
 }
 
 /** The sizes one picture is cut into for a package, each with where it goes. A placement gets as many as one flight can hold. */
-export function cutsOf(one: Package, placements: Placement[]): Record<"image" | "banner", [string, string][]> {
+export function cutsOf(one: Package, placements: Place[]): Record<"image" | "banner", [string, string][]> {
 	const { formats, wants } = kindsOf(one, placements);
 	const most = Math.max(1, Math.min(MOST_ADS, Math.floor(MOST_FILES / Math.max(1, wants.length))));
 	const cuts = new Map<string, string[]>();
 	for (const { name, sizes } of wants) for (const size of sizes.slice(0, most)) cuts.set(size, [...(cuts.get(size) ?? []), name]);
-	const names = placements.filter((placement) => parts(one.placements).includes(String(placement.id))).map((placement) => placement.name);
+	const names = placements.filter((placement) => parts(one.placements).includes(String(placement.id))).map(calledAs);
 	return {
 		image: formats.includes("image") ? [[BEST, names.join(", ")]] : [],
 		banner: [...cuts].map(([size, where]) => [size, where.join(", ")]),
@@ -102,10 +109,13 @@ export function cutsOf(one: Package, placements: Placement[]): Record<"image" | 
 }
 
 /** What keeps a package off its site's page, today. */
-export function packageProblems(one: Package, placements: Placement[], today: string): string[] {
+export function packageProblems(one: Package, placements: Placement[], today: string, sites: Pick<Site, "id" | "name" | "enabled">[] = []): string[] {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const problems = its.filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
-	if (its.length === 0 && one.post === "") problems.push("It has no placement and no post or episode, so there is nothing to sell.");
+	const wide = isWide(one, placements);
+	if (wide) problems.push(...sites.filter((site) => !site.enabled && its.some((each) => each.site_id === site.id)).map((site) => `${site.name} is off.`));
+	if (one.network !== "" && its.length === 0) problems.push(`No placement of the network takes ${inWords(one.network)}s yet.`);
+	else if (its.length === 0 && one.post === "") problems.push("It has no placement and no post or episode, so there is nothing to sell.");
 	problems.push(...its.filter(({ position }) => takesHouseOnly(position)).map(({ name }) => `${name} shows as a reader leaves, which is for house ads only.`));
 	if (one.offers_until !== "" && one.offers_until < today)
 		problems.push(`Offers for it ended on ${written(one.offers_until)}. Choose one under Requests. To sell it again, change that day or empty it.`);
@@ -318,6 +328,7 @@ export const pagesOf = (one: Package, page: string): string[] => (one.choose ? [
 const KEPT = [
 	"package",
 	"package_id",
+	"network",
 	"placements",
 	"pages",
 	"voice",
@@ -436,7 +447,7 @@ export async function ask(
 	sender: string,
 	server: string,
 	now: number,
-	placements: Placement[] = [],
+	placements: Place[] = [],
 	/** Its pictures, the first of them the one that is shown first, and the one they were cut from where the page cut them. */
 	sent?: { bucket: R2Bucket; pictures: Picture[]; original?: Picture | null; focus?: string },
 	past = "",
@@ -457,6 +468,7 @@ export async function ask(
 	const row = {
 		package: chosen.name,
 		package_id: chosen.id,
+		network: chosen.network === "" ? 0 : 1,
 		placements: chosen.placements,
 		pages: pagesOf(chosen, answers.page).join(","),
 		voice: offered(chosen, answers).voice,
@@ -509,10 +521,12 @@ export async function ask(
 			...(renewTime(chosen.days, row.renew_days) > 0 && { renew_days: renewTime(chosen.days, row.renew_days) }),
 		},
 		...(chosen.post && { post: sayPost(chosen.post, starts), brief }),
-		where: placements
-			.filter((one) => parts(chosen.placements).includes(String(one.id)))
-			.map((one) => one.name)
-			.join(", "),
+		where: `${chosen.network ? t`The entire network, with the websites that are added while your ad runs. Today it is ` : ""}${sayWhere(
+			parts(chosen.placements),
+			placements,
+			[site, ...placements.flatMap((one) => (one.site ? [{ id: one.site_id, name: one.site }] : []))],
+			site.id,
+		)}`,
 		price: row.amount === null ? t`Price on request` : priceIn(row.amount, row.currency),
 		...(priced && sayQuote(priced).length > 0 && { steps: sayQuote(priced) }),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
@@ -574,7 +588,7 @@ export async function ask(
 				db,
 				{
 					subject: offer ? `${who} sent an offer to sponsor ${site.name}` : `${who} wants to sponsor ${site.name}`,
-					text: `${who} ${offer ? "sent an offer for" : "asked for"} “${chosen.name}” on ${site.name}, from ${starts} to ${row.ends}.\n\n${offer ? `You take offers for it until ${written(chosen.offers_until)}. ` : ""}Nothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
+					text: `${who} ${offer ? "sent an offer for" : "asked for"} “${chosen.name}” on ${site.name}${isWide(chosen, placements) ? `, which is for ${chosen.network ? "the entire network" : "several websites"}` : ""}, from ${starts} to ${row.ends}.\n\n${offer ? `You take offers for it until ${written(chosen.offers_until)}. ` : ""}Nothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
 				},
 				now,
 			),
@@ -658,9 +672,18 @@ export async function bookRequest(
 		throw new Problem(
 			`There already is a sponsor named ${one.sponsored}. If this is from them, choose them. If not, give the other one a different name first.`,
 		);
-	const ids = parts(one.placements).map(Number);
-	if (ids.some((placement) => !all.placements.some((other) => other.id === placement)))
-		throw new Problem("One of its placements was deleted, so book it by hand.");
+	const wanted = parts(one.placements).map(Number);
+	const has = (placement: number) => all.placements.some((other) => other.id === placement);
+	if (actor.sites && !wanted.every(has)) {
+		const elsewhere = await db
+			.prepare(`SELECT 1 FROM placements WHERE id IN (SELECT value FROM json_each(?)) AND site_id NOT IN ${listOf(actor.sites)}`)
+			.bind(JSON.stringify(wanted))
+			.first();
+		if (elsewhere) throw new Problem("It is also for sites you don’t work on. Ask an administrator to book it.");
+	}
+	// The network is what it is on the day it is booked.
+	const ids = one.network ? wanted.filter(has) : wanted;
+	if (!ids.every(has) || (ids.length === 0 && wanted.length > 0)) throw new Problem("One of its placements was deleted, so book it by hand.");
 	const [site] = all.sites.filter((each) => each.id === one.site_id);
 	const { sponsored, website, format, title, desc, ctatext, url, alt, img_width, img_height, starts, ends, currency } = one;
 	const said = reply(words);
@@ -700,8 +723,8 @@ export async function bookRequest(
 		}
 		// What they cut the sizes from is worth more to them than the sizes. One of their own was only cut again.
 		const worth = one.original ? [{ img: one.original }] : one.focus ? [] : [one, ...readSizes(one.sizes)].filter((each) => each.img !== "");
-		const has = sponsor === null ? [] : await picturesOf(db, sponsor);
-		const own = shelf ? await shelve(db, shelf.bucket, worth, `(SELECT sponsor_id FROM orders WHERE id = ${ORDER})`, has, now) : { made: [], steps: [] };
+		const theirs = sponsor === null ? [] : await picturesOf(db, sponsor);
+		const own = shelf ? await shelve(db, shelf.bucket, worth, `(SELECT sponsor_id FROM orders WHERE id = ${ORDER})`, theirs, now) : { made: [], steps: [] };
 		copied.push(...own.made);
 		const steps = [
 			db
@@ -721,6 +744,8 @@ export async function bookRequest(
 		];
 		const { post, post_price, amount } = one;
 		const extra = {
+			site: site.id,
+			network: one.network === 1,
 			...(post && { post: { kind: post, site: site.id, name: POSTS[post], day: starts, link: url } }),
 			...(amount !== null &&
 				post_price !== null && {

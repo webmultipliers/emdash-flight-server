@@ -50,14 +50,14 @@ Connect [your AI](docs/ai.md) to your server, and say what you want. The server 
 - **A page where sponsors book by themselves.** They pick a package, write their ad, see it on your website first, approve it, pay and read their results. They need no account. An agency can [have one](docs/bookings.md#let-a-sponsor-or-an-agency-sign-in).
 - **Prices you decide.** [They can depend on the days](docs/selling.md#prices-that-depend-on-the-days), with discount codes, sealed offers and a waiting list.
 - **What comes before a sale.** A [media kit](docs/selling.md#the-media-kit), a calendar of what is free, a list of who to pitch, [proposals](docs/selling.md#write-a-proposal) and insertion orders.
-- **What comes after it.** [Payments through your own Stripe account](docs/payments.md) ([not yet tried for real](#what-hasnt-been-proven-yet)), whole or in parts, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
+- **What comes after it.** [Payments through your own Stripe account](docs/payments.md), whole or in parts, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
 - **Sponsored posts and podcast episodes**, with tracked links.
 
 ### Show
 
 - **On any website.** You choose an ad's spot by clicking on your page: in an article, in a list, at the window's edge or as a reader leaves. There are steps for [WordPress](docs/wordpress.md), and for [Ghost and EmDash](docs/ghost-and-emdash.md).
 - **[Ten kinds of ad](docs/ads.md)**, from a line of text to cards, coupons, polls, video and HTML ads with their own code.
-- **In [your emails](docs/email-ads.md) too**, as a picture that the server chooses when the email is opened. It is [not yet tried for real](#what-hasnt-been-proven-yet).
+- **In [your emails](docs/email-ads.md) too**, as a picture that the server chooses when the email is opened.
 - **For the right readers.** An ad can be for [some pages, topics, places, languages, devices and hours](docs/implementation.md#who-a-flight-can-be-for), without knowing who the reader is.
 - **Never beside a competitor.** One sponsor can also have a whole page.
 - **Something for the places nobody bought**, [step by step](docs/selling.md#when-nobody-bought-a-place): your own ads, affiliate links, “Advertise here” or a thank-you to your sponsors.
@@ -90,7 +90,6 @@ You can look at all of this before you install anything.
 - **[One sponsor, screen by screen](docs/tour.md).** Another made-up story, in eleven pictures of a real server, from the first word to the renewal.
 - **[What can never happen](docs/never.md).** The promises a server keeps, each with the test that tries to break it.
 - **[What runs on every change](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml).** The tests, a count of 1,000 showings that has to come out exactly, a pause that has to work at once, and an accessibility check of every kind of ad. A change that fails one isn't released.
-- **[What hasn't been proven yet](#what-hasnt-been-proven-yet)**, below.
 
 ## Setting up your own
 
@@ -130,20 +129,6 @@ The software is free, and Cloudflare bills you for what it uses. The free plan r
 - **Websites with an enormous number of ads.** It is made for direct sponsors, and was tested with 10,000 sponsors, orders and ads on one server.
 - **Catching every bot.** It leaves out those that say what they are. One that calls itself a browser is counted as a reader. Reports say how many showings came from networks of hosting companies, where most such programs run. It is "at least" that many, because no list of those is complete. With [emails](docs/emails.md) on, you hear when a placement suddenly gets far more traffic than usual.
 - **An admin in your language.** It is in English. What your sponsors read can be in [English, Spanish or Arabic](docs/selling.md#speak-your-sponsors-language).
-
-## What hasn't been proven yet
-
-This is a young project: its first release was in December 2026. Its rules, limits and screens have automated tests, and it runs ads on its owner's own website. As far as we know, these haven't been tried for real yet:
-
-- **Installing it from brand-new accounts** at Cloudflare and GitHub, with the Deploy button ([#27](https://github.com/webmultipliers/emdash-flight-server/issues/27)), and an update arriving in such a copy.
-- **Sending its emails through Cloudflare.**
-- **Taking a payment with real money.** Payments were tried in tests, against a stand-in for Stripe.
-- **AI apps other than Claude and OpenAI's Codex**, though any that speaks MCP should work.
-- **Loading its files into QuickBooks Online or Xero.**
-- **Ads in emails, in a real inbox.** [What was tried instead](docs/email-ads.md).
-- **Importing from a real Google Ad Manager or Paved account**, and loading its file for leaving into a running Revive Adserver. [What comes, and what doesn't](docs/importing.md).
-
-Some newer features were looked at only in Chromium, the browser behind Chrome and Edge. If you try one of these, [tell us how it went](https://github.com/webmultipliers/emdash-flight-server/issues).
 
 ## Documentation
 

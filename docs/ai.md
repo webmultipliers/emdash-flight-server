@@ -42,8 +42,6 @@ Where step 2 is differs by app, and moves now and then. This is as we found it i
 | Mistral | An administrator adds it as a custom MCP connector. [Mistral's guide](https://docs.mistral.ai/le-chat/knowledge-integrations/connectors/mcp-connectors) |
 | Another | It has to reach MCP servers over HTTP (often "remote" or "streamable HTTP") and sign in with OAuth. It registers itself: there is no client ID or key to fill in |
 
-**What has been tried:** Claude, on a running server, and OpenAI's Codex, which signed in, read the tools and called them on a test server. The others are from their makers' own guides. [Tell us](https://github.com/webmultipliers/emdash-flight-server/issues) how yours went.
-
 ## What to say
 
 Say it as you would to a colleague. Names are enough: it finds the records.

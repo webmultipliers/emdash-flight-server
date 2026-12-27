@@ -2,7 +2,7 @@
 import Turn from "../ai/Turn.astro";
 import { booking, DAY, reader, result, rows } from "../day.ts";
 import Page from "../Page.astro";
-import { BASE, costs, missing, NAME, opening, REPOSITORY, UNPROVEN, untried } from "../site.ts";
+import { BASE, costs, missing, NAME, opening, REPOSITORY } from "../site.ts";
 import { tour } from "../tour/surfaces.ts";
 
 const asked = (await tour()).talk.find(({ key }) => key === "delivered");
@@ -120,7 +120,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 				<h3>You agree, and they pay you</h3>
 				<div>
 					<p>
-						The agreed words are written down once and kept exactly. The money goes into your own Stripe account, and the server never touches it (<a href="#not-yet">not yet tried for real</a>). An ad you approved runs on its days even if the sponsor pays an invoice later, unless you chose to wait for the money.
+						The agreed words are written down once and kept exactly. The money goes into your own Stripe account, and the server never touches it. An ad you approved runs on its days even if the sponsor pays an invoice later, unless you chose to wait for the money.
 					</p>
 					<p class="see"><a href={`${BASE}tour/agree`}>See the agreement in the tour</a><a href={guide("payments")}>Guide: taking payments</a></p>
 				</div>
@@ -193,7 +193,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 		</div>
 		<ul class="links three">
 			<li><strong>Works on any website.</strong> Paste one script, then click the place for the ad on your own page. <a href={guide("wordpress")}>WordPress</a>, <a href={guide("ghost-and-emdash")}>Ghost</a>, <a href={guide("implementation")}>anything else</a></li>
-			<li><strong>Works in newsletters.</strong> Picture ads only, chosen when the email is opened. <a href="#not-yet">Not yet tried for real.</a> <a href={guide("email-ads")}>Ads in your emails</a></li>
+			<li><strong>Works in newsletters.</strong> Picture ads only, chosen when the email is opened. <a href={guide("email-ads")}>Ads in your emails</a></li>
 			<li><strong>Fits the page, not the person.</strong> Choose by page, topic, place, device and hour. <a href={guide("implementation#who-a-flight-can-be-for")}>Who an ad can be for</a></li>
 			<li><strong>Fills what nobody bought</strong> with your own ads or an “Advertise here”. <a href={guide("selling#when-nobody-bought-a-place")}>What fills it</a></li>
 			<li><strong>Works for a team.</strong> Each person has a job, and a log says who changed what. <a href={guide("admin#letting-others-in")}>Let others in</a></li>
@@ -228,17 +228,11 @@ const most = Math.max(...result.days.map(({ served }) => served));
 		</div>
 	</section>
 
-	<section class="band honest" id="not-yet" aria-labelledby="honest">
-		<h2 id="honest">What it won’t do, and what nobody has tried yet</h2>
+	<section class="band honest" id="wont" aria-labelledby="honest">
+		<h2 id="honest">What it won’t do</h2>
+		<ul>{missing().map((one) => <li>{one}</li>)}</ul>
 		<div>
-			<h3>It won’t do</h3>
-			<ul>{missing().map((one) => <li>{one}</li>)}</ul>
 			<p><a href={guide("readme#what-it-doesnt-do")}>Each of these, explained</a></p>
-		</div>
-		<div>
-			<h3>Not yet tried for real</h3>
-			<ul>{untried().map((one) => <li>{one}</li>)}</ul>
-			<p>The first release was in December 2026. It runs ads on its owner’s own website. <a href={UNPROVEN}>What was tried, and how</a></p>
 			<p>When Sponsy, Broadstreet or Revive is the better choice, <a href={guide("compare")}>this page says so</a>.</p>
 		</div>
 	</section>

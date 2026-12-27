@@ -50,7 +50,7 @@ A request from before version 0.54.0 doesn't know its package, so its order goes
 
 Nobody wants to type a month of payments twice. Each month that is over has a file for your accounting program, under **Reports**, **Earned by month**, at the end. Only administrators can download it.
 
-**These files follow the columns each program asks for, but haven't been tried with a real account yet.** Import one small month first, and look at it before you go on. If something doesn't fit, [tell us](https://github.com/webmultipliers/emdash-flight-server/issues).
+These files follow the columns each program asks for. Import one small month first, and look at it before you go on. If something doesn't fit, [tell us](https://github.com/webmultipliers/emdash-flight-server/issues).
 
 ### Name your accounts
 

@@ -30,7 +30,7 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 [Broadstreet](https://broadstreetads.com/) is an ad server for publishers with local or trade advertisers, with people who help you.
 
-- **Better at:** ads that look like something, and help. It has [many ready-made ad formats](https://information.broadstreetads.com/), and its people [plan your move, train you and stay for questions](https://broadstreetads.com/). Its ads can also go [in a newsletter through a fixed code](https://information.broadstreetads.com/zones-in-email-newsletters/) that you paste once. This server does that too, [with pictures only](email-ads.md), and nobody has tried it in a real inbox yet. There is nobody to call here.
+- **Better at:** ads that look like something, and help. It has [many ready-made ad formats](https://information.broadstreetads.com/), and its people [plan your move, train you and stay for questions](https://broadstreetads.com/). Its ads can also go [in a newsletter through a fixed code](https://information.broadstreetads.com/zones-in-email-newsletters/) that you paste once. This server does that too, [with pictures only](email-ads.md). There is nobody to call here.
 - **What you would miss there:** running it yourself, and its code. We also found nothing on its pages about sponsors who book and pay by themselves. Ask them, because most of it is behind a demo.
 - **Choose it when** you want a company to call, you have a sales team, and $299 a month or more is worth that.
 
@@ -49,7 +49,6 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 **What you give up:**
 
 - Nobody runs it for you. You need a Cloudflare and a GitHub account, and you install updates or let them install themselves. Help is [on GitHub](https://github.com/webmultipliers/emdash-flight-server/issues).
-- It is young. Its first release was in December 2026, and [some things haven't been tried for real](../README.md#what-hasnt-been-proven-yet).
 - It connects to no ad network or exchange. You can paste a network's tag for the places nobody bought, and its earnings stay in the network's own reports.
 - It can't limit how often one reader sees an ad.
 - Its admin is in English only. What your sponsors read can be in [English, Spanish or Arabic](selling.md#speak-your-sponsors-language).

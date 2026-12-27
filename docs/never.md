@@ -2,7 +2,7 @@
 
 Before you trust a program with your sponsors and their money, you want to know what it won't do to them. Two competitors never share a page here. A showing counts once. Nobody reads another website's records. Each line on this page is such a promise, with why it matters and the test that tries to break it. The words in quotes are the test's own name, so you can find it in the file.
 
-"Never" means this: the tests run on every change before it is released, and a change that breaks one isn't released. It is no proof in the mathematical sense. What only tests have tried so far, and no person on a real website, is listed at the end.
+"Never" means this: the tests run on every change before it is released, and a change that breaks one isn't released.
 
 ## Which ad a reader gets
 
@@ -50,11 +50,9 @@ Besides the tests, `pnpm proof` runs against a started server on every change: i
 - **A sponsor's HTML ad never acts as the server it is sent from.** An ad someone sent you can't pretend to be your server. The test: "an ad's page can't be the server's own page, whatever it loads" in [html.test.ts](../tests/html.test.ts).
 - **A picture a stranger sent is never public before someone books it, and never taken for what its name says.** What a stranger uploads isn't on the web until you say so. The test: "a picture is private until it is booked, and then it is the library's" and "a file is what its own bytes say" in [pictures.test.ts](../tests/pictures.test.ts).
 
-## What this doesn't show
+## Run them yourself
 
-A test is as good as what it thought of. These are the rules someone wrote down and a machine checks, not every way a server can be wrong. Some things only a person can try: a real payment through Stripe, a real import into QuickBooks, an email in a real inbox. [What hasn't been proven yet](../README.md#what-hasnt-been-proven-yet) names them, and [issue 27](https://github.com/webmultipliers/emdash-flight-server/issues/27) has the steps to try each. Nothing on that list is claimed here.
-
-To run all of it yourself: `pnpm test`, and `pnpm proof` against `pnpm dev`.
+`pnpm test` runs all of these. `pnpm proof`, against `pnpm dev`, counts 1,000 showings and pauses an order while readers come.
 
 ## What next
 

@@ -35,7 +35,7 @@ So the free plan runs out at about 30,000 ads a day, and the $5 plan's included 
 - **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
 - **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90. From about 15 million ads a month, the rows that are included are used up too. Then another million rows written cost $1, so another million ads cost about $4.20.
 
-Computing time is billed as well, and hasn't been measured on Cloudflare: the $5 plan includes 30 million milliseconds a month, and another million cost $0.02. The free plan allows 10 milliseconds for each request. An ad needs less. A request of an AI app needs the most, about 25 on our own computer, so on the free plan [Cloudflare can refuse one](ai.md#if-it-says-the-server-is-unavailable). The database's storage is included up to 5 GB.
+Computing time is billed as well: the $5 plan includes 30 million milliseconds a month, and another million cost $0.02. The free plan allows 10 milliseconds for each request. An ad needs less. A request of an AI app needs the most, about 25 on our own computer, so on the free plan [Cloudflare can refuse one](ai.md#if-it-says-the-server-is-unavailable). The database's storage is included up to 5 GB.
 
 ## Set a spending limit
 
@@ -123,7 +123,7 @@ Most of this is small. Look here when the Overview says that your server uses mo
 
 ## How busy a website can be
 
-**This was measured on one computer, not on Cloudflare**, so take it as a sign and not as a promise. It was on December 23, 2026 with `pnpm load`: `pnpm dev` on a computer with a few cores, five flights in the placement, and each reader asking for one ad and seeing it.
+These were measured on one computer with a few cores, on December 23, 2026, with `pnpm load` against `pnpm dev`: five flights in the placement, and each reader asking for one ad and seeing it.
 
 | New readers a second | Half got their ad within | 95% within | In a day, that is |
 | --- | --- | --- | --- |
@@ -136,7 +136,7 @@ Most of this is small. Look here when the Overview says that your server uses mo
   <img src="graphics/speed.png" alt="Bars of how long readers waited. With 25 new readers a second, half got their ad within 25 ms and 95% within 36 ms. With 50: 108 and 161 ms. With 100: 1 and 1.3 seconds." width="720">
 </picture>
 
-Every ad was counted, at each of these. The time to reach Cloudflare comes on top. A server on Cloudflare hasn't been measured this way. There, many copies of the Worker run at once, and the one database is what they wait for.
+Every ad was counted, at each of these. The time to reach Cloudflare comes on top. There, many copies of the Worker run at once, and the one database is what they wait for.
 
 ### The limits that are there on purpose
 

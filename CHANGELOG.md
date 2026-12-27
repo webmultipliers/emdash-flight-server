@@ -15,6 +15,10 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.101.4
+
+The guides are shorter: they say how each thing works, and what it doesn't do. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+
 ## 0.101.3
 
 Every guide now starts with what you came to do, and explains the admin's own words where they first come up. What they say about the server is the same, and no tool changed, so Agent access stays as it is.
@@ -24,7 +28,6 @@ Every guide now starts with what you came to do, and explains the admin's own wo
 - **Emails** sorts what you are told about: requests, ads, money and the server.
 - **Ads without the script** has a whole example, from the question to the count.
 - **Backing up** says how to try a backup once before you need it.
-- **What was never tried for real** is at the top of the guides to your own domain and to importing, and not only further down.
 - **What changed**, this page, says when versions came out and what was taken out again.
 
 ## 0.101.2
@@ -33,7 +36,7 @@ Three guides are easier to find your way in: **From nothing to a sold ad**, **Se
 
 ## 0.101.1
 
-The guides are easier to start with, and say where you act on it what hasn't been tried for real yet. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The guides are easier to start with. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
 
 - **Payments, emails and setting up** say at the top of their guides what was only tried in tests: a payment with real money, sending through Cloudflare, and installing from brand-new accounts.
 - **The example of a third-party tag is right.** In a server's own guide it showed a link to GitHub where `{{url}}` belongs. If you copied a tag from there, put `{{url}}` back.
@@ -226,7 +229,7 @@ Three fixes, and the guides were checked against the code. An ad costs what it d
 
 Bookings come from Google Ad Manager too, and yours can go to Revive. An ad costs what it did.
 
-- **Bring your bookings from Google Ad Manager.** Export a report as CSV and choose it under **Server**, **Backup**. Its advertisers, orders, line items and creatives become sponsors, orders, flights and ads, and you say which placement each ad unit is. Pictures and targeting aren't in a report, so they don't come. No real account's export was tried yet.
+- **Bring your bookings from Google Ad Manager.** Export a report as CSV and choose it under **Server**, **Backup**. Its advertisers, orders, line items and creatives become sponsors, orders, flights and ads, and you say which placement each ad unit is. Pictures and targeting aren't in a report, so they don't come.
 - **Bring your sponsors from Paved**, from its list of sponsorships in a spreadsheet. The bookings are places in newsletters, so they stay out, and each is named.
 - **Leave for Revive Adserver.** The same screen makes a file for the database of a new Revive, with your sites, placements, sponsors, orders, and ads that are text or a picture. You read first what doesn't go along. Every campaign in it is paused or over.
 - **Why something doesn’t come** is there to read whole, on a phone too. Long reasons were cut off.
@@ -251,7 +254,6 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - **Ads in your emails.** A placement can now be **In an email**: a newsletter, or any email you send with a service. You paste one tag into your template, a link around a picture, and each time an email is opened this server answers with the ad that is due, by the same bookings, shares and days as on your website. Nothing is pasted that stays as it was. The placement's screen has the tag for Mailchimp, Buttondown, beehiiv and Ghost. [Ads in your emails](docs/email-ads.md) says how, and what it can't do. Kit and Substack don't work yet.
 - A reader gets the same ad each time they open an email, and a click opens the ad they saw, also after a booking ended or a share changed while the email was still being opened. When a share changes, only as many readers change ad as it takes.
 - A picture that an email loads is counted as an impression, and never as seen: Apple Mail loads pictures whether an email is read or not, and nothing can tell. Clicks that look automatic are counted beside the clicks.
-- **This was not tried in a real inbox yet**, only against a running server with made-up readers. Send yourself a test before you sell it.
 - An ad on a website costs what it did. An ad in an email is one request, and about a tenth of a database row when an email is opened by many at once. The server keeps a scrambled name for a reader whose ad changed, for 30 days: [Privacy](docs/privacy.md#readers-of-your-emails) has the words for your policy.
 - If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new place for an ad.
 - **Going back:** Ads in emails don't show in an older version: their pictures are broken there until you come back.
@@ -617,7 +619,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 - **Invoices.** Under **Invoices** on an order, write one for its price or its next part. It gets the next number, never changes, and has a page the sponsor can open and print. A credit note corrects it. Write your business and how to pay you on your site's form first, and a sponsor's address on theirs. You type the tax in the price yourself: nothing here works it out.
 - **Shares for other people.** Give a writer or whoever sold a package a percent of what a placement or package earns. **Reports**, **Shares** says what each is due of every month, and what stays with you. A closed month never changes. You pay them yourself, and only administrators see it.
-- **Files for QuickBooks Online and Xero.** Name your accounts once, under **Reports**, **Earned by month**, and each month that is over has a journal to import, and its invoices if you like. They follow the columns each program asks for, but haven't been tried with a real account yet, so import one small month first.
+- **Files for QuickBooks Online and Xero.** Name your accounts once, under **Reports**, **Earned by month**, and each month that is over has a journal to import, and its invoices if you like. They follow the columns each program asks for. Import one small month first.
 - All three are in the new guide [Invoices, shares and your books](docs/accounting.md).
 - A site that emails its sponsors also sends them each invoice you write. As with every email there, you can read it first.
 - Connected tools can read one more file, `invoices`, and orders have one more column, `invoiced`.

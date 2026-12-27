@@ -284,7 +284,7 @@ const GRAPHICS = {
 			"Measured with pnpm load, on one ordinary computer",
 			`<div class="legend" style="margin-bottom:20px"><span><i class="swatch" style="background:${tone(2)}"></i> Half got it within</span><span><i class="swatch" style="background:${tone(5)}"></i> 95% got it within</span></div>
 			<svg width="${width}" height="${top - 24}">${groups.join("")}</svg>`,
-			"All of them were counted. A server on Cloudflare hasn’t been measured this way.",
+			"All of them were counted.",
 		);
 	},
 

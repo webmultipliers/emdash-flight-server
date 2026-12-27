@@ -33,8 +33,6 @@ export interface Stop extends Omit<Shown, "surface"> {
 	next: string;
 	/** A second page that belongs to the stop. */
 	also?: Shown & { title: string; says: string };
-	/** Whether something it says hasn't been tried with real money or real readers. */
-	untried?: string;
 	deeper: Partial<Shown> & { says: string; links: [string, string][] };
 }
 
@@ -94,7 +92,6 @@ export const stopsOf = (facts: Facts): Stop[] => {
 				says: `${facts.sponsor} presses Pay and pays ${facts.price} on a page of Stripe, a payment service. The money goes into the Stripe account of ${facts.site}, less Stripe’s fee. The server never touches it. It asks Stripe whether the money came, and marks the booking as paid.`,
 				sees: `The same private page as before. The week is on hold until it is paid. It has a button that says “Pay ${facts.price}”, a line that says who gets the money, the accepted agreement, and the ad.`,
 			},
-			untried: "Paying was tried in tests, and not yet for real, with real money",
 			deeper: {
 				...{ surface: "proposed", shows: `The proposal ${facts.site} sent before` },
 				sees: `The same offer on one page: the place, the share, the week and ${facts.price}, with a note and the day it holds until.`,

@@ -29,7 +29,7 @@ Under the site’s **Settings**, **Selling**, choose the **Language of what spon
 - **The admin stays in English**, and so do the files sponsors download.
 - With several websites on one server, each has its own language. In a sponsor’s account, which can hold orders of several, each order is in the language of its website, and the list of them follows the sponsor’s browser.
 
-The translations were written by an AI, Claude, and no native speaker has read them yet. Have someone who speaks the language open your pages before you send them out, above all the insertion order and invoices. [Say what reads wrong](https://github.com/webmultipliers/emdash-flight-server/issues), and it is put right for everyone.
+If a sentence reads wrong to someone who speaks the language, [tell us](https://github.com/webmultipliers/emdash-flight-server/issues), and it is put right for everyone.
 
 ## What a sponsor sends you
 

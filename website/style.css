@@ -876,8 +876,7 @@ li > .line i {
 	margin-top: 2rem;
 }
 
-/* What to do next: on the home page, and at the end of others. */
-.try ul,
+/* What to do next, at the end of a page. */
 .onward ul {
 	display: grid;
 	gap: 1.25rem 3rem;
@@ -885,17 +884,14 @@ li > .line i {
 	padding: 0;
 	list-style: none;
 }
-.try li,
 .onward li {
 	padding-top: 0.8rem;
 	border-top: 2px solid var(--ink);
 }
-.try li a,
 .onward li a {
 	font-size: 1.2rem;
 	font-weight: 700;
 }
-.try li p,
 .onward li p {
 	margin: 0.3rem 0 0;
 }
@@ -967,8 +963,7 @@ li > .line i {
 	outline-color: #fff;
 }
 @media (min-width: 48rem) {
-	.wall,
-	.try ul {
+	.wall {
 		grid-template-columns: repeat(3, 1fr);
 	}
 	.onward ul {
@@ -1035,6 +1030,17 @@ li > .line i {
 }
 
 /* The guides. */
+.text > details,
+.guides > details {
+	margin: 1rem 0;
+	padding: 0.75rem 0;
+	border-top: 1px solid var(--line);
+}
+.text > details > summary,
+.guides > details > summary {
+	font-weight: 700;
+	cursor: pointer;
+}
 .guides .ways {
 	margin-bottom: 3rem;
 }

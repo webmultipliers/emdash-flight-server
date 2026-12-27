@@ -13,7 +13,7 @@ const byName = Object.entries(documents).toSorted(([, one], [, other]) => one.ti
 			New here? <a href={`${BASE}tour`}>See one booking</a> in the tour, <a href={`${BASE}playground/`}>try the playground</a>, or <a href={guide("start")}>start from nothing</a> and put a first ad on your website.
 		</p>
 		<p class="ways">
-			Comparing? <a href={guide("compare")}>See how it compares</a>. Checking the fine print? <a href={guide("costs")}>Costs</a> and <a href={guide("readme#what-it-doesnt-do")}>what it won’t do</a>. You can also look at <a href={`${BASE}playground/gallery`}>every kind of ad</a>, or read <a href={`${BASE}ai`}>a conversation with an AI</a> that runs a server.
+			You can also look at <a href={`${BASE}playground/gallery`}>every kind of ad</a>, or read <a href={`${BASE}ai`}>a conversation with an AI</a> that runs a server.
 		</p>
 		{
 			groups.map(({ title, key, names }) => (
@@ -30,11 +30,11 @@ const byName = Object.entries(documents).toSorted(([, one], [, other]) => one.ti
 				</section>
 			))
 		}
-		<section>
-			<h2>All of them, from A to Z</h2>
+		<details>
+			<summary>All of them, from A to Z</summary>
 			<ul class="every">
 				{byName.map(([name, { title }]) => <li><a href={guide(name)}>{title}</a></li>)}
 			</ul>
-		</section>
+		</details>
 	</div>
 </Page>

@@ -2,7 +2,7 @@
 
 You can sell a place in your newsletter as you sell one on your website. You paste one tag into your email template once. Each time a reader opens an email, your server decides which sponsor's picture it shows, by the same bookings and days as on your website.
 
-It is always a picture. An email can't run a script, so a picture that is asked for when the email is opened is the only ad a server can still choose by then.
+It is always a picture: an email can't run a script, and a picture is the only thing it still asks for when it is opened.
 
 Send yourself a test before you sell it, as you would with any change to your template. [Two services](#the-ones-that-dont-work-yet), Kit and Substack, don't work yet.
 
@@ -37,7 +37,7 @@ Each service has its own way to write those two codes.
 
 ### The ones that don't work yet
 
-**Kit** offers only the subscriber's email address, and **Substack** takes no HTML of your own. Neither works yet. An email address in the tag is refused: it counts as no code at all, and nothing of it is kept.
+**Kit** offers only the subscriber's email address, and **Substack** takes no HTML of your own. An email address in the tag is refused: it counts as no code at all, and nothing of it is kept.
 
 ## What a reader gets
 
@@ -57,15 +57,15 @@ When a share changes, only as many readers change ad as it takes. Half of the re
 
 ## What is counted
 
-Your sponsor will ask how many people saw it. Nobody can know that of an email, so tell them what is counted instead. A picture that is asked for is a **load**, counted as an impression of its flight on the day it loaded. It is not a person:
+Your sponsor will ask how many people saw it. Nobody can know that of an email. A picture that is asked for is a **load**, counted as an impression of its flight on the day it loaded. It is not a person:
 
 - **Apple Mail** loads the pictures of most emails ahead, whether they are read or not. Those loads are counted, and counted apart as loaded ahead.
 - **Gmail and Yahoo** fetch pictures through their own servers, once or more for a reader.
 - An email client that shows no pictures loads nothing, however carefully the email is read.
 
-So loads say more than opens and less than readers, and no "seen" is ever counted for an email: nothing can tell whether a picture was looked at. Don't promise a sponsor readers. Clicks are firmer. Those of bots that say what they are, of link checkers that only ask whether a page is there, and of networks of hosting companies are counted beside them as automatic, never among them.
+So no "seen" is ever counted for an email. Don't promise a sponsor readers. Clicks are firmer. Those of bots that say what they are, of link checkers that only ask whether a page is there, and of networks of hosting companies are counted beside them as automatic, never among them.
 
-An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words, and never a part that was seen. In **Reports**, an email's loads are under Served, and its Seen is 0.
+An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words. In **Reports**, an email's loads are under Served, and its Seen is 0.
 
 A goal counts loads, and can be passed by the few that come in the same moment. A mail service's server asks for the picture, not the reader, so nothing is known about the page, the device or the country. A flight that is limited to some of those doesn't show in an email. Its days and hours work.
 
@@ -78,11 +78,11 @@ A goal counts loads, and can be passed by the few that come in the same moment. 
 
 ## What it costs
 
-A load is one request, where an ad on a website is three. Counts are written together every second or two, so 2,000 loads wrote 206 database rows when it was measured, about a tenth of a row each. A load that comes alone writes up to 3. On the free plan that is close to 100,000 loads a day, the daily limit of requests, with nothing else running. See [Costs and limits](costs.md#what-an-ad-in-an-email-uses).
+A load is one request, where an ad on a website is three. On the free plan that is close to 100,000 loads a day with nothing else running. [Costs and limits](costs.md#what-an-ad-in-an-email-uses) has what was measured.
 
 ## Privacy
 
-The codes are never stored. From them and a secret of this server, scrambled names are worked out: one for the email, kept for 400 days so that its readers stay split as they were, and one for a reader, kept only where their ad changed after their email was first opened, for 30 days. See [Privacy](privacy.md#readers-of-your-emails).
+The codes are never stored, only scrambled names made from them: one for each email, for 400 days, and one for a reader whose ad changed, for 30. [Privacy](privacy.md#readers-of-your-emails) has the details.
 
 ## What next
 

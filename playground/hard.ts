@@ -11,7 +11,6 @@ import { lets, type Reader as Asked } from "../src/flight/consent.ts";
 import type { Ad } from "../src/flight/creative.ts";
 import { exampleOf } from "../src/flight/formats.ts";
 import { NO_AIMS, type Neighbor } from "../src/flight/pages.ts";
-import { percent } from "../src/flight/report.ts";
 import { addDays } from "../src/flight/time.ts";
 import { LONG, numbers, type Reader, READERS, readersOf, SITE, STARTS, visitOf, type Words } from "./story.ts";
 
@@ -297,33 +296,30 @@ export const clock = (minute: number): string => `${Math.floor(minute / 60)}:${S
 export function toldOf(hard: Hard, days: HardDay[]): string[] {
 	const [first] = days;
 	const hit = first.seen.filter((one) => happened(hard, one)).length;
-	const got = (id: number) => percent(first.served.get(id) ?? 0, READERS) || "0%";
 	if (hard.key === "rivals")
 		return [
 			"Rye & Sons and Millbrook Flour both sell flour, so no page shows both.",
 			`The top of the page chooses first, because the largest share was sold there. Rye & Sons was drawn there for ${many(first.served.get(1) ?? 0)} of ${many(READERS)} readers, and on those pages Millbrook Flour was left out of the article.`,
-			`Millbrook Flour was sold 20% and got ${got(3)}. Rye & Sons was sold 40% and got ${got(1)}.`,
 		];
 	if (hard.key === "whole")
 		return [
 			"Hearth & Home bought the whole page for 25% of the readers. A whole page is drawn once, in the first spot, and what it wins there it has everywhere.",
 			`${many(hit)} of ${many(READERS)} readers got a page with Hearth & Home in both spots and no other sponsor. The other ${many(READERS - hit)} didn’t see it at all.`,
-			`So its share is a share of pages, and no reader sees it next to anyone else. The others give way on those pages: Copper Kettle was sold 30% of the article and got ${got(5)}.`,
+			`So its share is a share of pages, and no reader sees it next to anyone else. The others give way on those pages.`,
 		];
 	if (hard.key === "goal") {
 		const part = first.served.get(1) ?? 0;
 		const last = first.seen.findIndex((one) => happened(hard, one));
-		const all = days.reduce((sum, one) => sum + (one.served.get(1) ?? 0), 0);
 		return [
 			`Saturday Market bought 40% of the views until its ad was served 1,400 times. A goal is spread over the days that are left: ${many(part)} on the first day.`,
 			`Reader ${many(last)}, at ${clock(first.seen[last - 1].reader.minute)}, was number ${many(part)}. After that it stepped aside until midnight, and the others had its part.`,
-			`After ${days.length} days it had been served ${many(all)} times, and stopped.`,
+			`After ${days.length} days it had been served all of them, and stopped.`,
 		];
 	}
 	return [
 		"The ad of Acme Tools was built by an agency, and loads a file from another company. This website shows such an ad only to readers who agreed to that.",
 		`${many(READERS - hit)} of ${many(READERS)} readers had agreed. For the other ${many(hit)}, the ad was no candidate, and the server chose among the others.`,
-		`Acme Tools was sold 30% and got ${got(1)}. The server never learns who said no: the page sends one word with its question, and nothing is kept.`,
+		"The server never learns who said no: the page sends one word with its question, and nothing is kept.",
 	];
 }
 

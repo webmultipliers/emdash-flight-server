@@ -1,15 +1,19 @@
 # Updating
 
-Your server doesn't change behind your back. The copy is yours, and it runs the version you chose until you choose another. Updating takes a few presses, and you can go back.
+Your server runs the version you chose until you choose another. Updating takes a few presses, and you can go back.
 
-In the admin, **Server**, **Version** shows what your server runs, what is newer and what that changes. If you would rather not think about it, let updates [install by themselves](#by-itself), and read there whom you trust when you do. [What changed](../CHANGELOG.md) has every version.
+In the admin, **Server**, **Version** shows what your server runs, what is newer and what that changes. You can press a button there, [merge a pull request](#getting-an-update-as-a-pull-request) on GitHub, or let updates [install by themselves](#by-itself). Each way does the same:
+
+1. Your repository merges the new version with any changes you made yourself, and runs the checks. If they fail, your server stays as it is.
+2. Cloudflare deploys it, and the databases bring themselves up to date.
+
+If an AI app works with your server and [what changed](../CHANGELOG.md) says that its tools did, switch **Agent access** for Flight off and on again, under **Server**, **AI**, **Turn the tools on**. Do it once the new version runs.
 
 ## Choosing a version
 
 1. Open **Server**, **Version** and press **Update to**, **Go back to** or **Stay on this version**.
 2. GitHub opens an issue that is filled in. Press **Create** to confirm. Leave its title as it is: it says what to do.
-3. Your repository merges that version with any changes you made yourself, and runs the checks. This takes a few minutes, and the issue says how it went. If the checks fail, your server stays as it is.
-4. Cloudflare deploys it. The Version screen then says the new version.
+3. Wait a few minutes. The issue says how it went, and the Version screen then says the new version.
 
 The server holds no key to your code, so whoever gets into the admin can't change what runs. Only people who can change your repository are listened to. In a public repository anyone can open such an issue, and theirs does nothing.
 
@@ -29,12 +33,7 @@ Look under **Actions** in your repository. Workflows and issues both have to be 
 
 ## Getting an update as a pull request
 
-If you work in GitHub anyway, you can update from there. Once a day, the **Update** workflow in your repository looks for a newer version and offers it as a pull request, a change that waits for your yes, merged with any changes you made yourself.
-
-1. Open the pull request in your repository and read what changed. Anything to do by hand is written there.
-2. Wait for its checks to pass.
-3. Merge it. Cloudflare deploys it, and the databases bring themselves up to date.
-4. If an AI app works with your server, and the notes say that its tools changed, switch **Agent access** for Flight off and on again under **Server**, **AI**, **Turn the tools on**. Do it once the new version runs.
+Once a day, the **Update** workflow in your repository looks for a newer version and offers it as a pull request, a change that waits for your yes. Read what changed, and anything to do by hand, wait for its checks to pass, and merge it.
 
 To look right away, open **Actions**, **Update**, and press **Run workflow**.
 
@@ -52,7 +51,7 @@ A version that was withdrawn is never offered. If it was offered before that, th
 
 ## By itself
 
-An update can install without you opening GitHub again. Turn it on once: in the admin, open **Server**, **Version**, press **Install by itself**, and create the issue that opens. The choice is kept in `updates.json` in your repository. `{ "automatic": true }` installs by itself, and `"stay": true` stays on the version you have. You can change the file yourself too.
+Turn it on once: in the admin, open **Server**, **Version**, press **Install by itself**, and create the issue that opens. The choice is kept in `updates.json` in your repository. `{ "automatic": true }` installs by itself, and `"stay": true` stays on the version you have. You can change the file yourself too.
 
 A release then goes like this:
 
@@ -63,7 +62,7 @@ A release then goes like this:
 
 1. It has to be out for three days, so that a bad one can be withdrawn before it reaches you. It also has to be one that this project's own workflow released, after its checks passed, and that GitHub has locked. One that a person made by hand never installs by itself.
 2. The **Update** workflow offers it as a pull request and starts its checks. Close it to stay on the version you have.
-3. The next day it is merged, if the checks passed, and Cloudflare deploys it. You get an email if your server can send them, and the Overview says it for a week.
+3. The next day it is merged, if the checks passed. You get an email if your server can send them, and the Overview says it for a week.
 
 When releases come faster than that, your server doesn't get each of them. What was proposed is installed first, and then the newest one that has been out for three days is proposed. So every second day there is one to install, and your server is about four days behind. If one doesn't pass its checks, the next one gets its turn.
 
@@ -76,7 +75,7 @@ It waits for you, and the pull request says why, when:
 
 ### What you trust when you turn it on
 
-You trust this project with your server: whoever gets a change into this project's repository can change what runs on it, three days later. The lock and the wait make that harder to do unseen, and don't rule it out. Without it, you read each version first.
+You trust this project with your server: whoever gets a change into this project's repository can change what runs on it, three days later. The lock and the wait make that harder to do unseen, and don't rule it out.
 
 ## Hear about it when your server stops
 
@@ -109,7 +108,7 @@ This makes a branch with the newest version and your changes, and leaves the res
 
 An update never removes stored data, so an earlier version still runs with it. Going back changes the software only: sponsors, orders and counts stay as they are, and what an older version doesn't know waits until you update again. An ad of a kind it doesn't know doesn't show there. Some things don't wait: a limit it doesn't know is no limit there, and it sends and shows sponsors what it did then. The changelog says so under **Going back**, for each version you would leave.
 
-On the **Version** screen, press **Go back to** beside a version. It says first when that version has a security problem, or lacks something you may use. If an AI app works with your server, switch **Agent access** off and on again afterwards.
+On the **Version** screen, press **Go back to** beside a version. It says first when that version has a security problem, or lacks something you may use. Switch **Agent access** off and on again afterwards, if an AI app works with your server.
 
 The oldest version the buttons go back to is 0.92.0, or a later one if a release says so. Older ones do harm with today's records: they show a political ad without its label, show an ad for readers of one language to everyone, and can count an ad twice. A version that was withdrawn can't be chosen.
 

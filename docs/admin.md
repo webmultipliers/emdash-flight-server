@@ -6,14 +6,14 @@ Sign in at `/_emdash/admin` behind your server's address. Without that ending, t
 
 ## The words it uses
 
-The admin has a few words of its own. You meet them on every screen, so here they are once:
+You meet these on every screen:
 
 - A **site** is one of your websites. It has **placements**: places for an ad, such as a sidebar.
 - A **sponsor** has **creatives**, the ads readers see, and **orders**, what was agreed.
 - A **flight** puts a creative of an order in one placement, for some days. It can hold a few that take turns.
 - A **package** is what a site offers sponsors. A **request** is a sponsor asking for one.
 
-And the ones about how ads share a place:
+And these are about how ads share a place:
 
 - An order is a **draft** until you approve it, by setting it to **Authorized**. A draft can hold its days, and shows nothing.
 - A **share of voice** is the part of the views an ad was sold, such as 25% of the times that place is seen.
@@ -25,7 +25,7 @@ An ad shows when its order is **Authorized**, today is one of its flight's days,
 
 ## The screens
 
-You come here to look something up, so read only the screen you need. The menu has four folders, and Overview, Reports and Activity on their own.
+The menu has four folders, and Overview, Reports and Activity on their own.
 
 Your browser's Back, Forward and Reload work here. Each screen and record has an address of its own, to keep or to send to a colleague. If you changed something in a record's form and didn't save it, you are asked before you go back, open another screen or another page of the menu, reload, or close the tab.
 
@@ -51,17 +51,11 @@ Everything between a first word and a paid booking.
 
 What was agreed, and what readers see because of it.
 
-- **Orders**: what was agreed with a sponsor.
-  - Only an order you approved, by setting it to **Authorized**, runs. Pausing one stops it on every site.
-  - A draft can hold its days until a date.
-  - It keeps its payments and says what is owed. Sponsors pay through [Stripe](payments.md) or a payment link of your own.
-  - It can be [paid in parts](payments.md#paid-in-parts), such as a deposit and the rest later.
-  - It can use [credit](payments.md#credit-for-a-sponsor) you gave its sponsor for a booking that fell short.
-  - It can have [invoices](accounting.md#invoices).
-  - It is renewed in one step.
-  - It can have the whole page, so that no other sponsor shows beside it.
-  - It has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
-- **Flights**: what runs where. A flight has a share of the views, such as 25%, which its form calls the share of voice, or splits what others leave. It can be for some pages, words on them, languages, places, devices, kinds of visit, weekdays and hours only.
+- **Orders**: what was agreed with a sponsor, what is owed and what it still needs. Only one you set to **Authorized** runs, and pausing it stops it on every site. A draft can hold its days until a date.
+  - Its money: [Stripe](payments.md) or a payment link of your own, [parts](payments.md#paid-in-parts), [credit](payments.md#credit-for-a-sponsor) and [invoices](accounting.md#invoices).
+  - It is renewed in one step, and can have the whole page, so that no other sponsor shows beside it.
+  - It has [two private links](bookings.md#two-private-links) for its sponsor: the booking, and only its results.
+- **Flights**: what runs where. A flight has a share of the views, or splits what others leave. It can be [for some pages, readers and hours only](implementation.md#who-a-flight-can-be-for).
 - **Creatives**: the ads themselves. The media library, with the pictures they use, opens from here.
 - **Test a request**: ask as a page would, and see why each flight wins or loses, and which step fills a place nobody bought.
 - **Try a change**: see how a day that is over would have been split [with another booking or share](selling.md#try-a-change-before-you-sell-it).
@@ -104,7 +98,7 @@ How the server itself is set up. Only administrators see this.
 
 ## Book an ad yourself
 
-Most sponsors book on [your page for them](selling.md). For one who called or wrote to you, or for an ad of your own, book it here.
+For a sponsor who called or wrote to you, or for an ad of your own.
 
 ### A text ad, in one go
 
@@ -204,11 +198,9 @@ You can put the admin on your phone or computer like an app, with an icon and a 
 
 You stay signed in for 30 days, in the app and in a browser. On a computer that others use, sign out when you are done.
 
-It needs a connection. Nothing is kept for later, because old numbers would mislead you. If your server has [a domain of its own](own-domain.md), move to it first: the app stays with the address it was installed from.
+It needs a connection. If your server has [a domain of its own](own-domain.md), move to it first: the app stays with the address it was installed from.
 
 ## Letting others in
-
-You don't have to do all of this alone, and nobody needs to see more than their work asks for.
 
 An administrator does everything. Anyone else gets one of three jobs, for every site or for some:
 

@@ -1,6 +1,8 @@
 # Bringing your bookings here
 
-You don't have to start over, or type in what you already sold. Bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see. Nothing goes live by itself.
+You don't have to start over, or type in what you already sold. Bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see.
+
+Whatever you bring, it comes as drafts: nothing goes live until you open an order and set it to **Authorized**, which is your approval. Nobody is emailed about it.
 
 An administrator does this, in the admin under **Server**, **Backup**, with **Choose a file**. The same screen has a file for [leaving for Revive](#leaving-for-revive-adserver).
 
@@ -10,7 +12,7 @@ It takes any spreadsheet with a row for each booking, up to 2,000 of them.
 
 1. **Add your website first**, as in [From nothing to a sold ad](start.md). Placements that are only in the file can be made along the way.
 2. **Save the sheet as CSV.** In Google Sheets, choose **File**, **Download**, **Comma Separated Values**. In Excel, choose **Save As** and **CSV UTF-8**. A file holds one sheet, so save each on its own.
-3. **Choose the file.** Nothing is imported yet.
+3. **Choose the file.**
 4. **Check which column is which.** The names people use most, such as Client, Slot, Start and Fee, are found by themselves. Only the sponsor and the first day are needed. A title above the names is fine.
 5. **Answer what the file doesn't say**, if it asks. A day such as 03/04 is April 3 or March 4, so you say once for the whole file how its days are written. The same goes for days without a year.
 6. **Look at what comes**, and press **Import this**.
@@ -22,7 +24,7 @@ What to know:
 - **Days** can be written in most ways: 2027-01-05, Jan 5, 1/5/27 or 5. Januar 2027. One cell can hold both, such as Jan 5 – 11, 2027, or a month. The last day can also say how long it runs, such as 2 weeks.
 - **A placement you don't have** is named, and its bookings stay out until you choose one of yours for it or have it made. One that is made takes text and image ads, and still has to be put on your website.
 - **Each booking gets the whole placement**, unless you write another share of the views, called the share of voice. If four sponsors share a placement at a time, write 25.
-- **Everything comes as a draft that holds its days**, also what ran already. Nothing goes live, and nobody is emailed. Open an order and choose **Authorized**, which is your approval, when it should run.
+- **Each draft holds its days**, also one that ran already.
 - **An ad without words** comes too, and its screen says what it lacks. Bookings of a sponsor with the same words share one ad.
 - **Paid** is taken from yes, no, a day or a mark. It becomes the order's payment state, and no payment is recorded.
 - **Rows that don't come** are listed with their number in the file, and why. A row with a total is one of them.
@@ -85,7 +87,7 @@ If the file is compressed (`.gz` or `.zip`), unpack it first.
 
 ### 2. Look at what it becomes
 
-After the file is read, the Backup screen starts with what would come. Nothing is imported yet.
+After the file is read, the Backup screen starts with what would come.
 
 - Check the time zone, because days in an ad server start and end in one. Also write the currency of your prices and where Revive's pictures are. That is the address of its images folder, such as `https://ads.example.com/www/images`. Press **Show it with these**.
 - **What doesn't come, or comes changed** lists everything that is different, and why.
@@ -97,10 +99,9 @@ A file nobody imports is forgotten after a week.
 
 Press **Import this**. All of it comes, or nothing does.
 
-- **Nothing goes live.** Orders that were running or paused come as drafts. Open each one and choose Authorized when it should run here. Before that, end it on the old server, so readers don't see it twice.
+- Orders that were running or paused come as drafts. Before you authorize one here, end it on the old server, so readers don't see it twice.
 - Completed and cancelled orders come as they are.
 - Pictures are copied from your old server, 20 at a time. If there are more, press **Copy more pictures** until they are all here, before you turn the old server off.
-- No sponsor is emailed about it.
 
 Then put this server's script on your website, as in [From nothing to a sold ad](start.md#2-connect-your-website). A placement's key is what its slot on the page names.
 

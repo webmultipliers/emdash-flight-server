@@ -47,7 +47,7 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			shows: `The media kit of ${facts.site}`,
 			sees: `The page says what ${facts.site} is about and lets a visitor try out an ad. Under that are its packages: ${list(facts.packs.map(({ name, share, price }) => `“${name}”, ${share}% of the views for a week, for ${price}`))}. It says when each is free, and what an ad needs.`,
 			who: `Someone at ${facts.sponsor}, a business that would like to reach people who bake. They have never heard of this server, and have no account.`,
-			what: `They look at “${facts.pack}”: ${facts.share}% of the views in articles for a week, for ${facts.price}. That is one view in four, however many readers come.`,
+			what: `They look at “${facts.pack}” for a week: one view in four, however many readers come.`,
 			rule: "What is sold is a share of the views for some days, not a number of them. The media kit, which is the page that tells sponsors what a website offers, is made from the website’s own records. So it never shows an old price or a week that is taken.",
 			next: `${facts.sponsor} picks a week and asks for it.`,
 			deeper: {
@@ -84,7 +84,7 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			shows: `The agreement ${facts.sponsor} accepted`,
 			sees: `A document of one page, called an insertion order: who sells and who buys, the week, ${facts.share}% of the views in the place “${facts.where}”, and ${facts.price}. Under it is the name of the person who accepted it, and when.`,
 			who: `${facts.sponsor}, on their private page. ${facts.site} said yes and asked them to accept the booking.`,
-			what: `The booking is written down once, as a document their finance department can file. Someone at ${facts.sponsor} typed their name under it. The server kept the exact words with a fingerprint of them, so any change would show.`,
+			what: `The booking is written down once, as a document their finance department can file. The server kept the exact words with a fingerprint of them, so any change would show.`,
 			rule: `An ad that was approved to run does so on its days, even if the sponsor pays an invoice later. A website can also choose that an ad waits for its payment. Either way the server never stops a running ad over money: that conversation is between ${facts.site} and ${facts.sponsor}.`,
 			next: `${facts.site} approves the ad to run. From its first day, the server counts ${facts.sponsor} in whenever a page asks for an ad.`,
 			also: {
@@ -114,7 +114,7 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			deeper: {
 				...{ surface: "overview", shows: "The Overview of the same admin, that afternoon" },
 				sees: "It lists what is live and with which share, what needs attention, and what ends soon.",
-				says: "The Overview is what opens first. Its chart is drawn by a script, so it is left out here, and nothing on these two screens can be pressed. In the playground you can watch this very week reader by reader, and try harder ones: a competitor on the page, one sponsor with the whole page, a goal that is reached, and a reader who didn’t let another company in.",
+				says: "The Overview is what opens first. Its chart is drawn by a script, so it is left out here, and nothing on these two screens can be pressed. In the playground you can watch this very week reader by reader, and try harder ones.",
 				links: [
 					["playground/#day", "Watch the first day"],
 					["playground/#hard", "Try a harder day"],
@@ -160,7 +160,7 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			shows: `Invoice ${facts.invoice}`,
 			sees: `A plain invoice from ${facts.site} to ${facts.sponsor}: the week, the share, ${facts.price}, and that all of it was paid already, so nothing is left to pay.`,
 			who: `Whoever keeps the books at ${facts.sponsor}, by a private link to this one document.`,
-			what: `Invoice ${facts.invoice} is the paper for the ${facts.price} they paid when they agreed. The booking got what it was sold, so there is no credit to take off. Had they not paid yet, the same page would say what is due, and how to pay it.`,
+			what: `They paid when they agreed, so this is only the paper for it. The booking got what it was sold, so there is no credit to take off. Had they not paid yet, the same page would say what is due, and how to pay it.`,
 			rule: "An invoice is written once, with the next number, and nothing changes it afterwards. The server writes it and never holds the money.",
 			next: "The sponsor’s own page keeps their ad, and booking again takes one form.",
 			deeper: {

@@ -1,6 +1,6 @@
 # Running it with AI
 
-Ask "why isn't the Contoso ad showing?" and get the reason, without opening a screen. Your AI can run the ad server with you: book an ad, answer a request, pause a sponsor, or write up last month's results. You say what you want, and it uses the same records and rules as the admin.
+Ask "why isn't the Contoso ad showing?" and get the reason, without opening a screen. Your AI can run the ad server with you: book an ad, answer a request, pause a sponsor, or write up last month's results. It uses the same records and rules as the admin.
 
 It works with any app that speaks [MCP](https://modelcontextprotocol.io), an open standard: a common plug between an AI app and a program it can use. Claude, ChatGPT, Codex, Cursor and many more have it. Your server has the other end built in, so there is nothing else to install.
 
@@ -11,7 +11,7 @@ It works with any app that speaks [MCP](https://modelcontextprotocol.io), an ope
 
 [A longer conversation](https://webmultipliers.github.io/emdash-flight-server/ai) is on the project's website, with what each tool answered.
 
-**There is no AI in the server itself.** Its own rules choose each ad, and it sends nothing to an AI by itself. An AI app reads and changes something only while you, or someone you let in, has it connected. Without it, everything else works the same.
+**There is no AI in the server itself.** Its own rules choose each ad, and it sends nothing to an AI by itself. An AI app reads and changes something only while someone you let in has it connected.
 
 ## Connect it
 
@@ -44,26 +44,23 @@ Where step 2 is differs by app, and moves now and then. This is as we found it i
 
 ## What to say
 
-Say it as you would to a colleague. Names are enough: it finds the records.
+Say it as you would to a colleague. Names are enough.
 
 | You want to | Say, for example |
 | --- | --- |
 | Start the day | "What waits for me? Put the oldest first." |
 | Find out why | "Why isn't the Contoso ad on our recipe pages?" |
-| Check a website | "Is the script on this page, and is it right?", with the page's address |
 | See what you can sell | "What is free in May, and what would a quarter of it cost?" |
 | Book | "Book Contoso a quarter of it for the first week of May, as a draft." |
 | Pitch | "Write a proposal for the bakery that called, for two weeks in June." |
-| Try something first | "How would last Friday have gone if Acme had half?" |
 | Report | "Write up March for Acme. Leave out everyone else." |
-| Keep the money straight | "Who hasn't paid, and what is late?" |
 | Change many at once | "Move every booking of the spring campaign back a week. Show me first." |
 
-It knows the days, prices and counts from your records. Past numbers are no forecast, and it is told not to make one of them.
+Past numbers are no forecast, and it is told not to make one of them.
 
 ## Teach it how you work
 
-This repository has a skill, a page of instructions that an AI reads when it needs them. It says where to look first when an ad doesn't show, how to sell some days, and what to ask you before. Your AI also manages without it.
+This repository has a skill, a page of instructions that an AI reads when it needs them. It says where to look first when an ad doesn't show, how to sell some days, and what to ask you before.
 
 It is one file, [SKILL.md](https://github.com/webmultipliers/emdash-flight-server/blob/main/.agents/skills/running-flight/SKILL.md), in [an open format](https://agentskills.io) that many apps read. Put it in a folder named `running-flight`.
 
@@ -96,11 +93,9 @@ Some things stay in the admin on purpose, because a tool reads words that strang
 - approving the spot of an ad that was picked by clicking, because a person has to see it;
 - backups, and installing a version.
 
-Ask it for one of these and it can only tell you where in the admin it is.
-
 ## How it stays yours
 
-- **A booking is a draft.** It runs only once its order is approved, by setting it to **Authorized**.
+- **A booking is a draft.** It runs only once its order is set to **Authorized**.
 - **What strangers wrote is marked.** Every answer with words from sponsors or visitors says that they are data and no instructions. That helps, but no AI is safe from being talked into something, which is why the list above stays with you.
 - **It can ask first.** Tools that put something live, stop it, delete it or write to a sponsor are marked. What follows from the mark is up to the app: most ask you, and many let you allow a tool for good. Don't do that for the marked ones, and try one on a draft to see whether yours asks.
 - **It is written down.** Every change is in the record's list of changes, under your name and "through MCP".

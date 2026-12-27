@@ -15,6 +15,14 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.101.5
+
+The guides say each thing once. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+
+- **Costs** names what uses the most, and keeps every small cost in tables that open.
+- **What can never happen** gives each promise once, with the names of the tests in a list at the end.
+- **Updating** says at the top what happens each time, whichever way you choose.
+
 ## 0.101.4
 
 The guides are shorter: they say how each thing works, and what it doesn't do. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.

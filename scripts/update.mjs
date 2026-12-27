@@ -157,7 +157,7 @@ export function prepare({ source = `https://github.com/${UPSTREAM}.git`, keepWor
 	return { current, latest, isBack, stay, branch, commit, tree, conflicts, workflows, notes };
 }
 
-const titleOf = (version, isBack = false) => `${isBack ? "Go back to" : "Update"} EmDash Flight Server ${isBack ? "" : "to "}${version}`;
+const titleOf = (version, isBack = false) => `${isBack ? "Go back to" : "Update"} Flight ${isBack ? "" : "to "}${version}`;
 
 /** Change a tree with an index of its own, so that the copy's files and index stay as they are. */
 function changed(tree, change) {
@@ -199,7 +199,7 @@ export function describe(update, automatic = false) {
 	const waits = waitsFor(update);
 	const release = `https://github.com/${UPSTREAM}/blob/v${latest}`;
 	return [
-		`This brings EmDash Flight Server from ${current} to ${latest}, merged with your own changes. ${
+		`This brings Flight from ${current} to ${latest}, merged with your own changes. ${
 			automatic && !waits
 				? "It installs by itself tomorrow, if its checks pass. To stay on the version you have, close this. To have it now, merge it."
 				: "Your server stays as it is until you merge."

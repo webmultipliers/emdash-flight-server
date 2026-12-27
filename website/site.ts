@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import { readDocs } from "../src/docs.ts";
 import { UPSTREAM } from "../src/flight/updates.ts";
 
-export const NAME = "EmDash Flight Server";
+export const NAME = "Flight";
 export const REPOSITORY = `https://github.com/${UPSTREAM}`;
 export const DEPLOY = `https://deploy.workers.cloudflare.com/?url=${REPOSITORY}`;
 export const BASE = import.meta.env.BASE_URL.replace(/\/?$/, "/");

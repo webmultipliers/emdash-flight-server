@@ -65,10 +65,10 @@ async function kitFor(db: D1Database, key: string | null, now: number, person?: 
 function nothing(signedIn: boolean): Response {
 	return page(
 		200,
-		"EmDash Flight Server",
+		"Flight",
 		signedIn
 			? `<h1>${"No media kit yet"}</h1><p>${"It shows your websites, their packages and what their ads did. Add a website first."}</p><p><a class="button" href="/_emdash/admin/plugins/flight/sites">${"Add a website"}</a></p>`
-			: `<h1>${"EmDash Flight Server"}</h1><p>${"An ad server for any website."}</p><p><a class="button" href="${SIGN_IN}">${t`Sign in`}</a></p>`,
+			: `<h1>${"Flight"}</h1><p>${"An ad server built with EmDash and Cloudflare."}</p><p><a class="button" href="${SIGN_IN}">${t`Sign in`}</a></p>`,
 	);
 }
 

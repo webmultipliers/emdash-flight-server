@@ -144,7 +144,7 @@ function show({ docs }: Reader, at: string, title: string, body: string): Respon
 	return page(200, `${title}: guide to this ad server`, `<h1>${esc(title)}</h1>${body}`, undefined, {
 		style: STYLE,
 		script: SCRIPT,
-		before: `<div class="bar"><a class="name" href="/">EmDash Flight Server</a><a href="/media-kit">Media kit</a><a class="button" href="${ADMIN}">Open the admin</a></div>
+		before: `<div class="bar"><a class="name" href="/">Flight</a><a href="/media-kit">Media kit</a><a class="button" href="${ADMIN}">Open the admin</a></div>
 			<div class="book"><nav class="side" aria-label="Guide">${menu}</nav><details class="small"><summary>All pages</summary><nav aria-label="Guide">${menu}</nav></details>`,
 		after: "</div>",
 	});

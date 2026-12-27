@@ -81,7 +81,7 @@ A site emails its sponsors only once you turn on **Emails to sponsors** on the s
 - **Who sends it**: you, after reading each one under **Sales**, **Emails**, or the server by itself, half an hour after writing it.
 - **Who gets each one**: the first contact of the sponsor, until you say who looks after what. See [the right person](#send-each-email-to-the-right-person).
 - **Their results** are chosen on each order: every week, every month or once at the end. They go by themselves, also when the rest is off, and the weekly and monthly ones have a link that stops them. The site still needs an address for answers.
-- **Who they are from**: "EmDash Flight Server", unless you add a build variable `EMAIL_NAME` with a name of your own.
+- **Who they are from**: "Flight", unless you add a build variable `EMAIL_NAME` with a name of your own.
 
 ### Send each email to the right person
 

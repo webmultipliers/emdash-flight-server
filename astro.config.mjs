@@ -17,7 +17,7 @@ import { notesIn, tooOld, VERSION } from "./src/flight/updates.ts";
 // The address emails come from, when Cloudflare sends them (docs/emails.md). cloudflare.config.ts reads it too.
 const from = process.env.EMAIL_FROM;
 // Who they are from, as whoever gets one sees it. Sponsors get them too.
-const sender = process.env.EMAIL_NAME || "EmDash Flight Server";
+const sender = process.env.EMAIL_NAME || "Flight";
 
 // This copy's repository on GitHub, as owner/name, so that the admin can link to it. Never the whole address, which can hold a token.
 const repository = (() => {
@@ -49,7 +49,7 @@ export default defineConfig({
 			storage: r2({ binding: "MEDIA" }),
 			toolbar: false,
 			admin: {
-				siteName: "EmDash Flight Server",
+				siteName: "Flight",
 				// EmDash's own content features. This server has no content, only the pictures its ads show.
 				hiddenNavItems: ["calendar", "comments", "menus", "redirects", "widgets", "sections", "bylines", "import"],
 			},

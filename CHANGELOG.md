@@ -15,6 +15,14 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.101.6
+
+The product is called Flight now: an ad server built with EmDash and Cloudflare. Before, it was called EmDash Flight Server. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+
+- **You see the new name** at the top of the admin and the guide, on the start page of a server that sells nothing yet, and on the app when you install it.
+- **Emails come from "Flight"**, unless you gave them [a name of your own](docs/emails.md).
+- **Every address stays**: the repository, the website, your Worker, and what your AI app connects to.
+
 ## 0.101.5
 
 The guides say each thing once. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.

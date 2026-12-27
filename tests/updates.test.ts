@@ -307,7 +307,7 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 		assert.match(String(sent("/issues")[0].body), /compare\/main\.\.\.flight-update-v1\.1\.0\?expand=1/);
 
 		// The next day: the issue is there, so nothing new.
-		answers["GET /issues"] = [200, [{ title: "Update EmDash Flight Server to 1.1.0", html_url: "issue", state: "open", number: 7 }]];
+		answers["GET /issues"] = [200, [{ title: "Update Flight to 1.1.0", html_url: "issue", state: "open", number: 7 }]];
 		assert.deepEqual(await propose(update, options), { url: "issue", isNew: false, isOpen: true, issue: 7 });
 		assert.equal(sent("/issues").length, 1);
 		assert.equal(sent("/actions/workflows/checks.yml/dispatches").length, 1);
@@ -389,7 +389,7 @@ test("a copy that wants it has an update merged, once its checks passed", async 
 			answers[runs] = [200, { workflow_runs: [{ conclusion: "success", html_url: "run" }] }];
 			answers["POST /merges"] = [201, {}];
 			assert.equal(await install({ ...update, commit: "another" }, { ...open, issue: 7 }, options), "");
-			assert.deepEqual(merges(), [{ base: "main", head: update.commit, commit_message: "Update EmDash Flight Server to 1.1.0" }]);
+			assert.deepEqual(merges(), [{ base: "main", head: update.commit, commit_message: "Update Flight to 1.1.0" }]);
 			assert.deepEqual(asked.at(-1), { method: "PATCH", path: "/issues/7", body: { state: "closed" } });
 
 			// What wasn't checked isn't merged: the copy moved on, or someone changed the branch.

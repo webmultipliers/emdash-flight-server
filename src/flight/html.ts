@@ -114,7 +114,8 @@ export function framed({ html, opens }: Pick<Code, "html" | "opens">, script: st
 		.replace(FRESH, () => String(crypto.getRandomValues(new Uint32Array(1))[0]))
 		// A stand-in declared like this would hide the link. One made with var doesn't.
 		.replace(new RegExp(`\\b(let|const)\\s+(${TAG})\\s*=\\s*(["'\`])[^"'\`]*\\3`, "g"), "$1 $2 = window.clickTag");
-	const [start] = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(own) ?? [""];
+	// A comment ends at its first -->, and only there: with another way to read a run of them, each would double the time this takes.
+	const [start] = /^\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<!doctype[^>]*>/i.exec(own) ?? [""];
 	const page = own.slice(start.length);
 	// Only the frame knows the reader's choice, so it writes the page itself where that goes into it.
 	const written = CHOICE.test(page) ? JSON.stringify(page).replaceAll("<", "\\u003c") : "null";

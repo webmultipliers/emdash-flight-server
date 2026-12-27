@@ -387,7 +387,7 @@ function showCase(): void {
 		}),
 		make(
 			"p",
-			"A sponsor reads the same check on their own page, in words that never name another sponsor. The real server keeps a day’s totals, so it knows the reason and the days. Only this page, which made up every reader, can count the pages.",
+			"A sponsor reads the same check on their own page, in words that never name another sponsor. The real server keeps a day’s totals, so it knows the reason and the days. Only this page knows every reader, so only it can count the pages.",
 			"hint",
 		),
 	);

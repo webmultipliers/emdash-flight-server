@@ -123,12 +123,12 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			},
 		},
 		{
-			...{ key: "read", name: "Read", turn: "A reader sees the ad", title: "A reader gets one ad, and no cookie" },
+			...{ key: "read", name: "Read", turn: "A reader sees the ad", title: "A reader sees one ad, and nobody follows them" },
 			shows: `An article of ${facts.site} with the ad of ${facts.sponsor}`,
 			sees: `An article about bread. Between two of its paragraphs, under the word “Sponsored”, is a small ad: “${facts.words.sponsored}. ${facts.words.desc} ${facts.words.ctatext}.” Press “Sponsored” to ask why you see it, to report it, or to hide its sponsor.`,
 			who: `A reader of ${facts.site}, who came for the article.`,
 			what: "The page asks the server once and gets the ad that was drawn, and nothing else: no other sponsor, share or price leaves the server. The script that websites load draws it here.",
-			rule: "The ad sets no cookie for the reader, and the server keeps no profile of them. It counts as shown once it is on the page, and as seen once half of it was in view for a second. If a reader hides a sponsor, their own browser remembers that choice, and here not even that. A report is one of four reasons, never typed words.",
+			rule: "Nobody follows the reader around. The ad sets no cookie, and the server keeps no profile of them. It counts as shown once it is on the page, and as seen once half of it was in view for a second. If a reader hides a sponsor, their own browser remembers that choice, and here not even that. A report is one of four reasons, never typed words.",
 			next: `After the last day, ${facts.sponsor} wants to know what they got.`,
 			deeper: {
 				says: "Hide the sponsor, and the article asks again and gets the website’s own ad. An ad with another company’s code waits for the reader’s yes in the website’s own consent tool, which the server reads and never keeps. Every kind of ad is drawn live in the gallery, on a light page and a dark one.",

@@ -9,12 +9,12 @@
 			content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
 		/>
 		<title>Playground: Flight</title>
-		<meta name="description" content="Try a direct-sold ad server in your browser: buy a made-up sponsorship, watch 1,000 readers come, and check whether you got what you paid for." />
+		<meta name="description" content="Try a direct-sold ad server in your browser: buy a sponsorship, watch 1,000 readers come, and check whether you got what you paid for." />
 		<link rel="canonical" href="https://webmultipliers.github.io/emdash-flight-server/playground/" />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="Flight" />
 		<meta property="og:title" content="Playground: Flight" />
-		<meta property="og:description" content="Buy a made-up sponsorship, watch 1,000 readers come, and check whether you got what you paid for." />
+		<meta property="og:description" content="Buy a sponsorship, watch 1,000 readers come, and check whether you got what you paid for." />
 		<meta property="og:url" content="https://webmultipliers.github.io/emdash-flight-server/playground/" />
 		<meta property="og:image" content="https://webmultipliers.github.io/emdash-flight-server/share.png" />
 		<meta property="og:image:width" content="1280" />
@@ -45,13 +45,7 @@
 		<main id="content">
 			<div class="intro">
 				<h1>Buy an ad. Then watch who sees it.</h1>
-				<p class="lead">
-					Flight is an ad server built with EmDash and Cloudflare, for websites that sell their own sponsorships. What a sponsor bought decides which ad a reader sees. Here you are the
-					sponsor, for one week, on a website about bread.
-				</p>
-				<p>
-					You buy a <strong>share</strong>: a part of the views, not a number of them. With 25%, one in four readers sees your ad, however many come.
-				</p>
+				<p class="lead">You are the sponsor, for one week, on a website about bread. With a quarter of the views, one in four readers sees your ad.</p>
 				<p>
 					Prefer to watch? <a href="../tour">Follow one booking in the tour</a>, from the offer to the invoice. <span id="read">Or <a href="#words">read what happens here</a>, without playing.</span>
 				</p>
@@ -64,9 +58,9 @@
 						<li><a href="#ads">See every kind of ad</a></li>
 					</ol>
 				</nav>
-				<p class="made-up"><strong>Everything here is made up:</strong> the website, the sponsors, the readers and the prices. Nothing you type leaves this page.</p>
+				<p class="small">Nothing you type leaves this page.</p>
 			</div>
-			<noscript><p class="note">The playground needs JavaScript, which is off here. What happens in it is told below, in words and numbers.</p></noscript>
+			<noscript><p class="note">The playground needs JavaScript, which is off here. What happens in it is told below, in words.</p></noscript>
 			<section id="book" aria-labelledby="book-title">
 				<h2 id="book-title"><span>1</span> Book your week</h2>
 				<p>This is what a sponsor sees: packages, days, and the ad in its place while they write it.</p>
@@ -92,7 +86,6 @@
 					</form>
 					<figure>
 						<iframe id="preview" title="Your ad on the website" sandbox="allow-same-origin allow-scripts"></iframe>
-						<figcaption>Your ad, drawn by the script that websites load.</figcaption>
 					</figure>
 				</div>
 			</section>
@@ -120,7 +113,7 @@
 				</div>
 				<h3 id="sofar-title">So far today</h3>
 				<div id="sofar" class="bars" role="group" aria-labelledby="sofar-title"></div>
-				<p class="hint">The line marks the share that was sold. Every view is drawn, so the first few readers can go any way. The more come, the closer it gets.</p>
+				<p class="hint">The line marks the share that was sold.</p>
 			</section>
 
 			<section id="result" aria-labelledby="result-title" tabindex="-1">
@@ -160,7 +153,7 @@
 
 			<section id="ads" aria-labelledby="ads-title">
 				<h2 id="ads-title">Every kind of ad</h2>
-				<p>What a sponsor can book, on the same made-up website. A placement says which of them it takes. <a href="./gallery">See all of them side by side</a>, with the places they can go.</p>
+				<p>What a sponsor can book, on the same website. A placement says which of them it takes. <a href="./gallery">See all of them side by side</a>, with the places they can go.</p>
 				<div class="two">
 					<form id="kinds">
 						<fieldset>
@@ -172,7 +165,6 @@
 					<div>
 						<figure>
 							<iframe id="shop" title="This kind of ad on the website" sandbox="allow-same-origin allow-scripts"></iframe>
-							<figcaption>Drawn by the script that websites load.</figcaption>
 						</figure>
 						<div id="costs" role="status"></div>
 					</div>
@@ -191,8 +183,7 @@
 			<section id="own" aria-labelledby="own-title">
 				<h2 id="own-title">Do this on your own website</h2>
 				<p>
-					The rules you just watched are the server’s own code, running in your browser. The real one runs in your Cloudflare account. Sponsors pay you directly, and it
-					sets no cookies for your readers.
+					It works the same way there. It runs in your own account, so your records stay yours. Sponsors pay you directly, and your readers aren’t followed around the internet.
 				</p>
 				<p>
 					To install it you need a Cloudflare account and a GitHub account, both free to try. <a href="../docs/start">From nothing to a sold ad</a> has each step with pictures, and says what to
@@ -211,7 +202,7 @@
 		<footer class="foot">
 			<div>
 				<p class="name">Flight</p>
-				<p>Free and open source, under the <a href="https://github.com/webmultipliers/emdash-flight-server/blob/main/LICENSE">MIT license</a>. This website sets no cookies and counts nobody.</p>
+				<p>An ad server built with EmDash and Cloudflare. Free and open source, under the <a href="https://github.com/webmultipliers/emdash-flight-server/blob/main/LICENSE">MIT license</a>.</p>
 			</div>
 			<nav aria-label="More">
 				<a href="../docs">All guides</a>

@@ -82,10 +82,10 @@ Connect [your AI](docs/ai.md) to your server, and say what you want: why an ad i
 
 ## See for yourself
 
-- **[The playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days. It runs in your browser with the server's own rules, and sends nothing anywhere.
+- **[The playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy an ad, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days. It runs in your browser with the server's own rules, and sends nothing anywhere.
 - **[Every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, on a light page and a dark one.
-- **[The tour](https://webmultipliers.github.io/emdash-flight-server/tour).** One made-up booking from the offer to the invoice, on the pages the server makes for it.
-- **[One sponsor, screen by screen](docs/tour.md).** Another made-up story, in eleven pictures of a real server, from the first word to the renewal.
+- **[The tour](https://webmultipliers.github.io/emdash-flight-server/tour).** One booking from the offer to the invoice, on the pages the server makes for it.
+- **[One sponsor, screen by screen](docs/tour.md).** Another story, in eleven pictures of a real server, from the first word to the renewal.
 - **[What can never happen](docs/never.md).** The promises a server keeps, each with the test that tries to break it.
 - **[What runs on every change](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml).** The tests, a count of 1,000 showings that has to come out exactly, a pause that has to work at once, and an accessibility check of every kind of ad. A change that fails one isn't released.
 

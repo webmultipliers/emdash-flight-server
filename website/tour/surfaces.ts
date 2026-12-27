@@ -57,7 +57,7 @@ function safe({ html, path }: Told, name: Surface): string {
 		bare
 			.replace(/<meta[^>]*http-equiv[^>]*>/gi, "")
 			.replace(/<head>/, `<head><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="robots" content="noindex">`)
-			.replace(/<title>([\s\S]*?)<\/title>/, "<title>Made-up tour: $1</title>")
+			.replace(/<title>([\s\S]*?)<\/title>/, "<title>Tour: $1</title>")
 			// A form keeps its fields and its button, and sends nothing: this method does nothing outside a dialog.
 			.replace(/<form\b([^>]*)>/g, (_, rest: string) => `<form${rest.replace(/\s(?:action|method|enctype)="[^"]*"/g, "")} method="dialog">`)
 			.replace(/<a\b([^>]*?)\shref="([^"]*)"([^>]*)>/g, (whole, before: string, href: string, after: string) => {

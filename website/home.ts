@@ -1,21 +1,22 @@
-/** The home page's script: the readers of the day as squares, the one that is pressed, and the ads further down. */
+/** The home page's script: the readers of the day as squares, the sponsor of the one that is pointed at, and the ads further down. */
 
-import type { DAY } from "./day.ts";
+import type { DRAWN } from "./day.ts";
 
 const at = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-const { readers, splits, order: ORDER, names, ads, pages } = JSON.parse(at("data").textContent as string) as typeof DAY;
+const { saw, order: ORDER, names } = JSON.parse(at("data").textContent as string) as typeof DRAWN;
+/** The number of the sponsor each reader saw. */
+const readers = [...saw].map(Number);
 
 const WIDE = 40;
 const HIGH = readers.length / WIDE;
 const canvas = at<HTMLCanvasElement>("squares");
 const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
-const slider = at<HTMLInputElement>("which");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Where each square is once they are sorted: column by column, so that a sponsor's part is as wide as their share. */
 const sorted: number[] = [];
 readers
-	.map(([winner], index) => ({ winner, index }))
+	.map((winner, index) => ({ winner, index }))
 	.sort((a, b) => ORDER.indexOf(a.winner) - ORDER.indexOf(b.winner) || a.index - b.index)
 	.forEach(({ index }, place) => {
 		sorted[index] = place;
@@ -25,7 +26,7 @@ let colors: string[] = [];
 let size = 0;
 /** How many readers have come, and how far the squares are on their way from their order of coming to the sorted one. */
 let [come, way] = [readers.length, 1];
-let chosen = 0;
+let chosen = -1;
 
 const spot = (index: number): [number, number] => {
 	const from = [index % WIDE, Math.floor(index / WIDE)];
@@ -42,11 +43,11 @@ function draw(): void {
 	const gap = Math.max(1, Math.round(size * 0.08));
 	for (let index = 0; index < come; index++) {
 		const [x, y] = spot(index);
-		pen.fillStyle = colors[readers[index][0]];
+		pen.fillStyle = colors[readers[index]];
 		const [left, top] = [Math.round(x * size), Math.round(y * size)];
 		pen.fillRect(left, top, Math.round((x + 1) * size) - left - gap, Math.round((y + 1) * size) - top - gap);
 	}
-	if (come <= chosen) return;
+	if (chosen < 0 || come <= chosen) return;
 	const [x, y] = spot(chosen);
 	pen.lineWidth = Math.max(4, size * 0.28);
 	pen.strokeStyle = colors[0];
@@ -68,31 +69,11 @@ function measure(): void {
 	draw();
 }
 
-/** Say what one reader saw, and what each sponsor's chance was. */
+/** Name the sponsor one reader saw. */
 function show(index: number): void {
 	chosen = index;
-	const [winner, ad, minute, page, device, split] = readers[index];
-	const words = ads[ad];
-	slider.value = String(index + 1);
-	const which = `Reader ${(index + 1).toLocaleString("en-US")}, at ${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}, on a ${device ? "computer" : "phone"}`;
-	at("reader").textContent = which;
-	slider.setAttribute("aria-valuetext", which);
-	at("title").textContent = pages[page].title;
-	at("sponsor").textContent = words.sponsored;
-	at("desc").textContent = words.desc;
-	at("cta").textContent = words.ctatext;
-	at("ad").className = `ad tone-${winner}`;
-	document.querySelectorAll<HTMLElement>("#chances li").forEach((row, place) => {
-		const { part, why } = splits[split][ORDER[place] - 1];
-		const won = ORDER[place] === winner;
-		row.classList.toggle("won", won);
-		(row.querySelector("i") as HTMLElement).style.width = part;
-		(row.querySelector("b") as HTMLElement).textContent = part;
-		(row.querySelector("small") as HTMLElement).textContent = won ? "Drawn" : why;
-	});
-	at("said").textContent = `${names[winner - 1]} was drawn, with ${splits[split][winner - 1].part} of the chances.`;
-	at("saw").textContent = names[winner - 1];
-	at("whose").textContent = (index + 1).toLocaleString("en-US");
+	at("saw").textContent = names[readers[index] - 1];
+	at("saw").className = `saw tone-${readers[index]}`;
 	draw();
 }
 
@@ -135,18 +116,18 @@ function arrange(to: number): void {
 
 at("came").addEventListener("click", () => arrange(0));
 at("sort").addEventListener("click", () => arrange(1));
-at("another").addEventListener("click", () => show(Math.floor(Math.random() * readers.length)));
-slider.addEventListener("input", () => show(Number(slider.value) - 1));
-canvas.addEventListener("click", ({ offsetX, offsetY }) => {
+const point = ({ offsetX, offsetY }: MouseEvent) => {
+	if (come < readers.length || (way > 0 && way < 1)) return;
 	const cell = canvas.clientWidth / WIDE;
 	const [x, y] = [Math.min(WIDE - 1, Math.floor(offsetX / cell)), Math.min(HIGH - 1, Math.floor(offsetY / cell))];
-	const index = way < 0.5 ? y * WIDE + x : sorted.indexOf(x * HIGH + y);
-	if (index >= 0) show(index);
-});
+	const index = way === 0 ? y * WIDE + x : sorted.indexOf(x * HIGH + y);
+	if (index >= 0 && index !== chosen) show(index);
+};
+canvas.addEventListener("click", point);
+canvas.addEventListener("pointermove", point);
 new ResizeObserver(measure).observe(canvas.parentElement as HTMLElement);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", measure);
 measure();
-show(Number(slider.value) - 1);
 if (!still) {
 	way = 0;
 	come = 0;

@@ -47,7 +47,7 @@ const SAID: [string, string[]][] = [
 		<div class="head">
 			<h2 id="talk-title">Two days at {facts.site}</h2>
 			<p>
-				The website is made up, and we wrote the questions and the AI’s sentences. The numbers in them are real answers: the server’s own tools gave them while this page was built. Open a line such as “report” to see exactly what was asked and answered.
+				One publisher, two days, and the questions that came up. Open a line such as “report” to see what was asked and answered.
 			</p>
 		</div>
 		{
@@ -58,7 +58,7 @@ const SAID: [string, string[]][] = [
 				</div>
 			))
 		}
-		<p class="small">It is the same made-up week as in <a href={`${BASE}tour`}>the tour</a> and <a href={`${BASE}playground/`}>the playground</a>, with the same five bookings.</p>
+		<p class="small">It is the same week as in <a href={`${BASE}tour`}>the tour</a> and <a href={`${BASE}playground/`}>the playground</a>, with the same five bookings.</p>
 	</section>
 
 	<section class="band" aria-labelledby="say">
@@ -88,17 +88,6 @@ const SAID: [string, string[]][] = [
 			<li><strong>It doesn’t write over a colleague.</strong> If someone changed a record since your AI read it, nothing is saved.</li>
 			<li><strong>It has no keys.</strong> Who can sign in, Stripe, secret keys, backups and versions stay with you, because it also reads words that strangers wrote. <a href={guide("ai#what-it-leaves-to-you")}>What it leaves to you</a></li>
 		</ul>
-	</section>
-
-	<section class="band honest" aria-labelledby="inside">
-		<h2 id="inside">No AI in the server itself</h2>
-		<div>
-			<p>Which ad a reader gets is worked out from what you sold, by rules you can read and test. The server calls no AI, trains none, and sends nothing to one by itself.</p>
-			<p>An AI comes in when you connect it, and goes when you switch it off. Ads, sponsors’ pages and reports don’t notice.</p>
-		</div>
-		<div>
-			<p>Once connected, it can read what you can, your sponsors’ addresses and your notes included. <a href={guide("privacy#your-sponsors")}>What that means for you</a></p>
-		</div>
 	</section>
 
 	<section class="band" aria-labelledby="build">

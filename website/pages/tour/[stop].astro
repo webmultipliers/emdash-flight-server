@@ -1,7 +1,6 @@
 ---
 import Page from "../../Page.astro";
 import { BASE } from "../../site.ts";
-import Banner from "../../tour/Banner.astro";
 import Onward from "../../Onward.astro";
 import { stopsOf } from "../../tour/stops.ts";
 import { tour } from "../../tour/surfaces.ts";
@@ -19,8 +18,7 @@ const [before, after] = [stops[at - 1], stops[at + 1]];
 const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 ---
 
-<Page title={`Tour, ${at + 1} of ${stops.length}: ${stop.title}`} description={`Step ${at + 1} of a made-up sponsorship, on the pages an ad server really makes: ${stop.turn[0].toLowerCase()}${stop.turn.slice(1)}.`} path={`tour/${stop.key}`} frames live={stop.key === "read"} skip="stop">
-	<Banner />
+<Page title={`Tour, ${at + 1} of ${stops.length}: ${stop.title}`} description={`Step ${at + 1} of one sponsorship, on the pages an ad server makes: ${stop.turn[0].toLowerCase()}${stop.turn.slice(1)}.`} path={`tour/${stop.key}`} frames live={stop.key === "read"} skip="stop">
 	<nav class="stops" aria-label="The stops of the tour">
 		<ol>
 			{
@@ -45,7 +43,7 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 					<>
 						<iframe src={frame(stop.surface)} class:list={{ tall: stop.tall }} title={stop.shows} loading="lazy" />
 						<p class="small">
-							{stop.shows}, as the server made it. <a href={frame(stop.surface)}>Open it on its own</a>
+							<a href={frame(stop.surface)}>Open it on its own</a>
 						</p>
 					</>
 				)
@@ -54,7 +52,6 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 				stop.key === "read" && (
 					<>
 						<iframe id="reader" title={stop.shows} sandbox="allow-same-origin allow-scripts" data-words={JSON.stringify(facts.words)} data-house={JSON.stringify(facts.house)} />
-						<p class="small">{stop.shows}, drawn by the script that websites load. It asks nobody for anything here.</p>
 					</>
 				)
 			}
@@ -85,7 +82,7 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 					<div class="surface">
 						<iframe src={frame(stop.also.surface)} class:list={{ tall: stop.also.tall }} title={stop.also.shows} loading="lazy" />
 						<p class="small">
-							{stop.also.shows}, as the server made it. <a href={frame(stop.also.surface)}>Open it on its own</a>
+							<a href={frame(stop.also.surface)}>Open it on its own</a>
 						</p>
 					</div>
 					<div class="notes">

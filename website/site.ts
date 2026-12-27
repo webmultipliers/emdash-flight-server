@@ -41,7 +41,7 @@ const ABOUT: Record<string, string> = {
 	payments: "Let sponsors pay you directly by card through your own Stripe account, or by invoice. No commission is taken.",
 	readme: "Install a free, self-hosted ad server for direct sponsorships in your own Cloudflare account.",
 	selling: "Sell sponsorships on your website: packages with prices, a page where sponsors ask for a week, proposals and a media kit.",
-	tour: "One made-up sponsorship in eleven screens of the admin, from the first pitch to the day the sponsor books again.",
+	tour: "One sponsorship in eleven screens of the admin, from the first pitch to the day the sponsor books again.",
 };
 
 /** The title of a guide in search results, as someone would look for it who doesn't know the product. Its short name stays in the menus. */
@@ -173,14 +173,10 @@ export function costs() {
 	return {
 		free: find(/about ([\d,]+) ads a day/),
 		paid: find(/about ([\d.]+ million) ads a month/),
-		more: find(/another million cost about (\$[\d.]+\d)/),
+		more: `${Math.round(Number(find(/another million cost about \$([\d.]+\d)/)) * 100)} cents`,
 		until: find(/From about ([\d.]+ million) a month/),
 	};
 }
-
-/** What the README says it doesn't do, each in its first words. */
-export const missing = (): string[] =>
-	[...part("what-it-doesnt-do").matchAll(/<li>\s*(?:<p>)?<strong>(.*?)<\/strong>/gs)].map(([, said]) => plain(said).replace(/\.$/, ""));
 
 /** The guides by what someone came to do. One that no group names is in the last. */
 const GROUPS: [string, string[]][] = [

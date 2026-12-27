@@ -1,6 +1,6 @@
 # One sponsor, screen by screen
 
-One sale from your side of the desk, in eleven screens, from the day a website first writes to a sponsor to the day that sponsor books again. The website, its sponsors and its readers are made up. The screens aren't: each picture is of a real Flight server with these records in it.
+One sale from your side of the desk, in eleven screens, from the day a website first writes to a sponsor to the day that sponsor books again. Each picture is of a Flight server.
 
 The website is The Daily Loaf, which writes about bread. It has two places for an ad, at the top of the page and in the article. Millbrook Flour buys a quarter of the views in the article for two weeks, for $350. Rye & Sons and Copper Kettle have bookings too, and the website's own ad shows where nothing is sold.
 

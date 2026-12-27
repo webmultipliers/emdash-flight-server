@@ -40,7 +40,7 @@ An image ad, a banner and each card can have a second picture for pages that are
 
 ### Videos, recordings and pictures
 
-They come from the media library. **Upload a file** on a creative's screen opens it. A picture can be a PNG, JPEG, GIF, WebP or AVIF.
+**Upload a file** on a creative's screen opens the media library, where they are kept. A picture can be a PNG, JPEG, GIF, WebP or AVIF.
 
 ### How long the words can be
 
@@ -90,7 +90,7 @@ For a sponsor who wants readers to do something: one question. A reader presses 
 - The message is shown with the result, such as what the sponsor has to say about it.
 - For a quiz, begin the right answer with a star: `* A bread knife`. Readers are told which one it is once they answered, not before.
 
-Readers can only choose. Nobody can write anything. Only totals are kept, and nothing says who answered what, so whoever sees the ad again can answer again. The results say so: a poll is no survey, and its numbers are no proof of what people think.
+Only totals are kept, and nothing says who answered what, so whoever sees the ad again can answer again. A poll is no survey, and the results say so.
 
 The answers are counted by their place in the list. For another question, add a new creative, or the old numbers would stand beside new words.
 

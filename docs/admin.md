@@ -1,12 +1,10 @@
 # The admin
 
-The admin of Flight is where you do the work: read what sponsors ask for, book their ads, see how those do, and let colleagues in. You don't have to learn all of it. Most days you need the Overview, which says what waits for you.
+The admin of Flight is where you read what sponsors ask for, book their ads and see how those do. Most days you need only the Overview, which says what waits for you.
 
 Sign in at `/_emdash/admin` behind your server's address. Without that ending, the same address is a guide made from your own records: what runs and what waits for you, the code for each website, who gets each place now, and a section for each sponsor.
 
 ## The words it uses
-
-You meet these on every screen:
 
 - A **site** is one of your websites. It has **placements**: places for an ad, such as a sidebar.
 - A **sponsor** has **creatives**, the ads readers see, and **orders**, what was agreed.
@@ -25,9 +23,7 @@ An ad shows when its order is **Authorized**, today is one of its flight's days,
 
 ## The screens
 
-The menu has four folders, and Overview, Reports and Activity on their own.
-
-Your browser's Back, Forward and Reload work here. Each screen and record has an address of its own, to keep or to send to a colleague. If you changed something in a record's form and didn't save it, you are asked before you go back, open another screen or another page of the menu, reload, or close the tab.
+Each screen and record has an address of its own, to keep or to send to a colleague. If you leave a form you changed and didn't save, you are asked first.
 
 ### Overview
 

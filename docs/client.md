@@ -6,7 +6,7 @@ A website doesn't need any of this, because [the script](implementation.md) does
 
 ## The whole of it, once
 
-There are three steps. This shows a text ad in one place, for a website with the key `example-magazine`:
+This shows a text ad in one place, for a website with the key `example-magazine`:
 
 ```js
 const server = "https://sponsors.example.com";
@@ -35,13 +35,9 @@ if (ad.format === "text") {
 
 In a browser that is nearly enough. Elsewhere, add the `Origin` header named below. The rest of this page is what each step takes and answers.
 
-- **Decide** is the question which ad shows. The server chooses, by what is booked at that moment.
-- **Count** says what became of the ad: it was served, seen or clicked.
-- **Report** is a reader who says that something is wrong with an ad.
-
 ## What every request needs
 
-The script uses these addresses itself. They are public, so they only grow. Send JSON as `text/plain`, in a `POST` of at most 20,000 bytes, with an `Origin` header that names one of the site's domains. A client that asks for a reader passes on the reader's `User-Agent`: a program's own name can be a known bot's, and a bot's requests aren't counted.
+The script uses these addresses itself, so they only grow. Send JSON as `text/plain`, in a `POST` of at most 20,000 bytes, with an `Origin` header that names one of the site's domains. A client that asks for a reader passes on the reader's `User-Agent`: a program's own name can be a known bot's, and a bot's requests aren't counted.
 
 ## Ask for ads
 

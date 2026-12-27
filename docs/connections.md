@@ -1,8 +1,8 @@
 # Connecting other tools
 
-Flight can send its news to the tools you already use, such as a list of customers or your team's chat, and let a spreadsheet read its numbers. So you don't copy anything by hand.
+You shouldn't have to copy numbers by hand. Flight can send its news to the tools you already use, such as a list of customers or your team's chat, let a spreadsheet read its numbers, and [hear from a sponsor's shop](#hear-from-a-sponsor-what-was-sold) what it sold.
 
-This page has both, and [a way for a sponsor's shop to report what it sold](#hear-from-a-sponsor-what-was-sold). To let sponsors pay through your Stripe account, see [Taking payments](payments.md). For files made for QuickBooks Online or Xero, see [Invoices, shares and your books](accounting.md#files-for-quickbooks-online-and-xero).
+QuickBooks Online and Xero have [files of their own](accounting.md#files-for-quickbooks-online-and-xero).
 
 ## The two ways
 
@@ -50,7 +50,8 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 
 \* Only with **Contact details too**. Later versions can add columns, so read them by name and not by position.
 
-### What some columns mean
+<details>
+<summary>What some columns mean</summary>
 
 - **Time in view.** `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view.
 - **Money** is in whole units, such as 250.5 for $250.50, and a payment given back is below zero.
@@ -60,6 +61,8 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 - **Credits.** `what` is given, used, back or ended, `credit_id` is the line that gave it, and the amounts of a sponsor add up to their balance.
 - **Earned.** `of_month` differs from `month` for a [correction](payments.md#what-you-earned-in-each-month), a month that isn't closed can still change, and whole months are told.
 - **Invoices.** A credit note is below zero, `corrects` is the number of its invoice, and `tax` is a part of the amount. `invoiced` is what an order's invoices bill, less its credit notes.
+
+</details>
 
 ## Zapier, Make, n8n and others
 

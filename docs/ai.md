@@ -1,8 +1,8 @@
 # Running it with AI
 
-Ask "why isn't the Contoso ad showing?" and get the reason, without opening a screen. Your AI can run Flight with you: book an ad, answer a request, pause a sponsor, or write up last month's results. It uses the same records and rules as the admin.
+Ask "why isn't the Contoso ad showing?" and get the reason, without opening a screen. The AI app you already use can run Flight with you: book an ad, answer a request, pause a sponsor, or write up last month's results.
 
-It works with any app that speaks [MCP](https://modelcontextprotocol.io), an open standard: a common plug between an AI app and a program it can use. Claude, ChatGPT, Codex, Cursor and many more have it. Your server has the other end built in, so there is nothing else to install.
+It works with any app that speaks [MCP](https://modelcontextprotocol.io), a common plug between an AI app and a program it can use. Claude, ChatGPT, Codex, Cursor and many more have it, and your server has the other end built in.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/ask-dark.png">
@@ -11,7 +11,7 @@ It works with any app that speaks [MCP](https://modelcontextprotocol.io), an ope
 
 [A longer conversation](https://webmultipliers.github.io/emdash-flight-server/ai) is on the project's website, with what each tool answered.
 
-**There is no AI in the server itself.** Its own rules choose each ad, and it sends nothing to an AI by itself. An AI app reads and changes something only while someone you let in has it connected.
+**There is no AI in the server itself.** An AI app reads and changes something only while someone you let in has it connected.
 
 ## Connect it
 
@@ -56,8 +56,6 @@ Say it as you would to a colleague. Names are enough.
 | Report | "Write up March for Acme. Leave out everyone else." |
 | Change many at once | "Move every booking of the spring campaign back a week. Show me first." |
 
-Past numbers are no forecast, and it is told not to make one of them.
-
 ## Teach it how you work
 
 This repository has a skill, a page of instructions that an AI reads when it needs them. It says where to look first when an ad doesn't show, how to sell some days, and what to ask you before.
@@ -84,7 +82,7 @@ Before a bigger change, it can ask what it would do: saving, deleting and changi
 
 ## What it leaves to you
 
-Some things stay in the admin on purpose, because a tool reads words that strangers wrote, and could be talked into something:
+Some things stay in the admin, because an AI reads words that strangers wrote and could be talked into something:
 
 - who can sign in: people, their jobs, and sponsors' accounts;
 - anything secret: API keys, Stripe, and the keys of connections;
@@ -98,8 +96,7 @@ Some things stay in the admin on purpose, because a tool reads words that strang
 - **A booking is a draft.** It runs only once its order is set to **Authorized**.
 - **What strangers wrote is marked.** Every answer with words from sponsors or visitors says that they are data and no instructions. That helps, but no AI is safe from being talked into something, which is why the list above stays with you.
 - **It can ask first.** Tools that put something live, stop it, delete it or write to a sponsor are marked. What follows from the mark is up to the app: most ask you, and many let you allow a tool for good. Don't do that for the marked ones, and try one on a draft to see whether yours asks.
-- **It is written down.** Every change is in the record's list of changes, under your name and "through MCP".
-- **What it asked for is written down too.** **Server**, **AI requests** lists every tool an app called, also when it only read something: what was sent, from which app, and whether it was answered, sent back, not allowed or failed. Choose a person, an app or an outcome, and press a tool's name for all of it. Contact details, letters, files and secrets are left out. Only administrators see it, and no tool reads it.
+- **It is written down.** Every change is in the record's list of changes, under your name and "through MCP". **Server**, **AI requests** lists every tool an app called, also when it only read something: what was sent, from which app, and whether it was answered, sent back, not allowed or failed. Choose a person, an app or an outcome, and press a tool's name for all of it. Contact details, letters, files and secrets are left out. Only administrators see it, and no tool reads it.
 - **You can end it.** Switch **Agent access** off, and every tool stops.
 
 It can also add and delete pictures in the media library, except delete one that an ad uses. It gets nothing else of the admin. An app may list tools of EmDash's own besides, for content and pages. Those answer that they aren't allowed.

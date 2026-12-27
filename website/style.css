@@ -663,19 +663,6 @@ figcaption {
 	margin-top: 2.5rem;
 }
 
-.honest {
-	display: grid;
-	gap: 1.5rem 4rem;
-	background: var(--quiet);
-}
-.honest ul {
-	margin: 0 0 1rem;
-	padding: 0;
-	list-style: none;
-}
-.honest li {
-	padding: 0.35rem 0;
-}
 .own {
 	display: grid;
 	gap: 1rem 4rem;
@@ -710,7 +697,6 @@ figcaption {
 		grid-template-columns: 5fr 7fr;
 	}
 	.head,
-	.honest,
 	.own {
 		grid-template-columns: 1fr 1fr;
 	}
@@ -722,9 +708,6 @@ figcaption {
 	}
 	.head > :is(h2, p) {
 		margin: 0;
-	}
-	.honest > h2 {
-		grid-column: 1 / -1;
 	}
 	.three {
 		display: grid;
@@ -749,12 +732,6 @@ figcaption {
 	}
 	.claim {
 		padding-top: 2.5rem;
-	}
-	.honest {
-		grid-template-columns: 1fr 1fr 1fr;
-	}
-	.honest > h2 {
-		grid-column: auto;
 	}
 }
 

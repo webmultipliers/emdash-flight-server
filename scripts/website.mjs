@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Builds the project's website, with the playground in it, into dist-website. Then it looks at every page:
- * a link has to lead somewhere, and nothing may be loaded from anyone else.
+ * Builds the project's website, with the playground in it, into dist-website, and draws the picture that shows
+ * where a page is shared. Then it looks at every page: a link has to lead somewhere, and nothing may be loaded from anyone else.
  */
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { share } from "../website/share.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUT = join(ROOT, "dist-website");
@@ -28,6 +30,28 @@ const fileAt = (path) => [path, `${path}.html`, join(path, "index.html")].map((o
 
 const pages = readdirSync(OUT, { recursive: true }).filter((name) => name.endsWith(".html"));
 const wrong = [];
+
+/** What a page says of itself where it is shared. */
+const told = (html, what) =>
+	new RegExp(`<meta property="og:${what}" content="([^"]*)"`)
+		.exec(html)?.[1]
+		.replaceAll("&#39;", "'")
+		.replaceAll("&#34;", '"')
+		.replaceAll("&quot;", '"')
+		.replaceAll("&amp;", "&");
+const shared = new Map();
+for (const page of pages) {
+	const html = readFileSync(join(OUT, page), "utf8");
+	const [picture, title] = [told(html, "image"), told(html, "title")];
+	// A page that search engines leave out, and one in a frame of the tour, is nothing to share.
+	if (!html.includes('rel="canonical"')) continue;
+	if (!title || !picture?.startsWith(`${HOME}share/`)) wrong.push(`${page} has no picture for where it is shared`);
+	else shared.set(picture.slice(HOME.length), { title, path: told(html, "url").slice(HOME.length) });
+}
+for (const [file, { title, path }] of shared) {
+	mkdirSync(dirname(join(OUT, file)), { recursive: true });
+	writeFileSync(join(OUT, file), await share(path, title));
+}
 for (const page of pages) {
 	const html = readFileSync(join(OUT, page), "utf8");
 	const at = new URL(page.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, ""), HOME);
@@ -48,4 +72,4 @@ if (wrong.length > 0) {
 	console.error(wrong.join("\n"));
 	process.exit(1);
 }
-console.log(`${pages.length} pages in dist-website, and every link leads somewhere.`);
+console.log(`${pages.length} pages in dist-website, ${shared.size} pictures to share them with, and every link leads somewhere.`);

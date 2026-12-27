@@ -537,6 +537,11 @@ choices(
 	wanted,
 );
 at("kinds").addEventListener("input", showKind);
+// The story in words stands open for whoever runs no script. Here it opens when someone asks for it.
+const openWords = () => at<HTMLDetailsElement>("told").toggleAttribute("open", location.hash === "#words");
+openWords();
+document.querySelector("#read a")?.addEventListener("click", () => at("told").setAttribute("open", ""));
+
 showBooking();
 showKind();
 showCase();

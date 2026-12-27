@@ -19,7 +19,7 @@ const { turn, open = true } = Astro.props;
 				turn.calls.map(({ name, sent, answered, marked }) => (
 					<details>
 						<summary>
-							<code>{name}</code> {marked && <span>asks first</span>}
+							<code>{name}</code> {marked && <span>asks first</span>} <small>See what was asked and answered</small>
 						</summary>
 						<p>Asked</p>
 						<pre tabindex="0"><code>{sent}</code></pre>

@@ -9,17 +9,18 @@
 			content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
 		/>
 		<title>Playground: EmDash Flight Server</title>
-		<meta name="description" content="Buy a made-up ad, watch a day of readers decide who shows, and see whether you got what you paid for. Nothing to install." />
+		<meta name="description" content="Try a direct-sold ad server in your browser: buy a made-up sponsorship, watch 1,000 readers come, and check whether you got what you paid for." />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="EmDash Flight Server" />
-		<meta property="og:title" content="Buy an ad. Then watch who sees it." />
-		<meta property="og:description" content="A made-up ad, a day of made-up readers, and an ad server that keeps its word. Nothing to install." />
+		<meta property="og:title" content="Playground: EmDash Flight Server" />
+		<meta property="og:description" content="Buy a made-up sponsorship, watch 1,000 readers come, and check whether you got what you paid for." />
 		<meta property="og:url" content="https://webmultipliers.github.io/emdash-flight-server/playground/" />
 		<meta property="og:image" content="https://webmultipliers.github.io/emdash-flight-server/share.png" />
 		<meta property="og:image:alt" content="EmDash Flight Server: an ad server for any website" />
 		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111'/%3E%3Cpath d='M0 6h16v4H0z' fill='%23ff4a1c'/%3E%3C/svg%3E" />
 		<link rel="stylesheet" href="./play.css" />
+		<noscript><style>.intro nav, #read, #book, #day, #result, #hard, #ads { display: none; }</style></noscript>
 	</head>
 	<body>
 		<header class="top">
@@ -45,7 +46,9 @@
 				<p>
 					You buy a <strong>share</strong>: a part of the views, not a number of them. With 25%, one in four readers sees your ad, however many come.
 				</p>
-				<p>Prefer to watch? <a href="../tour">Follow one booking in the tour</a>, from the offer to the invoice.</p>
+				<p>
+					Prefer to watch? <a href="../tour">Follow one booking in the tour</a>, from the offer to the invoice. <span id="read">Or <a href="#words">read what happens here</a>, without playing.</span>
+				</p>
 				<nav aria-label="Steps">
 					<ol>
 						<li><a href="#book">Book your week</a></li>
@@ -57,7 +60,7 @@
 				</nav>
 				<p class="made-up"><strong>Everything here is made up:</strong> the website, the sponsors, the readers and the prices. Nothing you type leaves this page.</p>
 			</div>
-			<noscript><p class="note">The playground runs in your browser, so it needs JavaScript.</p></noscript>
+			<noscript><p class="note">The playground needs JavaScript, which is off here. What happens in it is told below, in words and numbers.</p></noscript>
 			<section id="book" aria-labelledby="book-title">
 				<h2 id="book-title"><span>1</span> Book your week</h2>
 				<p>This is what a sponsor sees: packages, days, and the ad in its place while they write it.</p>
@@ -168,6 +171,15 @@
 						<div id="costs" role="status"></div>
 					</div>
 				</div>
+			</section>
+
+			<section id="words" aria-labelledby="words-title">
+				<h2 id="words-title">What happens here, in words</h2>
+				<p>A simple week and four harder days, as the server decided them, with everyone’s numbers. <a href="./gallery">Every kind of ad</a> is on a page of its own.</p>
+				<details id="told" open>
+					<summary>Read the five stories</summary>
+					<!-- in words: story -->
+				</details>
 			</section>
 
 			<section id="own" aria-labelledby="own-title">

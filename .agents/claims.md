@@ -22,3 +22,18 @@ Each claim made in public, on the website, in the README or on GitHub. "Explaine
 | No AI chooses an ad | `docs/ai.md` | `engine.ts` calls nothing | |
 | It is better or worse than another program | `docs/compare.md` | Each program's own pages, on the date that page gives | Link to it and don't repeat its rows |
 | It runs ads on a real website | `README.md`, "What hasn't been proven yet" | Its owner's own website | Open: the owner hasn't said which website may be named, so name none |
+
+## What grows old by itself
+
+Someone reads these again at the times below, and whenever a release changes what they say. Open what is on the right, change what differs, and only then set the new day: a day says that somebody looked, so never move it alone. Nothing does this by itself.
+
+| Where | When | What to open |
+| --- | --- | --- |
+| `docs/compare.md` | Every three months, and before the project is announced anywhere | Each program's own pages, which the lines link to |
+| `docs/costs.md`, and the prices in `README.md` | Every three months | Cloudflare's prices for Workers, D1 and R2. Measure again only after a change to what one ad reads or writes |
+| `docs/ai.md`, the table of apps | Every three months | Each app's own page about MCP servers |
+| `docs/consent.md` and `docs/email-ads.md` | Every six months | The guides of the consent tools and of the email services |
+| `docs/ghost-and-emdash.md`, `docs/wordpress.md` and `docs/own-domain.md` | When a new major version of one comes out | A fresh installation of it |
+| "What hasn't been proven yet" in `README.md` | When one of them is tried | What was tried, by whom and with what |
+
+Any other sentence names no day, no year and no "now", "new" or "soon", so that it is as true next year. Days in an example are only an example, and those of the made-up week come from `playground/story.ts`. The changelog is where days belong.

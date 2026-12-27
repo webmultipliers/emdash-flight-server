@@ -54,6 +54,7 @@ You paste one script into your website. When a reader comes to a place for an ad
 
 ### Show
 
+- **On one website or a whole network.** [Run them all from one place](docs/network.md), each with its own prices, page for sponsors and team.
 - **On any website.** You click on your page to choose where an ad goes. There are steps for [WordPress](docs/wordpress.md), [Ghost and EmDash](docs/ghost-and-emdash.md).
 - **[Ten kinds of ad](docs/ads.md)**, from a line of text to coupons, polls and video, and [pictures in your emails](docs/email-ads.md).
 - **Aimed by the page, not the person.** An ad can be for [some pages, topics, places, devices or hours](docs/implementation.md#who-a-flight-can-be-for), and never beside a competitor's.
@@ -77,6 +78,7 @@ New here? Start with **[From nothing to a sold ad](docs/start.md)**. The guides 
 | --- | --- |
 | **Start** | |
 | Go from nothing to a sold ad, with pictures and without code | [From nothing to a sold ad](docs/start.md) |
+| Run ads on several websites, or a whole network | [Running a network of websites](docs/network.md) |
 | See its screens before you install anything | [One sponsor, screen by screen](docs/tour.md) |
 | Decide between this and another product | [Compared with others](docs/compare.md) |
 | See which rules are held by a test | [What can never happen](docs/never.md) |

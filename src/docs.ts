@@ -33,6 +33,7 @@ const NAMES: Record<string, string> = {
 	connections: "Connections",
 	api: "The API",
 	ai: "Run it with AI",
+	network: "A network of websites",
 	"own-domain": "Your own domain",
 	consent: "Consent",
 	privacy: "Privacy",

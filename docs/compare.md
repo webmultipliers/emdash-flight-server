@@ -8,7 +8,7 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 | What to compare | Flight | Sponsy | Broadstreet | Revive Adserver |
 | --- | --- | --- | --- | --- |
-| Made for | Websites that sell to their own sponsors | [Newsletters and media companies](https://www.getsponsy.com/) that sell and organize sponsorships | [Local and B2B publishers](https://broadstreetads.com/) who sell to their own clients | [Anyone who runs an ad server](https://github.com/revive-adserver/revive-adserver), also with ad networks |
+| Made for | Websites that sell to their own sponsors, one or [a whole network](network.md) | [Newsletters and media companies](https://www.getsponsy.com/) that sell and organize sponsorships | [Local and B2B publishers](https://broadstreetads.com/) who sell to their own clients | [Anyone who runs an ad server](https://github.com/revive-adserver/revive-adserver), also with ad networks |
 | Puts ads on your website | Yes | We found nothing that says so. It [reads numbers from an ad server](https://www.getsponsy.com/integrations), Google Ad Manager | Yes | Yes |
 | Takes a sponsor from asking to paying | Yes | [Yes](https://www.getsponsy.com/features/storefront) | We found nothing that says so | We found nothing that says so |
 | Lets an AI assistant work in it | [Yes](ai.md), any that speaks MCP, with tools of its own for nearly everything in the admin | [Through Zapier](https://zapier.com/mcp/sponsy): customers, deals and slots | We found nothing that says so | We found nothing that says so |

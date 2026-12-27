@@ -65,6 +65,7 @@ const SEARCHED: Record<string, string> = {
 	implementation: "Put ads on any website with one script",
 	importing: "Import bookings from Google Ad Manager or Revive Adserver",
 	never: "Promises this ad server keeps to sponsors and readers",
+	network: "Run ads on a network of websites from one place",
 	"own-domain": "Use your own domain for your ad server",
 	payments: "Take sponsorship payments with Stripe",
 	privacy: "What the ad server keeps about readers and sponsors",
@@ -180,7 +181,7 @@ export function costs() {
 
 /** The guides by what someone came to do. One that no group names is in the last. */
 const GROUPS: [string, string[]][] = [
-	["Start", ["start", "tour", "readme", "compare", "never", "costs"]],
+	["Start", ["start", "tour", "readme", "network", "compare", "never", "costs"]],
 	["Sell", ["selling", "bookings", "payments", "accounting", "emails"]],
 	["Put ads on your website", ["ads", "wordpress", "ghost-and-emdash", "implementation", "client", "email-ads"]],
 	["Look after your readers", ["consent", "privacy"]],

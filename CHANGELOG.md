@@ -15,6 +15,10 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.102.1
+
+A new guide, [Running a network of websites](docs/network.md), says how one server runs the ads on several: what they share, what each has of its own, and how to book one sponsor on all of them. Nothing in how a server works changed.
+
 ## 0.102.0
 
 A link to your media kit or your page for sponsors now shows a picture and a few words when somebody shares it, in a chat or on a social network.

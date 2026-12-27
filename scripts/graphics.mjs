@@ -21,7 +21,7 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PLANS } from "../src/flight/usage.ts";
-import { DAY, ORDER, result, rows } from "../website/day.ts";
+import { DAY, ORDER, result } from "../website/day.ts";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 /** Astro's own, which makes the files a third of the size. */
@@ -112,29 +112,6 @@ async function talk() {
 const asked = await talk();
 
 const GRAPHICS = {
-	/** Each reader of a day as a square, by whose ad they got. */
-	readers() {
-		const [across, size] = [50, 13.2];
-		const sorted = ORDER.flatMap((id) => DAY.readers.filter(([winner]) => winner === id));
-		const down = Math.ceil(sorted.length / across);
-		const squares = sorted
-			.map(
-				([winner], at) =>
-					`<rect x="${(at % across) * size}" y="${Math.floor(at / across) * size}" width="${size - 2}" height="${size - 2}" rx="1.5" fill="${tone(winner)}"/>`,
-			)
-			.join("");
-		const said = rows.map(
-			({ id, name, bought, got }) =>
-				`<tr><td><i class="swatch" style="background:${tone(id)}"></i>&ensp;<b>${name}</b></td><td>${bought}</td><td><b>${got}</b></td></tr>`,
-		);
-		return titled(
-			`${sorted.length.toLocaleString("en")} readers, and whose ad each one got`,
-			"One place for an ad, on one day",
-			`<svg width="${across * size - 2}" height="${down * size - 2}">${squares}</svg>
-			<table style="margin-top:18px"><tr><th>Sponsor</th><th>Bought</th><th>Got</th></tr>${said.join("")}</table>`,
-		);
-	},
-
 	/** One question to an AI app, as on the website's page about it (website/ai/talk.ts). */
 	ask() {
 		const { you, calls, says, table } = asked;

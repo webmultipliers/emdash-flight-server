@@ -9,7 +9,7 @@ import type { Reason } from "../src/flight/engine.ts";
 import { priceIn } from "../src/flight/orders.ts";
 import { percent } from "../src/flight/report.ts";
 import { WHY } from "../src/flight/screens/test.ts";
-import { auditOf, countDay, decided, FIRST, priceOf, READERS, readersOf, storyOf, YOU } from "../playground/story.ts";
+import { auditOf, countDay, decided, FIRST, priceOf, readersOf, storyOf, YOU } from "../playground/story.ts";
 
 const story = storyOf(FIRST);
 const [day] = story.days;
@@ -51,22 +51,6 @@ export const DAY = {
 /** What the page's script gets: the number of the sponsor each reader saw, one after the other, the order of the colors, and the names. */
 export const DRAWN = { saw: readers.map(([winner]) => winner).join(""), order: ORDER, names: NAMES.with(-1, "The website’s own ad") };
 
-/** How many of the thousand opened a recipe. */
-const RECIPES = readers.filter(([, , , page]) => page === 0).length;
-/** What each bought, and what they got of it. Someone who bought a part of some pages got a part of those. */
-const everyone = story.sponsors.map(({ id, name }, at) => {
-	const mine = readers.filter(([winner]) => winner === id).length;
-	const recipes = story.flights[at].pages !== "";
-	const of = recipes ? RECIPES : READERS;
-	return {
-		id,
-		name,
-		mine,
-		bought: ["25% of all views", "40% of all views", "20% of the views on recipe pages", "What is left, 7:00 to 19:00", "Nothing: the website’s own ad"][at],
-		got: recipes ? `${percent(mine, of)} of the ${of} on recipe pages` : `${percent(mine, of)} of all views`,
-	};
-});
-export const rows = ORDER.map((id) => everyone[id - 1]);
 const price = priceOf(FIRST);
 /** What the visitor's booking costs. */
 export const PRICE = priceIn(price.total, price.currency).replace(/\.00$/, "");

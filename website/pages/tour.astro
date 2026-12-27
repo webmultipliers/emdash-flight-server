@@ -20,19 +20,18 @@ const stops = stopsOf(facts);
 	<section class="band" aria-label="The stops">
 		<ol class="route">
 			{
-				stops.map(({ key, name, turn, who }) => (
+				stops.map(({ key, name, title }) => (
 					<li>
 						<a href={`${BASE}tour/${key}`}>
 							<strong>{name}</strong>
-							<span>{turn}</span>
+							<span>{title}</span>
 						</a>
-						<small>{who}</small>
 					</li>
 				))
 			}
 		</ol>
 		<p class="small">
-			This tour follows one booking and what each side sees of it. <a href={`${BASE}docs/tour`}>One sponsor, screen by screen</a> is another story, with pictures of the screens that a website’s owner works in.
+			To see the screens you would work in, read <a href={`${BASE}docs/tour`}>One sponsor, screen by screen</a>. It is another booking, with other numbers.
 		</p>
 	</section>
 	<Onward title="Or go on from here" but="tour" />

@@ -15,6 +15,13 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.101.9
+
+The first pages someone reads about Flight are shorter and in plain words. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+
+- **Setting up a server** begins with the steps to install it. What Flight can't do is in the guide it belongs to, and [Compared with others](docs/compare.md) has the most important of it.
+- **On the project's website**, the tour, the playground, the page about AI apps and the list of guides say each thing once.
+
 ## 0.101.8
 
 The guides and their pictures no longer say that their examples are made up. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.

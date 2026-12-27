@@ -221,7 +221,7 @@ test("each harder day comes out as its rule says, and the audit names that rule"
 	assert.match(verdictOf(consent.audits[0]).website, /agree/);
 	for (const { hard, days } of [rivals, whole, goal, consent]) {
 		assert.ok(days.every((one) => one.seen.every(({ spots }) => spots.every(({ winner }) => winner !== 0))));
-		assert.ok(toldOf(hard, days).length > 1);
+		assert.match(toldOf(hard, days), /\d/);
 		assert.ok(days[0].seen.some((one) => happened(hard, one)) && days[0].seen.some((one) => !happened(hard, one)));
 	}
 });

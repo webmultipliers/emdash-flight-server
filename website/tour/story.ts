@@ -42,7 +42,6 @@ async function admin(db: D1Database, now: number) {
 	return {
 		overview: screen({ view: "overview" }, all, bare, SERVER, now),
 		test: screen({ view: "test", given }, all, { ...bare, tested }, SERVER, now),
-		chances: (tested?.flights ?? []).map(({ id, chance }) => ({ flight: id, chance })),
 	};
 }
 
@@ -288,21 +287,15 @@ export async function tell() {
 	const sum = (of: "served" | "seen" | "clicks" | "readers") => counted.reduce((all, one) => all + one[of], 0);
 	/** What the notes beside the pages say, so that none of them is typed. */
 	const facts = {
-		...{ site: SITE, sponsor: words.sponsored, pack: PACKAGES[FIRST.pack].name, share: PACKAGES[FIRST.pack].voice, where: PLACEMENT },
+		...{ site: SITE, sponsor: words.sponsored, pack: PACKAGES[FIRST.pack].name, share: PACKAGES[FIRST.pack].voice },
 		...{ price: priceIn(sold.amount, sold.currency), first, last, invoice: bill.code },
 		...{ readers: sum("readers"), served: sum("served"), seen: sum("seen"), clicks: sum("clicks") },
 		got: `${((sum("served") / sum("readers")) * 100).toFixed(1)}%`,
-		/** Everything the website sells, as its page says it. */
-		packs: PACKAGES.map(({ name, voice, price }) => ({ name, share: voice, price: priceIn(price.amount ?? 0, price.currency) })),
-		/** What each booking gets of a request from a recipe page, on a phone, as the test on the fourth day says it. */
-		chances: screens.chances
-			.map(({ flight, chance }) => ({ name: story.sponsors.find(({ id }) => flightOf(id).id === flight)?.name ?? "", chance }))
-			.sort((a, b) => b.chance - a.chance),
 		words,
 		/** The website's own ad, which a reader gets who hid the sponsor. */
 		house: story.sponsors[story.sponsors.length - 1].ads[0].words,
 	};
 	// Last, because it books: nothing of it is on a page of the tour.
-	talk.push(...(await onMonday(desk(WHEN.over), placement, order, [first, last])));
+	talk.push(...(await onMonday(desk(WHEN.over), order, [first, last])));
 	return { facts, screens, talk, pages: { kit, shop, asked, proposed, agreed, pay, results, booking, invoice } };
 }

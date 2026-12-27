@@ -174,7 +174,7 @@ export function costs() {
 		free: find(/about ([\d,]+) ads a day/),
 		paid: find(/about ([\d.]+ million) ads a month/),
 		more: `${Math.round(Number(find(/another million cost about \$([\d.]+\d)/)) * 100)} cents`,
-		until: find(/From about ([\d.]+ million) a month/),
+		until: find(/up to about ([\d.]+ million)/),
 	};
 }
 

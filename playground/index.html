@@ -25,7 +25,7 @@
 		<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
 		<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111'/%3E%3Cpath d='M0 6h16v4H0z' fill='%23ff4a1c'/%3E%3C/svg%3E" />
 		<link rel="stylesheet" href="./play.css" />
-		<noscript><style>.intro nav, #read, #book, #day, #result, #hard, #ads { display: none; }</style></noscript>
+		<noscript><style>.intro nav, #book, #day, #result, #hard, #ads { display: none; }</style></noscript>
 	</head>
 	<body>
 		<a class="skip" href="#content">Skip to the content</a>
@@ -45,10 +45,8 @@
 		<main id="content">
 			<div class="intro">
 				<h1>Buy an ad. Then watch who sees it.</h1>
-				<p class="lead">You are the sponsor, for one week, on a website about bread. With a quarter of the views, one in four readers sees your ad.</p>
-				<p>
-					Prefer to watch? <a href="../tour">Follow one booking in the tour</a>, from the offer to the invoice. <span id="read">Or <a href="#words">read what happens here</a>, without playing.</span>
-				</p>
+				<p class="lead">You are the sponsor, for one week, on a website about bread.</p>
+				<p>Prefer to watch? <a href="../tour">Follow one booking in the tour</a>.</p>
 				<nav aria-label="Steps">
 					<ol>
 						<li><a href="#book">Book your week</a></li>
@@ -60,10 +58,10 @@
 				</nav>
 				<p class="small">Nothing you type leaves this page.</p>
 			</div>
-			<noscript><p class="note">The playground needs JavaScript, which is off here. What happens in it is told below, in words.</p></noscript>
+			<noscript><p class="note">The playground needs JavaScript, which is off here. <a href="../tour">The tour</a> works without it.</p></noscript>
 			<section id="book" aria-labelledby="book-title">
 				<h2 id="book-title"><span>1</span> Book your week</h2>
-				<p>This is what a sponsor sees: packages, days, and the ad in its place while they write it.</p>
+				<p>Pick a package and a day, and write your ad.</p>
 				<div class="two">
 					<form id="form">
 						<fieldset>
@@ -92,7 +90,7 @@
 
 			<section id="day" aria-labelledby="day-title" tabindex="-1">
 				<h2 id="day-title"><span>2</span> Watch the first day</h2>
-				<p>1,000 readers come. For each one, the server looks at who bought what, and draws. Take them one by one, or let the day run.</p>
+				<p>1,000 readers come. Take them one by one, or let the day run.</p>
 				<div class="controls">
 					<button type="button" id="next">Next reader</button>
 					<button type="button" id="play" class="main">Play the day</button>
@@ -123,10 +121,7 @@
 
 			<section id="hard" aria-labelledby="hard-title">
 				<h2 id="hard-title"><span>4</span> Try a harder day</h2>
-				<p>
-					Your week was simple: one place for an ad, and shares that fit. These four days aren’t. Each has 1,000 readers, the same rules, and the same check afterwards
-					of who got what they were sold.
-				</p>
+				<p>Four days when the bookings get in each other’s way.</p>
 				<form id="cases">
 					<fieldset>
 						<legend>What makes it hard</legend>
@@ -153,7 +148,7 @@
 
 			<section id="ads" aria-labelledby="ads-title">
 				<h2 id="ads-title">Every kind of ad</h2>
-				<p>What a sponsor can book, on the same website. A placement says which of them it takes. <a href="./gallery">See all of them side by side</a>, with the places they can go.</p>
+				<p>Pick one to see it on the website, or <a href="./gallery">see all of them side by side</a>.</p>
 				<div class="two">
 					<form id="kinds">
 						<fieldset>
@@ -171,31 +166,12 @@
 				</div>
 			</section>
 
-			<section id="words" aria-labelledby="words-title">
-				<h2 id="words-title">What happens here, in words</h2>
-				<p>A simple week and four harder days, as the server decided them, with everyone’s numbers. <a href="./gallery">Every kind of ad</a> is on a page of its own.</p>
-				<details id="told" open>
-					<summary>Read the five stories</summary>
-					<!-- in words: story -->
-				</details>
-			</section>
-
 			<section id="own" aria-labelledby="own-title">
 				<h2 id="own-title">Do this on your own website</h2>
-				<p>
-					It works the same way there. It runs in your own account, so your records stay yours. Sponsors pay you directly, and your readers aren’t followed around the internet.
-				</p>
-				<p>
-					To install it you need a Cloudflare account and a GitHub account, both free to try. <a href="../docs/start">From nothing to a sold ad</a> has each step with pictures, and says what to
-					have ready before you press the button.
-				</p>
+				<p>Your sponsors pay you directly, and the records stay in your own account.</p>
 				<p class="actions">
-					<a href="../tour">Take the tour</a>
-					<a href="../docs">Read the guides</a>
-					<a href="../docs/compare">Compare it with others</a>
-					<a href="../docs/costs">What it costs</a>
 					<a class="main" href="../docs/start">Install your own</a>
-					<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server">Deploy to Cloudflare</a>
+					<a href="../tour">Take the tour</a>
 				</p>
 			</section>
 		</main>
@@ -207,7 +183,6 @@
 			<nav aria-label="More">
 				<a href="../docs">All guides</a>
 				<a href="../docs/costs">What it costs</a>
-				<a href="../docs/readme#what-it-doesnt-do">What it won’t do</a>
 				<a href="./gallery">Every kind of ad</a>
 				<a href="../ai">Run it with your AI</a>
 				<a href="../docs/changelog">What changed</a>

@@ -11,12 +11,12 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", ...insid
 	return element;
 }
 
-/** A frame, and what is said under it. */
+/** A frame, and what is said under it, if anything. */
 function framed(title: string, says: string, sandbox: string): { frame: HTMLIFrameElement; figure: HTMLElement } {
 	const frame = make("iframe");
 	frame.title = title;
 	frame.setAttribute("sandbox", sandbox);
-	return { frame, figure: make("figure", "", frame, make("figcaption", says)) };
+	return { frame, figure: make("figure", "", frame, ...(says ? [make("figcaption", says)] : [])) };
 }
 
 /** As high as what is in it, which changes as a picture arrives or an answer is pressed. */
@@ -34,9 +34,9 @@ const draws: ((dark: boolean) => void)[] = [];
 const isDark = () => new FormData(at<HTMLFormElement>("looks")).get("light") === "dark";
 
 function showKind(kind: Kind): void {
-	const { key, name, what, good, most, ad } = kind;
+	const { key, name, what, good, ad } = kind;
 	const { needs, goes } = NEEDS[key];
-	const live = framed(`${name} on the website`, "On the website", "allow-same-origin allow-scripts");
+	const live = framed(`${name} on the website`, "", "allow-same-origin allow-scripts");
 	const open = make("a", "Open it in the playground");
 	open.href = `./?kind=${key}#ads`;
 	open.setAttribute("aria-label", `Open it in the playground: ${name}`);
@@ -49,25 +49,17 @@ function showKind(kind: Kind): void {
 		make("p", `${what[0].toUpperCase()}${what.slice(1)}. ${good}`),
 		make("p", "", make("b", "It needs:"), ` ${needs} `, ...(goes ? [make("b", "Where it can go:"), ` ${goes}`] : [])),
 		live.figure,
-		make(
-			"p",
-			`One showing is at most ${most.requests} requests, about ${most.rows} database rows and an answer of ${(most.bytes / 1000).toFixed(1)} KB. `,
-			open,
-		),
+		make("p", "", open),
 	);
 	article.setAttribute("aria-labelledby", key);
 	at("all").appendChild(article);
 	const site = website(live.frame);
-	const under = live.figure.querySelector("figcaption") as HTMLElement;
-	draws.push((dark) => {
-		under.textContent = `On the website, ${dark ? "dark" : "light"}`;
-		site.draw(ad, dark);
-	});
+	draws.push((dark) => site.draw(ad, dark));
 	fit(live.frame);
 }
 
 function showPlace({ name, position, selector, kind, says }: (typeof PLACES)[number]): void {
-	const fresh = () => framed(`${name}, on the website`, "On the website. Scroll in it.", "allow-same-origin allow-scripts");
+	const fresh = () => framed(`${name}, on the website`, "Scroll in it.", "allow-same-origin allow-scripts");
 	const { ad } = kinds.find(({ key }) => key === kind) as Kind;
 	const id = position.replace(":", "-");
 	const title = make("h3", name);
@@ -106,7 +98,7 @@ function leave(frame: HTMLIFrameElement): void {
 
 /** A made-up email with the tag in it, as a mail program shows it: no script, only the picture and its link. */
 function showEmail(): void {
-	const { frame, figure } = framed(`${EMAIL.name}, in a mail program`, "In a mail program. The picture is the whole ad.", "allow-same-origin");
+	const { frame, figure } = framed(`${EMAIL.name}, in a mail program`, "", "allow-same-origin");
 	const title = make("h3", EMAIL.name);
 	title.id = "email";
 	const article = make("article", "", title, make("p", EMAIL.says), figure);
@@ -117,7 +109,7 @@ function showEmail(): void {
 		frame.srcdoc = `<!doctype html><html lang="en"><title>An email</title><body style="margin:0;padding:1rem;background:${ground};color:${ink};font:1rem/1.5 system-ui,sans-serif">
 			<p style="margin:0;color:${soft};font-size:0.9rem">From: The Bread Letter</p>
 			<h1 style="margin:0.25rem 0 1rem;font-size:1.25rem">This week: a loaf that keeps</h1>
-			<p>A made-up newsletter. Rye keeps for a week when it is wrapped in cloth, and tastes best on the third day.</p>
+			<p>Rye keeps for a week when it is wrapped in cloth, and tastes best on the third day.</p>
 			<p style="margin:1rem 0 0.25rem;color:${soft};font-size:0.8rem">Sponsored</p>
 			<a href="#email" rel="sponsored noopener"><img src="${drawing("A")}" width="382" height="200" alt="Advertisement: a bread knife beside a loaf" style="display:block;border:0;width:100%;max-width:382px;height:auto"></a>
 			<p>Next week: what to do with the last slice.</p>

@@ -28,7 +28,7 @@ You need a Stripe account that can take payments. An **order**, below, is what y
 
 The key can't send your money anywhere or read your customers' cards. It is kept on your server only, and never shown again. A key that starts with `sk_` can do everything in your account, so the server refuses it.
 
-That is all. If you have set up Stripe elsewhere before, you may look for a webhook, a message from Stripe to your server. There is none here.
+That is all. There is no webhook to set up.
 
 ### Try it first
 
@@ -46,11 +46,9 @@ A payment from a bank account can take some days. The page says that it is on it
 
 ## Goes live once it is paid
 
-If you don't want to be the one a paid ad waits for, let the payment start it. A package and an order have this choice. A draft booking with it is set to **Authorized** by itself once all of it is paid, through Stripe or recorded by you, and its ad runs on its days. Read the ad before you make the booking, because nothing waits for you after that.
+A payment can start an ad by itself. A package and an order have this choice. A draft booking with it is set to **Authorized** by itself once all of it is paid, through Stripe or recorded by you, and its ad runs on its days. Read the ad before you make the booking, because nothing waits for you after that.
 
 If the hold on its days ended before the sponsor paid, or before a bank payment was sent, the order stays a draft and you get an email. Look whether the days are still free.
-
-Without this choice, you approve every order yourself, by setting it to **Authorized**.
 
 ## Refunds and disputes
 
@@ -63,8 +61,6 @@ If you lower the price of an order that is paid already, its payments say how mu
 
 ## When it isn't one price, paid once
 
-Most bookings are one amount, paid once. These are for the others.
-
 ### Paid in parts
 
 A large booking can be paid in parts, each due on its own day.
@@ -73,12 +69,10 @@ A large booking can be paid in parts, each due on its own day.
 2. To change a day or an amount, use the order's form, under **Payment**. The parts always add up to the price, so change both together.
 
 - The sponsor's page lists the parts, and the button pays the next one. When some are late, it pays all of those at once.
-- What comes in covers the parts from the first on, however it was paid. So do [credits](#credit-for-a-sponsor).
+- What comes in covers the parts from the first on, however it was paid. So does [credit](#credit-for-a-sponsor).
 - Each part gets its own [emails](emails.md) before and after its day, and is overdue by itself.
 - An order that goes live once it is paid waits for the whole price. Turn on **The first part is enough to go live** if the deposit is enough.
 - A renewal starts without parts, as it starts without a due date.
-
-Late parts never stop an ad.
 
 ### What each line costs
 
@@ -110,7 +104,7 @@ A sponsor can pay for the ad and give you something else for the post, in one or
 
 ## Follow up on late payments
 
-Asking for money is nobody's favorite job, so the server can do it. On a site's screen, under **Settings**, **Emails to sponsors**:
+The server can ask for money that is late. On a site's screen, under **Settings**, **Emails to sponsors**:
 
 - **Late payments** is the days after a payment was due on which its sponsor is emailed, such as `1, 7, 14`. Left empty, they get one, on the next day. It needs [emails to sponsors](emails.md) on, and you can still read each one first.
 - **Tell me after so many days** emails the administrators that a payment is late. It works without emails to sponsors too.
@@ -121,7 +115,7 @@ A late payment never stops an ad. To stop one, pause its order.
 
 ## Credit for a sponsor
 
-Sometimes a booking gets fewer views than you sold. You could give money back, or a free week. Or you give credit: a part of the price that the sponsor can use on their next booking with you.
+When a booking gets fewer views than you sold, you can give credit: a part of the price that the sponsor can use on their next booking with you.
 
 1. On the order, under **Money**, open **Give credit for a problem**. Where the order fell short, it suggests an amount: the part of the price for the views it didn't get, on the days that are over. Change it as you like. Where the order has [a price for each line](#what-each-line-costs), only the ad's own price counts. An order that is also for a post or an episode gets no suggestion without them. You can also give credit on the sponsor's own screen, for no order.
 2. Say why, and the last day to use it if there is one. The sponsor reads both on the page of each of their bookings.
@@ -131,7 +125,7 @@ The sponsor's screen has the balance, and a line for each part that was given, u
 
 ### What credit is, and isn't
 
-Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order. Credit whose last day passed in the meantime is given again, without a last day. An order's price can't go below the credit it uses: put the credit back first, and use it again once the new price is saved.
+Credit is no money: it isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order. Credit whose last day passed in the meantime is given again, without a last day. An order's price can't go below the credit it uses: put the credit back first, and use it again once the new price is saved.
 
 Credit is also given by itself, when a sponsor [gives up a part of the views](bookings.md#changes-while-an-ad-runs) and the package allows it. The line says so.
 
@@ -140,7 +134,7 @@ Credit is also given by itself, when a sponsor [gives up a part of the views](bo
 A sponsor who pays $300 in March for ads until May hasn't earned you $300 in March. Under **Reports**, **Earned by month** shows twelve months, up to the last day you chose.
 
 - **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post or an episode is earned on its day. The parts of an order add up to its price.
-- **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
+- **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
 - A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
 - An order that was cancelled earned the days before that, but never more than what came in for it, credit included. It asks its sponsor for nothing more. When you agreed that they still pay for some days, record that payment on the order, and it is earned. What you give back isn't. An order you marked as paid by hand counts as paid in full.
 - An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.

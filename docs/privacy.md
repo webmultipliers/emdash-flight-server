@@ -2,7 +2,7 @@
 
 A reader or a sponsor may ask what you know about them. About a reader there is little to tell: the server counts ads, not people. About a sponsor there is more, because you do business with them.
 
-This page has both, with [what to do when someone wants to be removed](#when-someone-asks-to-be-removed) and [words for your privacy policy](#words-you-can-use). It says what the software does. It isn't legal advice.
+This page also has [what to do when someone wants to be removed](#when-someone-asks-to-be-removed) and [words for your privacy policy](#words-you-can-use). It isn't legal advice.
 
 ## Your readers
 
@@ -25,7 +25,7 @@ To count each ad once, the server keeps a random code for it, with the time and 
 
 Where you count how long ads stay in view, the script adds a whole number of seconds, up to 10, to the message that says an ad was seen. The server adds it to the day's total for that ad, and keeps nothing else of it.
 
-Where you listed [results of your own ads](implementation.md#say-what-your-own-ads-led-to), the link of such an ad says which ad it was, such as `flight-from=12-34`: the same for every reader. When the page it opens says that a result was reached, the script sends those two numbers and the result's name, and the server adds one to the day's total. Nothing about the reader is sent or kept, no page after that one knows of it, and nothing is stored on their device.
+Where you listed [results of your own ads](implementation.md#say-what-your-own-ads-led-to), the link of such an ad says which ad it was, such as `flight-from=12-34`: the same for every reader. When the page it opens says that a result was reached, the script sends those two numbers and the result's name, and the server adds one to the day's total. No page after that one knows of it.
 
 An answer to a poll, a copied coupon code, a press on one of several cards and a film that was played are totals too. The server keeps how many chose each answer, and not who.
 
@@ -70,8 +70,6 @@ For each email, the server keeps how its readers were split between the ads, und
 
 ## Your sponsors
 
-Sponsors are customers, so you keep what you need to serve them and for your books.
-
 ### What is kept, and until when
 
 | What | Where from | Kept until |
@@ -108,7 +106,7 @@ Sponsors are customers, so you keep what you need to serve them and for your boo
 
 ### Signing in, and tools you connect
 
-Someone who signs in to an account gets one cookie, `__Host-flight_account`, which keeps them signed in for up to 30 days. It is needed for that, is used for nothing else, and is never set for your readers.
+Someone who signs in to an account gets one cookie, `__Host-flight_account`, which keeps them signed in for up to 30 days. It is used for nothing else, and is never set for your readers.
 
 A tool you connect under **Connections** can get orders, payments, credit, invoices and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
 
@@ -142,11 +140,12 @@ A template has who kept it and what it fills in, until you delete it. Write noth
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, their address for invoices and on them, your notes, the email address, messages and what a post should be about in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, what you wrote in fields of your own on them, their orders and their creatives, your notes to each other on all of these, their names on insertion orders, the public pages of their results, the notices of their political ads and the emails to them, and stops their results by email. Their name, ads, orders and totals stay. If the name is a person's, change it under **Settings** after that: the old one then goes from their invoices, insertion orders and the change log too. An account that is only for this sponsor is deleted too. One that also has other sponsors loses this one: delete it under **Accounts** if the person asks.
+1. Under **Sponsors**, open them and press **Remove personal details**. It does what [the table](#what-is-kept-and-until-when) says of it, and stops their results by email. It also takes out what you wrote in fields of your own on them, their orders and their creatives, your notes to each other on these, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, and the emails to them. Their name, ads, orders and totals stay.
+   - **If the name is a person's**, change it under **Settings** after that. The old one then goes from their invoices, insertion orders and the change log too.
+   - **An account that is only for this sponsor** is deleted. One that also has other sponsors loses this one: delete it under **Accounts** if the person asks.
 2. If they never became a sponsor, delete them under **Prospects** if they are there. Then open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there. If you made a proposal for them, **Deals** lists it: open what it was made from, and press **Delete it**.
 3. If you turned on contact details for a connection or the key of a program, remove them in that tool too.
-4. If the sponsor's name is a person's name, change the name too.
-5. Delete backups and emails that still hold it.
+4. Delete backups and emails that still hold it.
 
 ## Words you can use
 

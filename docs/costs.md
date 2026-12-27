@@ -2,7 +2,7 @@
 
 It is free to try, and $5 a month is enough for about 3.3 million ads. The software itself costs nothing: you pay Cloudflare, for what your server uses.
 
-An ad here means one ad that is shown to a reader and seen. In short:
+One ad here is an ad that is shown to a reader and seen:
 
 | Your website shows | You pay Cloudflare |
 | --- | --- |
@@ -11,7 +11,7 @@ An ad here means one ad that is shown to a reader and seen. In short:
 | Up to about 15 million a month | $0.90 more for each further million |
 | More than that | $4.20 more for each further million |
 
-If you take the $5 plan, [set a spending limit](#set-a-spending-limit) on the same day. The rest of this page is where these numbers come from, for when you want to check them.
+If you take the $5 plan, [set a spending limit](#set-a-spending-limit) on the same day. The rest of this page is where these numbers come from.
 
 ## What an ad uses
 
@@ -30,7 +30,7 @@ Two things are billed: **requests**, each time a browser asks your server for so
 
 Three of those rows are written for every ad: one as it is chosen, and two as it is counted. The rest is what it takes to forget a day later that it was counted. That is kept for up to 25 ads in one row, so it is 3.04 rows an ad on a busy website, and up to 4 where only a few ads an hour show, which is far from any limit.
 
-So the free plan runs out at about 30,000 ads a day, and the $5 plan's included use at about 3.3 million a month. These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. After that:
+These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. Once a plan's part is used up:
 
 - **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
 - **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90. From about 15 million ads a month, the rows that are included are used up too. Then another million rows written cost $1, so another million ads cost about $4.20.
@@ -39,7 +39,7 @@ Computing time is billed as well: the $5 plan includes 30 million milliseconds a
 
 ## Set a spending limit
 
-Nobody wants a surprise on a bill. On the $5 plan, set a limit, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter the lowest amount it takes, such as $0.01, to pay nothing but the subscription. It counts what comes on top of what the plan includes. Choose more if ads should go on showing on a month with more readers than that. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, the storage or anything else, and Cloudflare says it isn't an exact maximum. So the server limits by itself what a flood can write: see [the limits](#how-busy-a-website-can-be).
+On the $5 plan, set a limit, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter the lowest amount it takes, such as $0.01, to pay nothing but the subscription. It counts what comes on top of what the plan includes. Choose more if ads should go on showing on a month with more readers than that. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, the storage or anything else, and Cloudflare says it isn't an exact maximum. So the server limits by itself what a flood can write: see [the limits](#how-busy-a-website-can-be).
 
 ### Set a budget alert too
 
@@ -53,11 +53,9 @@ At 80% of a limit every administrator gets an email, and one more at the limit. 
 
 **It is an estimate.** Ads are worked out from what was counted, as if every reader's browser loaded the script and pictures for the first time, so the requests are a little high. The database itself says what the admin, your sponsors' pages and the server's own work used. Not in it: other Workers in your account, which share the limit, the few rows that sign-in and the media library use, bots that say what they are, and what comes after [the most that is counted](#how-busy-a-website-can-be). Cloudflare's own numbers are in its dashboard under the Worker's **Metrics** and the database's.
 
-Keep the spending limit and the budget alert beside it on the $5 plan: they are about the whole account.
-
 ## What each kind of ad uses
 
-For one showing that a reader sees, with everything it loads for the first time. What it is made of is in one list in the code, and the tests write each kind down in Cloudflare’s own database to count its rows.
+For one showing that a reader sees, with everything it loads for the first time.
 
 | Kind of ad | Requests, at most | Rows written | Answer, at most |
 | --- | --- | --- | --- |
@@ -82,44 +80,73 @@ So on the free plan the requests run out first, at about 100,000 loads a day wit
 
 ## What uses more
 
-Most of this is small. Look here when the Overview says that your server uses more than you expected.
+Look here when the Overview says that your server uses more than you expected. It is mostly one of these:
 
-### Your pages and the ads on them
+- **An ad that says “Advertise here”**, or any other ad for [what nobody bought](selling.md#when-nobody-bought-a-place), costs what a sold one does. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this is most of what the server uses.
+- **The script on pages without a slot.** Each such page is still a request, so put it only on pages that show ads. Browsers keep it for five minutes.
+- **A page left open in view** asks again every five minutes.
+- **A flight with a goal** writes two rows more for each showing, so that many readers at once don’t take it past its goal. It reads two to seven rows more at each request.
 
-- A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
-- **An ad that says “Advertise here”** costs what any ad does: 3 requests and a little over 3 rows written each time it is shown and seen. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this ad is most of what the server uses.
-- **[What a place shows when nobody bought it](selling.md#when-nobody-bought-a-place)** is chosen in the request that asks for an ad, so choosing costs nothing more. A house ad or an affiliate's ad costs what any ad does. Another company's tag costs this server what an HTML ad does: whatever it loads comes from that company. A thank-you to sponsors is under 1 KB and costs what a slot without an ad does, because nothing in it is counted.
-- **Pages, topics and words on your site's list** are counted with the question, for [the part of your traffic each had](selling.md#what-your-pages-are-read-for). On a page that fits, that writes one row more for each of them, for the first 200 times a day each placement is asked, and for one in ten after that: about a tenth of a row for an ad on a busy website. Nothing is written for a page that fits none.
-- A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
-- An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
-- A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
-- With several ads on a page, each request also reads one row for each sponsor who has a category.
-- A flight with a goal reads at least two rows more at each request, and up to about seven: what it did in all, and its last few days. Each of its showings also writes two rows more: one as it is decided, and one as it is served, so that many readers at once don’t take it past its goal.
-- Counting how long ads stay in view adds nothing: the seconds come with the message that says an ad was seen, and go in the row that is written anyway.
+Everything else is small. Each list below opens.
 
-### What readers and sponsors open
+<details>
+<summary>What pages and ads add</summary>
 
-- Where readers can ask why they see an ad, nothing is added until one presses the label: then the words load, kept by their browser for five minutes. Those words are a file, which Cloudflare sends for free. A report is one more request, reads about 3 rows and writes 2, and 1 more for the first of a flight's day. A reader who hid a sponsor costs nothing more, except 1 row written each time an ad of that sponsor could have shown and didn't.
-- A look at the media kit is one request, and reads as much as the page for sponsors: a row for each day, ad and placement of the last 30 days and a few from the week before, and the bookings of the year ahead.
-- A look at a site's page that names its sponsors is one request, and reads a few rows for each sponsor you chose to name.
-- A click on a tracked link in a post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
-- **[A sale a sponsor's system reports](connections.md#hear-from-a-sponsor-what-was-sold)** and a [result of your own ad](implementation.md#say-what-your-own-ads-led-to) are one request each, and write one row, or up to three more for a sale with an `id`. They read up to six. An ad costs what it did.
-- A look at an order, a flight or a sponsor’s results reads some thousand rows: fewer than 10,000 each with 60 flights that ran for a year. Reports reads a row for each day, ad and placement of the days you choose.
+| What | Costs |
+| --- | --- |
+| A picture, or an icon | 1 request for each new reader |
+| An HTML ad | 1 request, which reads 1 row, and 1 for each of its files. A browser keeps the page for a day and the files for a year |
+| Another company's tag | What an HTML ad does. Whatever it loads comes from that company |
+| A thank-you to sponsors | What a slot without an ad does: nothing in it is counted. Under 1 KB |
+| [Pages, topics and words on your site's list](selling.md#what-your-pages-are-read-for) | 1 row written for each that fits the page, for the first 200 times a day each placement is asked, and for one in ten after that: about a tenth of a row for an ad on a busy website |
+| A flight with several ads | 1 row more written for each showing of an ad that wasn’t the first one that day |
+| Several ads on a page | Each request reads 1 row for each sponsor who has a category |
+| Counting how long ads stay in view | Nothing: it goes in the row that is written anyway |
 
-### What the server does by itself
+</details>
 
-- Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
-- Once a day it looks at each ad that runs. That writes 1 row for each ad, and asks the storage once for each of its pictures and files. It also opens each of its links, which costs nothing, and writes 1 row more each half day while one is dead. An hour in which no ad has its turn reads about 3 rows for each running flight.
-- Once a day it compares how much of each placement was seen with its last four weeks. That reads 1 row for each flight on each of those days, so about 560 rows with 20 flights, and writes 1.
-- Every hour it also writes down that each thing it does by itself still works: 20 rows an hour, 480 a day. An hour with an error adds a few. What it used itself is about 50 rows a day more, and grows with how much the admin is used. A look at the Overview reads some 100 rows for it.
-- Once a day the server adds up what each ad did on the day that is settled, so that a screen reads one row for it and not one for each day it ran. That reads the rows of that day and writes one for each ad. The first time after updating to 0.76.0 it does so for every day there is.
-- With Stripe connected, the server asks it for news once an hour, and every ten minutes while a sponsor is paying. That is a few requests and database rows each time.
-- An email that comes back, where you [connected the queue for it](emails.md#hear-about-an-email-that-comes-back), is three queue operations and a few rows.
+<details>
+<summary>What readers and sponsors open</summary>
 
-### Your other tools
+| What | Costs |
+| --- | --- |
+| Asking why an ad shows | The words load once a reader presses the label, from a file that Cloudflare sends for free. A browser keeps it for five minutes |
+| Reporting an ad | 1 request, about 3 rows read and 2 written, and 1 more for the first of a flight's day |
+| Hiding a sponsor | 1 row written each time an ad of that sponsor could have shown and didn't |
+| The media kit | 1 request. It reads a row for each day, ad and placement of the last 30 days and a few from the week before, and the bookings of the year ahead, as the page for sponsors does |
+| The page that names your sponsors | 1 request, and a few rows read for each sponsor on it |
+| A tracked link in a post or episode | 1 request, about 3 rows written and 20 read. Looking for clicks to add up reads 1 row every ten minutes |
+| [A sale a sponsor's system reports](connections.md#hear-from-a-sponsor-what-was-sold), or a [result of your own ad](implementation.md#say-what-your-own-ads-led-to) | 1 request, 1 row written, or up to three more for a sale with an `id`, and up to 6 read |
+| An order's, a flight's or a sponsor's results | Some thousand rows read: fewer than 10,000 with 60 flights that ran for a year |
+| Reports | A row read for each day, ad and placement of the days you choose |
 
-- **[A call from a program of yours](api.md)** is one request. It writes one row, reads what the same screen of the admin would, and stops at the calls a day you gave its key. An ad costs what it did.
+</details>
+
+<details>
+<summary>What the server does by itself</summary>
+
+| What | How often | Costs |
+| --- | --- | --- |
+| Looking for ads that stopped | Every hour | About 5 rows read for each running flight, so about 2,400 a day with 20. It writes only when something changed |
+| Counting how often each placement was asked | Every hour | 1 row written for each placement that was asked, at most 24 a day |
+| Emails to sponsors, if they are on | Every hour | Your records are read once more |
+| Noting that each job still works | Every hour | 20 rows written, 480 a day. An hour with an error adds a few |
+| Noting what the server itself used | All day | About 50 rows a day, and more the more the admin is used. A look at the Overview reads some 100 rows for it |
+| Looking at each ad that runs | Every day | 1 row written for each ad, and the storage is asked once for each of its files. Opening its links costs nothing, and a dead one writes 1 row each half day. An hour in which no ad has its turn reads about 3 rows for each running flight |
+| Comparing how much of each placement was seen | Every day | 1 row read for each flight on each of four weeks' days, about 560 with 20 flights, and 1 written |
+| Adding up the day that is settled | Every day | Its rows are read, and 1 is written for each ad, so that a screen reads one row and not one for each day. The first time after updating to 0.76.0 it does so for every day there is |
+| Asking Stripe for news, if it is connected | Every hour, and every ten minutes while a sponsor is paying | A few requests and rows |
+| An email that comes back, if you [connected the queue for it](emails.md#hear-about-an-email-that-comes-back) | Each time | Three queue operations and a few rows |
+
+</details>
+
+<details>
+<summary>What your other tools ask</summary>
+
+- **[A call from a program of yours](api.md)** is one request. It writes one row, reads what the same screen of the admin would, and stops at the calls a day you gave its key.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
+
+</details>
 
 ## How busy a website can be
 

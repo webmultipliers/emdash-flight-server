@@ -51,23 +51,21 @@ export const EMAIL = {
 	says: "A newsletter runs no script, so the ad is a picture in a link. The server chooses it each time the email is opened, and a click opens the ad that reader saw. Nothing is pasted that stays as it was.",
 };
 
-const ANYWHERE = "Any place on a page that takes this kind.";
-/** What each kind needs besides the sponsor's name, and where it can go. docs/ads.md has all of it. */
-export const NEEDS: Record<keyof typeof KINDS_OF_AD | "countdown", { needs: string; goes: string }> = {
-	text: { needs: "A message, a link and its text.", goes: ANYWHERE },
-	image: { needs: "A picture and a description of it, a headline, a link and its text.", goes: ANYWHERE },
+/** What each kind needs besides the sponsor's name, and where it can go if not in any place that takes it. docs/ads.md has all of it. */
+export const NEEDS: Record<keyof typeof KINDS_OF_AD | "countdown", { needs: string; goes?: string }> = {
+	text: { needs: "A message, a link and its text." },
+	image: { needs: "A picture and a description of it, a headline, a link and its text." },
 	native: {
 		needs: "A picture and a description of it, a headline and a link.",
 		goes: "A list of articles, where it looks like one of them and says that it is sponsored.",
 	},
-	cards: { needs: "Two to six pictures, each with a description, a headline and a link.", goes: ANYWHERE },
-	coupon: { needs: "A headline, a code, a link and its text.", goes: ANYWHERE },
-	poll: { needs: "A question, two to five answers, a link and its text.", goes: ANYWHERE },
+	cards: { needs: "Two to six pictures, each with a description, a headline and a link." },
+	coupon: { needs: "A headline, a code, a link and its text." },
+	poll: { needs: "A question, two to five answers, a link and its text." },
 	video: {
 		needs: "A film of up to 5 MB, its first picture and a description, a headline, a link and its text. Captions too, if anything is said.",
-		goes: ANYWHERE,
 	},
-	audio: { needs: "A recording of up to 5 MB, every word that is said in it, a headline, a link and its text.", goes: ANYWHERE },
+	audio: { needs: "A recording of up to 5 MB, every word that is said in it, a headline, a link and its text." },
 	banner: {
 		needs: "A picture in exactly one of the place’s sizes, a description of it and a link.",
 		goes: "A place with a fixed size, and an email. It is the only kind that an email can show.",

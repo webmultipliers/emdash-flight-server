@@ -1,17 +1,17 @@
 # Connecting other tools
 
-You may already have a place where your work comes together: a spreadsheet, a list of customers, your team's chat. Your server can send its news there, or let that tool read its numbers, so you don't copy anything by hand.
+Your server can send its news to the tools you already use, such as a list of customers or your team's chat, and let a spreadsheet read its numbers. So you don't copy anything by hand.
 
 This page has both, and [a way for a sponsor's shop to report what it sold](#hear-from-a-sponsor-what-was-sold). To let sponsors pay through your Stripe account, see [Taking payments](payments.md). For files made for QuickBooks Online or Xero, see [Invoices, shares and your books](accounting.md#files-for-quickbooks-online-and-xero).
 
 ## The two ways
 
-An administrator sets them up under **Server**, **Connections**. There are two, and neither can change anything here:
+An administrator sets them up under **Server**, **Connections**. Neither can change anything here:
 
 - **Tell a tool when something changes.** The server sends a message to an address your tool gives you, when a request arrives or an order changes. That is often called a webhook. Use it for a CRM, which is a list of your customers, for bookkeeping, or for a message in your team's chat through Zapier, Make or n8n.
 - **Let a tool read your numbers.** The server gives you an address for each file (CSV, which every spreadsheet opens, or JSON, which programs prefer), and the tool opens it whenever it likes. Use it for a spreadsheet or a dashboard.
 
-To let a program of your own book ads or change records, give it a key: see [the API](api.md).
+A program of your own that should book ads or change records needs a key: see [the API](api.md).
 
 Contact details stay out of both until you turn on **Contact details too**. Someone's email address then also lives in the other tool: say so in your privacy policy, and remove it there too when they ask.
 

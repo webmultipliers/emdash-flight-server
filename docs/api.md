@@ -1,6 +1,6 @@
 # The API: let your own programs work here
 
-If you do the same thing here every week, a program can do it for you: a report your team gets each morning, a script that books a whole season, or a booking form of your own. The API is how that program talks to your server.
+A program can do what you do here every week: a report your team gets each morning, a script that books a whole season, or a booking form of your own. The API is how it talks to your server.
 
 It is for someone who writes code. For a tool that only listens or reads files, such as a list of customers or a spreadsheet, [Connections](connections.md) is less work. To say in words what you want done, connect [an AI app](ai.md).
 
@@ -90,7 +90,7 @@ console.log(record.state, record.served, record.clicks, days);
 
 ## What there is
 
-These are the names a program calls. Each key's own description has every field.
+These are the names a program calls. A key's [own description](#call-it) has every field. "Contact details" and "every site" in the second column are what the key has to have besides. Looking changes nothing.
 
 They are the same tools an AI app has, except eight that belong to administrators, because each reaches further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, and the server's settings.
 
@@ -102,24 +102,24 @@ They are the same tools an AI app has, except eight that belong to administrator
 | `report` | Read | Results for some days: what was served, seen and clicked, whether each booking got the share it was sold, and what orders are worth. Without days, this month so far. |
 | `inventory` | Read | What every placement has left to sell, this month and the next. |
 | `availability` | Read | The days on which a placement can’t give an ad what it would be sold, and who has them. |
-| `test_request` | Read | Ask for an ad as a page would, and get why each flight wins or loses. Nothing is counted. |
-| `images` | Read | The pictures, films and recordings that ads can use, by key. The media library has no sites, so it takes a key for every site. |
+| `test_request` | Read | Ask for an ad as a page would, and get why each flight wins or loses. |
+| `images` | Read, for every site | The pictures, films and recordings that ads can use, by key. |
 | `requests` | Read | What sponsors asked for on a site’s own page, the ones that wait for an answer first. Strangers wrote them. |
-| `quote` | Read | What a package costs from a day on, rule by rule, as a sponsor would read it. Nothing is kept. |
+| `quote` | Read | What a package costs from a day on, rule by rule, as a sponsor would read it. |
 | `find` | Read | Find any record by a few words or its number, whatever its kind. |
 | `deals` | Read | Where each deal stands, and what waits for the operator. |
-| `server` | Read | How the server is: its version, how much of its Cloudflare plan it used, and jobs that stopped. It takes a key for every site. |
+| `server` | Read, for every site | How the server is: its version, how much of its Cloudflare plan it used, and jobs that stopped. |
 | `activity` | Read | What was changed here, and through what, the latest first. |
 | `website_code` | Read | What to put on a website or in an email: the script, the slots, the tags and the site’s public addresses. |
 | `check_page` | Sell and book | Open one page of a site, and get what is wrong with its script and slots, and its topics. |
-| `try_change` | Read | How a day that is over would have been split with another booking or share. Nothing is changed. |
+| `try_change` | Read | How a day that is over would have been split with another booking or share. |
 | `book` | Book drafts | Book an ad in some placements, as a draft that doesn’t run until someone authorizes its order. The same booking name gives the same order again, so it is safe to repeat. |
 | `renew` | Book drafts | Copy an order to new days, as a draft. The same order and first day give the same draft again, so it is safe to repeat. |
 | `save` | Sell and book | Add a record, or change some fields of one. It can put an ad live, or stop it. |
 | `pause` | Sell and book | Pause an order, or every order of a sponsor, everywhere and at once. With resume, let them run again. |
-| `record_payment` | Sell and book | Record that money came in for an order, or went back. No money moves. The same payment again within a few minutes is refused. |
-| `credit` | Sell and book | A sponsor’s credit: look at it, give some, use it on an order, put it back or end it. It is never money. |
-| `invoice` | Sell and book | An order’s invoices and credit notes: look at them, write the next one, or correct one. None can be changed or deleted. |
+| `record_payment` | Sell and book | Record that money came in for an order, or went back. The same payment again within a few minutes is refused. |
+| `credit` | Sell and book | A sponsor’s credit: look at it, give some, use it on an order, put it back or end it. |
+| `invoice` | Sell and book | An order’s invoices and credit notes: look at them, write the next one, or correct one. |
 | `answer_request` | Sell and book | Book a sponsor’s request as a draft, decline it, or delete it. The sponsor sees the answer on their page. |
 | `answer_change` | Sell and book | Use a change to an ad that its sponsor asked for, or leave the ad as it is. The sponsor reads the reply. |
 | `answer_order_change` | Sell and book | Make a change to a running order that its sponsor asked for, or leave the order as it is. The sponsor reads the reply. |
@@ -135,8 +135,8 @@ They are the same tools an AI app has, except eight that belong to administrator
 | `prospect` | Sell and book, with contact details | Note that you were in touch with a prospect, or make them a sponsor. |
 | `waiting_list` | Read, with contact details | Who waits for days that are taken, and whose days are free now. |
 | `answer_waiting` | Sell and book, with contact details | Note that someone on the waiting list was offered their days, or take some off the list. |
-| `templates` | Sell and book | The templates, what one fills in, or a file of them. It takes a key for every site. |
-| `change_templates` | Sell and book | Keep a record as a template, change one or delete one. It takes a key for every site. |
+| `templates` | Sell and book, for every site | The templates, what one fills in, or a file of them. |
+| `change_templates` | Sell and book, for every site | Keep a record as a template, change one or delete one. |
 | `write_to_sponsor` | Sell and book, with contact details | Write under an ad, for its sponsor to read on their page. It can’t be taken back. |
 | `coupon_redeemed` | Sell and book | Note how often a coupon was redeemed so far, in place of the number before. |
 | `take_pictures` | Sell and book, with contact details | Copy pictures a sponsor keeps on their page to the media library, so that ads can use them. |

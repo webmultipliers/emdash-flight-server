@@ -1,8 +1,8 @@
 # Emails
 
-You shouldn't have to open the admin every day to find out that a sponsor wrote. The server can email you when something needs you, and your sponsors about their bookings. Both are off until you set up a mail service.
+The server can email you when something needs you, and your sponsors about their bookings. Both are off until you set up a mail service.
 
-Without emails, look at the Overview now and then. It always shows what needs you.
+The Overview always shows what needs you, with or without emails.
 
 ## Turn emails on
 
@@ -46,10 +46,10 @@ Every administrator gets an email when one of these happens.
 - a [Cloudflare limit](costs.md#hear-about-it-before-a-limit) that is nearly used up, before the ads stop or cost more;
 - a connected tool that couldn't be reached for two days;
 - an email to a sponsor that waits for you to read it, couldn't be sent, or [came back](#hear-about-an-email-that-comes-back);
-- something the server does by itself that hasn't worked for two hours, such as looking for payments or deleting what is old, and when it works again. The Overview says what went wrong;
+- something the server does by itself that hasn't worked for two hours, such as looking for payments or deleting what is old, and when it works again;
 - many answers that failed within an hour, such as when a limit of your Cloudflare plan was reached or Cloudflare has an outage, and once it is over. That counts ads, your sponsors’ pages, the admin and AI apps. The Overview says how many failed in the last 24 hours;
 - an update that installed by itself;
-- an update that turned [your AI app’s tools](ai.md#if-its-tools-are-gone) off, until you allow them again. The Overview says so too.
+- an update that turned [your AI app’s tools](ai.md#if-its-tools-are-gone) off, until you allow them again.
 
 ### Every Monday
 
@@ -65,7 +65,7 @@ You get no email about a placement that is newer than a week, or that had fewer 
 
 ### When ads are no longer seen
 
-A new theme can push a slot far down the page, hide it or cover it. Its ads are still served, and nobody sees them. So once a day the server looks at what part of a placement's ads was seen, and compares it with the same placement's last four weeks. When it falls to under half of that, such as from 60% to 4%, you get one email with both numbers and the day it began. You get one more when it is right again.
+A new theme can push a slot far down the page, hide it or cover it. So once a day the server looks at what part of a placement's ads was seen, and compares it with the same placement's last four weeks. When it falls to under half of that, such as from 60% to 4%, you get one email with both numbers and the day it began. You get one more when it is right again.
 
 Programs that call themselves browsers can look the same: they ask for many ads and see none. The email names both reasons, because the server can't tell them apart. Open a page with that slot first, on a phone too.
 
@@ -73,7 +73,7 @@ You get no email about a placement that served fewer than 200 ads in the last th
 
 ## Emails to sponsors
 
-A sponsor who hears from you at the right moment has fewer questions. A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**, in its **Settings**. There you also give the address their answers go to. Without it, nothing is sent.
+A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**, in its **Settings**. There you also give the address their answers go to.
 
 - **What they get about their booking**: their request was accepted or declined, a [change to their booking](bookings.md#changes-while-an-ad-runs) was made or answered, and they can renew before anyone else gets the days after theirs.
 - **About their ad**: it waits for a yes, you wrote something under it or answered a change they asked for, something is still missing three days before [the day it is needed](bookings.md#what-an-ad-still-needs), and it is live.
@@ -103,7 +103,7 @@ An email that can't be sent is tried again, and then the administrators are told
 
 ## Hear about an email that comes back
 
-This part is optional. A mail server can take minutes or days to say that an address doesn't exist. Cloudflare can pass that on to your server through a queue, a waiting line for messages. Then the **Emails** screen shows such an email as **Came back** with the reason, also when somebody marked it as spam, and the administrators get one email about it. You can send it again from there, to another address.
+A mail server can take minutes or days to say that an address doesn't exist. Cloudflare can pass that on to your server through a queue, a waiting line for messages. Then the **Emails** screen shows such an email as **Came back** with the reason, also when somebody marked it as spam, and the administrators get one email about it. You can send it again from there, to another address.
 
 It is only for emails to sponsors that Cloudflare sends, so not for EmDash's SMTP settings or another mail service. Without it everything else works, but the server doesn't notice: the next email to that address is refused, and the Emails screen says why.
 

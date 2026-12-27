@@ -24,11 +24,11 @@ You paste one script into your website. When a reader comes to a place for an ad
   <img src="docs/graphics/how.png" alt="A page of your website asks your server what shows, gets one ad and says what was served, seen and clicked. The server is one Cloudflare Worker with a database and storage, and it chooses, counts and sells. Your sponsor uses private pages, you use the admin, and your tools use MCP, the API and messages. The sponsor pays into your own Stripe account." width="720">
 </picture>
 
-The code, the database and the pictures are all in your own accounts. The admin and its sign-in come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
+The admin and its sign-in come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
 
 ## Run it by asking
 
-Connect [your AI](docs/ai.md) to your server, and say what you want. The server speaks MCP, an open standard, so any app that does can work in it: Claude, ChatGPT, Codex, Cursor and more. It finds out why an ad isn't showing, says what is free, writes a proposal, makes a draft booking or writes up the month. It has more than sixty tools, which do nearly everything the admin does.
+Connect [your AI](docs/ai.md) to your server, and say what you want: why an ad isn't showing, what is free, a proposal, a draft booking. The server speaks MCP, an open standard, so any app that does can work in it: Claude, ChatGPT, Codex, Cursor and more. More than sixty tools do nearly everything the admin does.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/ask-dark.png">
@@ -37,7 +37,7 @@ Connect [your AI](docs/ai.md) to your server, and say what you want. The server 
 
 - **You stay in charge.** It books drafts, can say what a change would do before it makes it, and marks what puts an ad live or deletes something, so that your app can ask you first. Every change is logged under your name.
 - **It has no keys.** Who can sign in, Stripe and backups [stay with you](docs/ai.md#what-it-leaves-to-you).
-- **No AI chooses your ads.** The server's own rules do. It calls no AI, and works the same if you never connect one.
+- **No AI chooses your ads.** The server's own rules do.
 
 [Read a whole conversation](https://webmultipliers.github.io/emdash-flight-server/ai), with what each tool answered.
 
@@ -82,9 +82,7 @@ Connect [your AI](docs/ai.md) to your server, and say what you want. The server 
 
 ## See for yourself
 
-You can look at all of this before you install anything.
-
-- **[The playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days: two competitors, a whole page, a goal, and readers who say no to other companies. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
+- **[The playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days. It runs in your browser with the server's own rules, and sends nothing anywhere.
 - **[Every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, on a light page and a dark one.
 - **[The tour](https://webmultipliers.github.io/emdash-flight-server/tour).** One made-up booking from the offer to the invoice, on the pages the server makes for it.
 - **[One sponsor, screen by screen](docs/tour.md).** Another made-up story, in eleven pictures of a real server, from the first word to the renewal.

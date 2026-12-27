@@ -1,14 +1,8 @@
 # One sponsor, screen by screen
 
-What does a sale look like from your side of the desk? Here is one, in eleven screens, from the day a website first writes to a sponsor to the day that sponsor books again. The website, its sponsors and its readers are made up. The screens aren't: each picture is of a real server with these records in it, taken by a script.
+One sale from your side of the desk, in eleven screens, from the day a website first writes to a sponsor to the day that sponsor books again. The website, its sponsors and its readers are made up. The screens aren't: each picture is of a real server with these records in it.
 
 The website is The Daily Loaf, which writes about bread. It has two places for an ad, at the top of the page and in the article. Millbrook Flour buys a quarter of the views in the article for two weeks, for $350. Rye & Sons and Copper Kettle have bookings too, and the website's own ad shows where nothing is sold.
-
-The story is told in its order. The pictures were all taken on one day, the tenth of the booking, so the dates in the first ones are later than they would have been.
-
-[The tour on the website](https://webmultipliers.github.io/emdash-flight-server/tour) is the shorter one, and tells what each side sees of a booking. The names are the same there, but it is another month with other bookings, so the numbers differ.
-
-To do the same with your hands, [open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/), or start a server with [From nothing to a sold ad](start.md).
 
 ## 1. A prospect
 
@@ -86,7 +80,7 @@ More in [What the sponsor sees](bookings.md#what-the-sponsor-sees).
 
 ## 10. Credit, and the renewal
 
-For the day that was lost, the order's screen suggested $26.32: the part of the price for the views the mill didn't get. The owner gave it as credit, with a reason the mill reads on its page. Credit is no money. It is only ever used on the sponsor's next order.
+For the day that was lost, the order's screen suggested $26.32: the part of the price for the views the mill didn't get. The owner gave it as credit, with a reason the mill reads on its page. Credit is no money. It is used on the sponsor's next order.
 
 That next order is one form on the same screen: **Renew it, or make up for a problem** makes a draft for the two weeks after these, which holds its days until someone authorizes it. With the credit used on it, $323.68 is left to pay. The list above says what the ad still waits for, and the mill sees the same list.
 
@@ -115,10 +109,10 @@ What holds them to their rules is in [What can never happen](never.md).
 
 ## How the pictures are made
 
-`scripts/tour.mjs` types these records into a new server through its admin, as a person would, and takes each picture. Only the nine days that are over are written into the database directly, with the pause on one of them, because no server counts anything for yesterday.
+`scripts/tour.mjs` types these records into a new server through its admin, as a person would, and takes each picture. It takes all of them on one day, the tenth of the booking, so the dates in the first ones are later than they would have been. Only the nine days that are over are written into the database directly, with the pause on one of them, because no server counts anything for yesterday.
 
 ## What next
 
-- [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) for the same kind of sale from the sponsor's side.
+- [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) for the same kind of sale from the sponsor's side. The names are the same, but it is another month with other bookings, so the numbers differ.
 - [Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/) and book an ad yourself.
 - [From nothing to a sold ad](start.md) is where your own begins.

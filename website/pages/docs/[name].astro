@@ -17,6 +17,24 @@ for (const part of html.split(/(?=<h2)/)) {
 		);
 }
 const parts = name === "changelog" || headings.length < 3 ? [] : headings;
+/** The changelog by release day, as its own table has them, so that only the newest day is open. */
+function byDay(html: string): string {
+	const [intro, ...versions] = html.split(/(?=<h2)/);
+	const days = [...intro.matchAll(/<td>([^<]*)<\/td>\s*<td>([\d.]+)[^<]*<\/td>/g)].map(([, day, from]) => ({ day, from }));
+	const last = days.at(-1);
+	if (!last) throw new Error("CHANGELOG.md has no table of release days any more, and the website sorts its versions by it.");
+	const said = versions.map((one) => ({ one, is: plain(/<h2[^>]*>(.*?)<\/h2>/s.exec(one)?.[1] ?? "") }));
+	const dayOf = (is: string) => days.find(({ from }) => is.localeCompare(from, "en", { numeric: true }) >= 0) ?? last;
+	return `${intro}${days
+		.map((one, at) => {
+			const its = said.filter(({ is }) => dayOf(is) === one).map((each) => each.one);
+			return `<details class="days"${at === 0 ? " open" : ""}><summary>${one.day}: ${its.length} ${its.length === 1 ? "version" : "versions"}</summary>${its.join("")}</details>`;
+		})
+		.join("")}`;
+}
+/** The README without its table of all guides, which have a page here. */
+const short = html.replace(/(<h2 id="documentation".*?)<table>.*?<\/table>/s, `$1<p><a href="${BASE}docs">All guides</a></p>`);
+const shown = name === "changelog" ? byDay(html) : name === "readme" ? short : html;
 const order = groups.flatMap(({ names }) => names);
 const [before, next] = [order[order.indexOf(name) - 1], order[order.indexOf(name) + 1]];
 const group = groups.find(({ names }) => names.includes(name));
@@ -74,7 +92,7 @@ const group = groups.find(({ names }) => names.includes(name));
 				</ol>
 			</nav>
 			<h1>{title}</h1>
-			<Fragment set:html={html.replaceAll("<table>", '<table tabindex="0">')} />
+			<Fragment set:html={shown.replaceAll("<table>", '<table tabindex="0">')} />
 			<nav class="between" aria-label="Previous and next guide">
 				{before ? <a href={`${BASE}docs/${before}`}>Previous: {documents[before].title}</a> : <span />}
 				<a href={`${BASE}docs`}>All guides</a>

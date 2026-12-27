@@ -35,6 +35,7 @@ const isDark = () => new FormData(at<HTMLFormElement>("looks")).get("light") ===
 
 function showKind(kind: Kind): void {
 	const { key, name, what, good, most, ad } = kind;
+	const { needs, goes } = NEEDS[key];
 	const live = framed(`${name} on the website`, "On the website", "allow-same-origin allow-scripts");
 	const open = make("a", "Open it in the playground");
 	open.href = `./?kind=${key}#ads`;
@@ -46,7 +47,7 @@ function showKind(kind: Kind): void {
 		"",
 		title,
 		make("p", `${what[0].toUpperCase()}${what.slice(1)}. ${good}`),
-		make("p", "", make("b", "It needs:"), ` ${NEEDS[key].needs} `, make("b", "Where it can go:"), ` ${NEEDS[key].goes}`),
+		make("p", "", make("b", "It needs:"), ` ${needs} `, ...(goes ? [make("b", "Where it can go:"), ` ${goes}`] : [])),
 		live.figure,
 		make(
 			"p",

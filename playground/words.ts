@@ -4,7 +4,7 @@
  * the same records and rules that the scripts play with. It names no date, so it reads the same all year. Pure.
  */
 
-import { sayGot, saySold, tellReasons, VERDICTS } from "../src/flight/audit.ts";
+import { tellReasons, VERDICTS } from "../src/flight/audit.ts";
 import { percent } from "../src/flight/report.ts";
 import { priceIn } from "../src/flight/orders.ts";
 import { auditsOf, daysOf, HARD, type Hard, SPOTS, toldOf, verdictOf } from "./hard.ts";
@@ -24,7 +24,7 @@ export const kindsInWords = (): string =>
 	kindsOn(TODAY)
 		.map(({ key, name, what, good }) => {
 			const { needs, goes } = NEEDS[key];
-			return `<article aria-labelledby="${key}"><h3 id="${key}">${safe(name)}</h3>${p(`${what[0].toUpperCase()}${what.slice(1)}. ${good}`)}<p><b>It needs:</b> ${safe(needs)} <b>Where it can go:</b> ${safe(goes)}</p></article>`;
+			return `<article aria-labelledby="${key}"><h3 id="${key}">${safe(name)}</h3>${p(`${what[0].toUpperCase()}${what.slice(1)}. ${good}`)}<p><b>It needs:</b> ${safe(needs)}${goes ? ` <b>Where it can go:</b> ${safe(goes)}` : ""}</p></article>`;
 		})
 		.join("");
 
@@ -55,7 +55,7 @@ function weekInWords(): string {
 			story.sponsors.map(({ id, name, sold }) => [name, sold, many(got(id)), percent(got(id), views) || "0%"]),
 		),
 		p(
-			`The check afterwards says “${VERDICTS[audit.verdict]}”. ${FIRST.words.sponsored} bought ${saySold(audit)} and got ${sayGot(audit)}.${audit.reasons.length > 0 ? ` ${tellReasons(audit)}.` : ""} The ad was seen ${many(seen)} times, which means that half of it was in view for a second, and clicked ${many(clicks)} times.`,
+			`The check afterwards says “${VERDICTS[audit.verdict]}”.${audit.reasons.length > 0 ? ` ${tellReasons(audit)}.` : ""} The ad was seen ${many(seen)} times, which means that half of it was in view for a second, and clicked ${many(clicks)} times.`,
 		),
 		p("A small difference is chance, because every view is drawn."),
 	].join("");

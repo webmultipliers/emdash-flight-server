@@ -159,12 +159,8 @@ const most = Math.max(...result.days.map(({ served }) => served));
 	</section>
 
 	<section class="band try" aria-labelledby="try">
-		<h2 id="try">See it, or try it</h2>
-		<ul>
-			<li><a href={`${BASE}tour`}>Take the tour</a><p>Follow one booking through the real pages the server makes, from the offer to the invoice.</p></li>
-			<li><a href={`${BASE}playground/`}>Open the playground</a><p>Book a made-up week yourself, watch 1,000 readers decide, and see whether you got your share.</p></li>
-			<li><a href={`${BASE}playground/gallery`}>Look at every kind of ad</a><p>Pictures, coupons, polls, films and more, each one live. Three of them are here.</p></li>
-		</ul>
+		<h2 id="try">Every kind of ad</h2>
+		<p>Pictures, coupons, polls, films and more. <a href={`${BASE}playground/gallery`}>Look at each one, live</a></p>
 		<div id="kinds-part">
 			<div id="ads" class="wall" tabindex="0" role="group" aria-label="Three kinds of ad, live">
 				{

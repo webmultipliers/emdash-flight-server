@@ -1,12 +1,12 @@
 # Putting ads on a website
 
-One script and one empty element are enough for a first ad. This page has them, and then everything else a website can say to the server: which ads a page may get, how they look, and what to do when one doesn't show.
+One script and one empty element are enough for a first ad. The rest of this page is what else a website can say to the server: which ads a page may get, how they look, and what to do when one doesn't show.
 
 It works on any website: plain HTML, a CMS or an app. For WordPress there is [a snippet](wordpress.md) that does the website's part. An app, or a client you write yourself, can ask [without the script](client.md).
 
 ## The words
 
-Four words of [the admin](admin.md#the-words-it-uses) are on this page all the time:
+Four words of [the admin](admin.md#the-words-it-uses) come back on this page:
 
 - A **placement** is a place for an ad, as the admin knows it: its key, the kinds of ad it takes and their sizes.
 - A **slot** is that place in your page: the element the ad goes in.
@@ -81,7 +81,7 @@ While a sponsor still types an ad, the form can [show it on your website](sellin
 
 ## Ads for some pages only
 
-The mill wants the bread pages, and a hotel the ones about travel. A flight can be for some pages only. List them on the site's page in the admin, one on a line, then tick them on the flight.
+A flight can be for some pages only, such as a mill's for the bread pages. List them on the site's page in the admin, one on a line, then tick them on the flight.
 
 - **By address.** `/blog/*` is the blog and everything in it, `/pricing` is one page, and `/search?type=jobs` needs that part of the query. The page needs nothing added. The browser does the matching, and the address is never sent.
 - **By topic.** Most websites already say what an article is about, for search engines: with WordPress an SEO plugin does it, and Ghost and Shopify do it themselves. List a topic as `topic:cooking`, and every page with the tag "Cooking" has it. Nothing is added to the page. Under **What its pages are about**, the site's screen reads the tags of a page you name and offers them for the list. The browser compares them, and sends only the topics of your list that fit. It reads `article:section`, `article:tag`, `keywords`, and the same fields in the page's structured data, but not those of other articles the page only lists.
@@ -97,7 +97,7 @@ A flight with several addresses is for any of them. A flight with several keys n
 
 ### Who a flight can be for
 
-The mill may also want mornings only, or readers in its own region. A flight can have such limits, all of them on its own form. None needs anything from your pages, and an ad costs the same with them.
+The mill may also want mornings only, or readers in its own region. A flight can have such limits, all on its own form. None needs anything from your pages, and an ad costs the same with them.
 
 | Limit | How it is known |
 | --- | --- |
@@ -144,7 +144,7 @@ Targeting that is set again replaces the same key and leaves the others. So an a
 
 ### Show members no ads
 
-Someone who pays you may not want to see ads. Say on the page that it has none, with one line. In its `<head>`:
+For someone who pays you, say on the page that it has no ads, with one line. In its `<head>`:
 
 ```html
 <meta name="flight-ads" content="off">
@@ -179,7 +179,7 @@ An ad of your own, such as one for your membership, can show what came of its cl
    flight.cmd.push( () => flight.reached( 'signup' ) );
    ```
 
-The ad's screen and **Reports**, **What came of it** then show sign-ups beside clicks. The link of the ad says which ad it was, as `flight-from` in the address, the same for every reader, and the script sends that with the result's name. Nothing about the reader is sent, and nothing is kept on their device.
+The ad's screen and **Reports**, **What came of it** then show sign-ups beside clicks. The link of the ad says which ad it was, as `flight-from` in the address, the same for every reader, and the script sends that with the result's name.
 
 **It counts only on the page the link opened**, once for each time that page is loaded. Someone who first goes on to another page, or comes back tomorrow, isn't in it, so put the form on the page itself, or pass `flight-from` on in the address of the next one. The real number is at least what is shown. Anyone can call it, as with any count in a browser, so a day's total stops at the site's daily limit.
 
@@ -201,13 +201,24 @@ In an app that changes pages in place, do nothing: the script sees slots come an
 
 ## How an ad looks
 
-An ad should fit your page, and your page shouldn't break it. So it has styles of its own that yours can't reach by accident. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`, and `--flight-image-shape` in a native ad) or by part:
+An ad has styles of its own that yours can't reach by accident. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`, and `--flight-image-shape` in a native ad) or by part:
 
 ```css
 flight-message::part(box) { border-radius: 8px; }
 ```
 
-The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `notice` for who is behind a [political ad](selling.md#sell-a-political-ad), `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. A poll has `answers` for the list, `answer` for each one, with `says` and `percent` in it once the reader chose, and `result` for what is said then. A video and an audio ad have `film` for the player, and `spoken` for the words of a recording. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+| Part | What it is |
+| --- | --- |
+| `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link` | What most ads are made of |
+| `frame`, `preview`, `why` | An HTML ad's frame, a preview's mark, and the box a reader opens from the label |
+| `notice` | Who is behind a [political ad](selling.md#sell-a-political-ad) |
+| `names` | The names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor` |
+| `cards`, `card`, `shape`, `moves`, `move` | In a cards ad: the row, each card, the box around its picture, the line with the two buttons, and each button |
+| `coupon`, `code`, `copy`, `copied`, `ends` | In a coupon: the line with its code, the code, the button, the word it changes to, and the last day |
+| `answers`, `answer`, `says`, `percent`, `result` | In a poll: the list, each answer, its words and percent once the reader chose, and what is said then |
+| `film`, `spoken` | The player of a video or an audio ad, and the words of a recording |
+
+An HTML ad looks as its own code says: from outside you can only style its `frame`.
 
 ### An ad in a list of articles
 
@@ -336,7 +347,7 @@ Each kind of ad has a list of what it needs so that everyone can use it: a descr
 
 ## Why does this ad show, or not?
 
-Sooner or later a sponsor asks why they can't see their ad. The server asks these six questions about every booking, in this order, and can tell you the answers.
+The server asks these six questions about every booking, in this order, and can tell you the answers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/choosing-dark.png">

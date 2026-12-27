@@ -667,6 +667,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				{ ...toggle("The sponsor picks one of these pages", "For selling pages one by one, such as one category for a month.", "choose", "0"), ...own },
 			];
 			const kept = record as Package | undefined;
+			// Its own website is only worth a word where it isn't the one anybody would expect.
+			const first = all.placements.find((one) => parts(value("placements")).includes(String(one.id)))?.site_id;
+			const usual = !kept || kept.site_id === first;
+			const home = select("site_id", "Its own website. A post or an episode in it is out there, and its discount codes and waiting list are that website’s", [
+				...(usual ? [{ value: "", label: "The one of its first placement" }] : []),
+				...all.sites.map((one) => ({ value: String(one.id), label: one.name })),
+			]);
+			if (usual && !given.site_id && home.type === "select") home.initial_value = "";
 			const part = (field: "post_price", label: string): FormField => ({
 				...{ type: "text_input", action_id: field, label, placeholder: "400.00" },
 				initial_value: given[field] ?? (kept && kept[field] !== null ? fromUnits(kept[field], kept.currency) : ""),
@@ -678,9 +686,9 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					? [
 							select(
 								"network",
-								"Where it runs. The entire network is every placement that is a part of it and takes that kind of ad, also on websites you add later",
+								"Where it runs. The placements can be on several websites. The entire network is every placement that is a part of it and takes that kind of ad, also on websites you add later",
 								[
-									{ value: "", label: "In placements you choose, on one website or several" },
+									{ value: "", label: "Placements you choose" },
 									...Object.entries(NETWORK_KINDS()).map(([kind, label]) => ({ value: kind, label: `The entire network: ${inWords(label)}s` })),
 								],
 							),
@@ -708,14 +716,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					{ value: "", label: "None" },
 					...Object.entries(POSTS).map(([kind, label]) => ({ value: kind, label })),
 				]),
-				...(all.sites.length > 1
-					? [
-							select("site_id", "Its own website. A post or an episode in it is out there, and its discount codes and waiting list are that website’s", [
-								{ value: "", label: "The first one of its placements" },
-								...all.sites.map((one) => ({ value: String(one.id), label: one.name })),
-							]),
-						]
-					: []),
+				...(all.sites.length > 1 ? [home] : []),
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				part(

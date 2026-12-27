@@ -15,6 +15,22 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.103.0
+
+A package or a booking can be for one website, for some of them, or for the entire network.
+
+- If an AI app works on your server, open **Plugins** and turn **Agent access** off and on again once this version runs: its tools know the new choices. Ads, the admin and the API go on without it.
+- **A package can have placements on several websites**, or be for **The entire network**, which is every placement that takes its kind of ad. It has one price, and sponsors find it on the page of each website it is on. They ask for it once and get one booking, one page and one invoice.
+- **Bookings for the entire network grow with it.** When you add a website or a placement, the ones that run get a flight there within the hour, for the days they have left, where there is room. The sponsor pays nothing more, and you get an email about it. A flight you delete there doesn’t come back.
+- **You choose what the network is**: a placement has a switch, **Part of your network**, which is on. Places in emails are never part of it.
+- **Book it all in one form** has **The entire network** too.
+- **Results by website**: an order that is on several says what each did, for you and for the sponsor. Its emails, proposal, insertion order and invoice name every website.
+- **People with a job on some websites** can’t sell or change what is on others too.
+- Everything you have stays as it is: packages keep their placements, and no booking grows by itself.
+- **Going back:** an older version shows and counts all bookings as before, but doesn’t put them on new placements, and shows packages for the entire network without any.
+
+[Running a network of websites](docs/network.md) has all of it.
+
 ## 0.102.2
 
 - **An HTML ad whose page begins with many comments**, as some ad tools write them, opens at once. Before, it could take so long that the ad didn’t show.

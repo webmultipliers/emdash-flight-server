@@ -165,12 +165,14 @@ test("days are free only where every website has room", async () => {
 });
 
 test("what is asked for on one website is booked on all of them, and is kept with the one it was asked on", async () => {
-	const { db, placement, news, blog, sell, read, request, flightsOf, orderOf } = await network();
+	const { db, site, placement, news, blog, sell, read, request, flightsOf, orderOf } = await network();
 	const pack = await sell({ placements: [String(placement), String(news.placement), String(blog.placement)], post: "post", post_price: "90" });
+	assert.match(await read("news"), /sponsored post that Shop makes with you/);
 	const key = await request("news", pack, { brief: "Boots." });
 	const [one] = (await everything(db)).requests;
 	assert.equal(one.site_id, news.site);
 	assert.match(JSON.parse(one.agreed).where, /News: News top; Shop: Top; Blog: Blog top/);
+	assert.match(JSON.parse(one.agreed).post, /, on Shop$/);
 	const order = await bookRequest(db, one.id, null, "", ACTOR, NOW);
 	const flights = await flightsOf(order);
 	assert.equal(flights[0].placement_id, news.placement, "the site they asked comes first");
@@ -178,6 +180,7 @@ test("what is asked for on one website is booked on all of them, and is kept wit
 	// Nobody splits a cent: the lines add up to the price.
 	const all = await everything(db);
 	const mention = all.mentions.find((each) => each.order_id === order)!;
+	assert.equal(mention.site_id, site, "a post is on the package’s own website");
 	assert.equal(flights.reduce((so, each) => so + (each.price ?? 0), 0) + (mention.price ?? 0), 30000);
 	assert.equal((await orderOf(order)).network, 0);
 	const page = await read("news", key);

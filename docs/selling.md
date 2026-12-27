@@ -6,7 +6,7 @@ For a sponsor you agreed with some other way, [book the ad yourself](admin.md#bo
 
 ## Open the page
 
-1. Under **Sales**, **Packages**, add what you offer: which places for an ad, for how many days, at what price. The admin calls such a place a placement.
+1. Under **Sales**, **Packages**, add what you offer: which places for an ad, for how many days, at what price. The admin calls such a place a placement. With more than one website, a package can have places [on several, or on all of them](network.md#sell-a-package-for-several-websites).
 2. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
 3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen.
 
@@ -162,7 +162,7 @@ A code gives a partner a better price without a package of their own.
 3. Say what it takes off: a percentage, or an amount. An amount works for packages in the same currency.
 4. Tick packages if it isn't for all of them, and set a last day or a number of times if it should stop by itself.
 
-The form for sponsors has a field for a code while the site has one that is on. The price for their days changes before they send, with the code as the last step. It isn't taken off a package whose price you agree on.
+The form for sponsors has a field for a code while the site has one that is on. A package on several websites takes the codes of its own website. The price for their days changes before they send, with the code as the last step. It isn't taken off a package whose price you agree on.
 
 Where a package [says what each part costs](#what-each-part-costs), the code is for the ad space only, and an amount never takes off more than that costs. Turn on **Take it from posts and episodes too** for a code that is for everything.
 

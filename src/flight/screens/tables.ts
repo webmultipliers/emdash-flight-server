@@ -45,6 +45,9 @@ export function flightTable(flights: Stood[], all: Records, empty: string, today
 	const name = named(all);
 	const its = new Map(all.orders.map((one) => [one.id, one]));
 	const [served, ...rates] = RATED;
+	const spots = new Map(all.placements.map((one) => [one.id, one]));
+	// The flights of one order can be on several websites, and two of those can call a placement the same.
+	const wide = !list && new Set(flights.map((one) => spots.get(one.placement_id)?.site_id)).size > 1;
 	return table(
 		[
 			opens("Flight"),
@@ -66,14 +69,14 @@ export function flightTable(flights: Stood[], all: Records, empty: string, today
 		],
 		flights.map((one) => {
 			const order = its.get(one.order_id);
-			const placement = all.placements.find((each) => each.id === one.placement_id);
+			const placement = spots.get(one.placement_id);
 			const day = today.placement(one.placement_id);
 			// It runs on the days it has in common with its order.
 			const days = order ? shared(one, order) : one;
 			return {
 				open: open("flights", one.id, order ? name.sponsor(order.sponsor_id) : ""),
 				state: one.state,
-				placement: placement?.name ?? "",
+				placement: placement ? (wide ? name.placement(placement) : placement.name) : "",
 				...timing(days.starts, days.ends, day),
 				progress: progress({ ...days, goal: one.goal, served: one.served }, day),
 				problems: [...one.problems, ...one.notes].join(" "),

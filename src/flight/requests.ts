@@ -507,6 +507,8 @@ export async function ask(
 		note,
 	};
 	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
+	// A post is on the package's own website, wherever it was asked for.
+	const home = placements.find((each) => each.site_id === chosen.site_id)?.site;
 	const agreed: Agreed = {
 		...{
 			site: site.name,
@@ -520,7 +522,7 @@ export async function ask(
 			...(offer && { offer: true }),
 			...(renewTime(chosen.days, row.renew_days) > 0 && { renew_days: renewTime(chosen.days, row.renew_days) }),
 		},
-		...(chosen.post && { post: sayPost(chosen.post, starts), brief }),
+		...(chosen.post && { post: `${sayPost(chosen.post, starts)}${chosen.site_id === site.id || !home ? "" : t`, on ${home}`}`, brief }),
 		where: `${chosen.network ? t`The entire network, with the websites that are added while your ad runs. Today it is ` : ""}${sayWhere(
 			parts(chosen.placements),
 			placements,
@@ -746,7 +748,9 @@ export async function bookRequest(
 		const extra = {
 			site: site.id,
 			network: one.network === 1,
-			...(post && { post: { kind: post, site: site.id, name: POSTS[post], day: starts, link: url } }),
+			...(post && {
+				post: { kind: post, site: all.packages.find((each) => each.id === one.package_id)?.site_id ?? site.id, name: POSTS[post], day: starts, link: url },
+			}),
 			...(amount !== null &&
 				post_price !== null && {
 					prices: { ads: amount - post_price, post: post_price },

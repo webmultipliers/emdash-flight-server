@@ -2,7 +2,7 @@
 import Turn from "../ai/Turn.astro";
 import { booking, DAY, reader, result, rows } from "../day.ts";
 import Page from "../Page.astro";
-import { BASE, costs, missing, NAME, opening, REPOSITORY, SHORT, WHAT, whole } from "../site.ts";
+import { BASE, costs, missing, NAME, opening, REPOSITORY, WHAT, whole } from "../site.ts";
 import { tour } from "../tour/surfaces.ts";
 
 const asked = (await tour()).talk.find(({ key }) => key === "delivered");
@@ -13,9 +13,8 @@ const facts = [
 	{
 		"@type": "SoftwareApplication",
 		"@id": `${whole("")}#software`,
-		name: SHORT,
-		alternateName: NAME,
-		description: `${SHORT} is ${WHAT}, for websites that sell their own sponsorships.`,
+		name: NAME,
+		description: `${NAME} is ${WHAT}, for websites that sell their own sponsorships.`,
 		url: whole(""),
 		applicationCategory: "BusinessApplication",
 		operatingSystem: "Cloudflare Workers",
@@ -34,14 +33,14 @@ const first = reader(FIRST);
 const most = Math.max(...result.days.map(({ served }) => served));
 ---
 
-<Page title={`Sell sponsorships on your own website: ${NAME}`} description="A free, self-hosted ad server for websites that sell their own sponsorships. Sponsors pick a package and pay you directly, and what they bought decides which ad your readers see." path="" facts={facts} live>
+<Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight is an ad server built with EmDash and Cloudflare. Sponsors pick a package and pay you directly, and what they bought decides which ad your readers see. Free and self-hosted." path="" facts={facts} live>
 	<noscript><style is:inline set:html="#squares, .switch, #another, .slide, #kinds-part { display: none !important; }" /></noscript>
 	<div>
 		<section class="band hero" aria-labelledby="claim">
 			<div class="claim">
 				<h1 id="claim">Sell sponsorships on your own website</h1>
 				<p class="lead">
-					EmDash Flight Server is a free program for websites that sell their own sponsorships. A sponsor picks a package on your page, writes their ad and pays you. That booking decides which ad your readers see, and afterwards you can both check that they got what they bought.
+					Flight is an ad server built with EmDash and Cloudflare, for websites that sell their own sponsorships. It is free. A sponsor picks a package on your page, writes their ad and pays you. That booking decides which ad your readers see, and afterwards you can both check that they got what they bought.
 				</p>
 				<p>
 					It is for publishers who know their sponsors: a local paper, a small magazine, a newsletter with a website. It runs in your own Cloudflare account, which makes it a self-hosted ad server. It sets no cookies for your readers and takes no cut of the sale.

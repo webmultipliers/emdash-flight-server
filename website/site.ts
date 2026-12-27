@@ -9,8 +9,7 @@ import { JSDOM } from "jsdom";
 import { readDocs } from "../src/docs.ts";
 import { UPSTREAM } from "../src/flight/updates.ts";
 
-export const NAME = "EmDash Flight Server";
-export const SHORT = "Flight";
+export const NAME = "Flight";
 /** What it is, for whoever meets the name first here. */
 export const WHAT = "an ad server built with EmDash and Cloudflare";
 export const REPOSITORY = `https://github.com/${UPSTREAM}`;

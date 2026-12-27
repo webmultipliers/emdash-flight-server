@@ -1,6 +1,6 @@
 {
 	"id": "/_emdash/admin",
-	"name": "EmDash Flight Server",
+	"name": "Flight",
 	"short_name": "Flight",
 	"description": "Your ad server: what runs, what waits for you, and everything your sponsors bought.",
 	"start_url": "/_emdash/admin",

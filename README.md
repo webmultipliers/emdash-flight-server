@@ -1,6 +1,6 @@
-# EmDash Flight Server
+# Flight
 
-**What you sold decides which ad shows, and you own both.** Flight is an ad server built with EmDash and Cloudflare, for any website that sells its own sponsorships, and the place where you sell them. A sponsor picks a package and pays you, and that booking is what puts their ad on your page.
+**What you sold decides which ad shows, and you own both.** Flight is an ad server built with [EmDash](https://github.com/emdash-cms/emdash) and Cloudflare, for any website that sells its own sponsorships. It is also the place where you sell them. A sponsor picks a package and pays you, and that booking is what puts their ad on your page.
 
 [![Checks](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml) [![Releases](https://img.shields.io/github/v/release/webmultipliers/emdash-flight-server?label=release&color=2337ff)](https://github.com/webmultipliers/emdash-flight-server/releases) [![MIT license](https://img.shields.io/badge/license-MIT-2337ff)](LICENSE)
 

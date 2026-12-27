@@ -13,7 +13,7 @@ export const AS_FILES = ["why", "pick", "kinds", "places", "draft"];
 export function smaller(file) {
 	const { code, errors } = minifySync(String(file), readFileSync(file, "utf8"));
 	if (errors.length > 0) throw new Error(`${file} can’t be made smaller: ${errors[0].message}`);
-	return `/* EmDash Flight Server */\n${code}`;
+	return `/* Flight */\n${code}`;
 }
 
 /** For Vite, when it builds. While developing, a script is served as it is written. */

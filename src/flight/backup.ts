@@ -152,7 +152,7 @@ const PICTURE = ["id", "filename", "mime_type", "size", "width", "height", "alt"
 
 const json = (name: string, value: unknown): Entry => ({ name, data: new TextEncoder().encode(`${JSON.stringify(value, null, "\t")}\n`) });
 
-const README = `A backup of an EmDash Flight Server.
+const README = `A backup of a Flight ad server.
 
 flight.json     when it was made, and by which version
 data/           every record and count, as JSON, one or more files for each table

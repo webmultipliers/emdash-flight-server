@@ -2,12 +2,12 @@
 	"$schema": "https://emdashcms.com/seed.schema.json",
 	"version": "1",
 	"meta": {
-		"name": "EmDash Flight Server",
-		"description": "An ad server. It has no content of its own.",
+		"name": "Flight",
+		"description": "An ad server built with EmDash and Cloudflare. It has no content of its own.",
 		"author": "Web Multipliers"
 	},
 	"settings": {
-		"title": "EmDash Flight Server",
-		"tagline": "An ad server for any website"
+		"title": "Flight",
+		"tagline": "An ad server built with EmDash and Cloudflare"
 	}
 }

@@ -1,6 +1,6 @@
 ---
 import Page from "../../Page.astro";
-import { about, BASE, changed, documents, fileOf, groups, NAME, pictured, plain, REPOSITORY, searched, SHORT, WHAT, whole } from "../../site.ts";
+import { about, BASE, changed, documents, fileOf, groups, NAME, pictured, plain, REPOSITORY, searched, WHAT, whole } from "../../site.ts";
 
 export const getStaticPaths = () => Object.keys(documents).map((name) => ({ params: { name } }));
 
@@ -108,7 +108,7 @@ const facts = [
 			</nav>
 			<h1>{title}</h1>
 			<p class="small">
-				A guide to {SHORT}, {WHAT}.{day && <> Last changed <time datetime={day}>{new Date(day).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}</time>.</>}
+				A guide to {NAME}, {WHAT}.{day && <> Last changed <time datetime={day}>{new Date(day).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}</time>.</>}
 			</p>
 			<Fragment set:html={shown.replaceAll("<table>", '<table tabindex="0">')} />
 			<nav class="between" aria-label="Previous and next guide">

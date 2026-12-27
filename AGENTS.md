@@ -1,6 +1,6 @@
-This is EmDash Flight Server, an ad server for any website. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: its own address explains it, from its records: a media kit for visitors, and a guide for whoever is signed in.
+This is Flight, an ad server built with EmDash and Cloudflare, for any website. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: its own address explains it, from its records: a media kit for visitors, and a guide for whoever is signed in.
 
-The product is "EmDash Flight Server" and its slug is `emdash-flight-server`. "Flight" is the short name, for its part of the admin and in running text. Never change the Worker's name in `cloudflare.config.ts` on a server that is running: a deploy would go to a new, empty Worker.
+The product is "Flight". Where a stranger or a search engine first meets the name, "an ad server built with EmDash and Cloudflare" stands beside it, because the word is a common one. One scheduled run of an ad is "a flight", in lower case. `emdash-flight-server` is only an address, of the repository, the website and the Worker, and it stays: changing it breaks links and running servers. Never change the Worker's name in `cloudflare.config.ts` on a server that is running: a deploy would go to a new, empty Worker.
 
 ## Commands
 

@@ -1008,14 +1008,7 @@ pre {
 	vertical-align: top;
 }
 
-/* The tour: one made-up booking through the pages the server makes. */
-.made-up {
-	margin: 0;
-	padding: 0.6rem var(--side);
-	background: var(--tone-3);
-	color: #111;
-	font-size: 0.9rem;
-}
+/* The tour: one booking through the pages the server makes. */
 .tour-top {
 	padding-bottom: 0;
 }

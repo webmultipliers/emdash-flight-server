@@ -2,7 +2,6 @@
 import Page from "../Page.astro";
 import { BASE } from "../site.ts";
 import Onward from "../Onward.astro";
-import Banner from "../tour/Banner.astro";
 import { stopsOf } from "../tour/stops.ts";
 import { tour } from "../tour/surfaces.ts";
 
@@ -10,15 +9,11 @@ const { facts } = await tour();
 const stops = stopsOf(facts);
 ---
 
-<Page title="Tour: one booking, start to finish" description={`One made-up booking on a made-up website, through the pages the server really makes: ${stops.map(({ name }) => name.toLowerCase()).join(", ")}.`} path="tour">
-	<Banner />
+<Page title="Tour: one booking, start to finish" description={`One booking on one website, through the pages the server makes: ${stops.map(({ name }) => name.toLowerCase()).join(", ")}.`} path="tour">
 	<section class="band tour-top" aria-labelledby="tour">
 		<h1 id="tour">One booking, start to finish</h1>
 		<p class="lead">
-			{facts.sponsor} buys {facts.share}% of the views in the articles of {facts.site} for a week, for {facts.price}. Follow that one booking from the price list to the paid invoice, in seven stops. At every stop you see the page that person would see.
-		</p>
-		<p>
-			In publishing, a scheduled run of an ad is called a flight, and that is where Flight got its name. Here it is called a booking.
+			{facts.sponsor} buys a week on {facts.site}. Follow it from the price list to the paid invoice, in seven stops.
 		</p>
 		<p class="actions"><a class="main" href={`${BASE}tour/${stops[0].key}`}>Start at the offer</a></p>
 	</section>
@@ -37,7 +32,7 @@ const stops = stopsOf(facts);
 			}
 		</ol>
 		<p class="small">
-			This tour follows one booking and what each side sees of it. <a href={`${BASE}docs/tour`}>One sponsor, screen by screen</a> is another made-up story, with pictures of the screens that a website’s owner works in.
+			This tour follows one booking and what each side sees of it. <a href={`${BASE}docs/tour`}>One sponsor, screen by screen</a> is another story, with pictures of the screens that a website’s owner works in.
 		</p>
 	</section>
 	<Onward title="Or go on from here" but="tour" />

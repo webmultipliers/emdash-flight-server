@@ -33,7 +33,7 @@ const ABOUT: Record<string, string> = {
 	payments: "Let sponsors pay you directly by card through your own Stripe account, or by invoice. No commission is taken.",
 	readme: "Install a free, self-hosted ad server for direct sponsorships in your own Cloudflare account.",
 	selling: "Sell sponsorships on your website: packages with prices, a page where sponsors ask for a week, proposals and a media kit.",
-	tour: "One made-up sponsorship in eleven screens of the admin, from the first pitch to the day the sponsor books again.",
+	tour: "One sponsorship in eleven screens of the admin, from the first pitch to the day the sponsor books again.",
 };
 
 /** What a document is about: that, or whole sentences of its first paragraph, as many as a search result shows. */

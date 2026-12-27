@@ -113,13 +113,12 @@ test("every kind of ad and every place without a slot can be seen, each with an 
 });
 
 for (const name of ["index", "gallery"])
-	test(`the page ${name} may load only its own files, and says that it is made up`, () => {
+	test(`the page ${name} may load only its own files`, () => {
 		const page = readFileSync(new URL(`../playground/${name}.html`, import.meta.url), "utf8");
 		const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(page)?.[1] ?? "";
 		for (const rule of ["default-src 'none'", "connect-src 'none'", "form-action 'none'", "img-src data:"]) assert.ok(policy.includes(rule), rule);
 		assert.doesNotMatch(policy, /https?:|\*/);
 		for (const [, address] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) assert.match(address, /^(?:\.\/|data:)/);
-		assert.match(page, /Everything here is made up/);
 	});
 
 const hardOf = (key: string) => HARD.find((one) => one.key === key) as (typeof HARD)[number];

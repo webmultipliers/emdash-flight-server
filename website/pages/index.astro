@@ -39,7 +39,7 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 				</div>
 				<canvas id="squares" role="img" aria-label={`A thousand squares in five colors, one for each sponsor and one for the website’s own ad, as wide as what each paid for: ${ORDER.map((id) => `${DRAWN.names[id - 1]} ${[...DRAWN.saw].filter((one) => one === String(id)).length}`).join(", ")}.`}>
 				</canvas>
-				<p id="saw" class="saw">A day on The Daily Loaf, a made-up website.</p>
+				<p id="saw" class="saw"></p>
 			</div>
 		</section>
 	</div>
@@ -94,7 +94,7 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 				{
 					Object.entries(SHOWN).map(([key, name]) => (
 						<figure>
-							<iframe data-kind={key} title={`${name} on a made-up website`} sandbox="allow-same-origin allow-scripts" />
+							<iframe data-kind={key} title={`${name} on a website`} sandbox="allow-same-origin allow-scripts" />
 							<figcaption>{name}</figcaption>
 						</figure>
 					))
@@ -108,7 +108,7 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 		<p>One screen shows what is running, what ends soon, and what needs your attention. Sponsors get their own simple page for packages and sending you their ad.</p>
 		<div class="screens">
 			<figure>
-				<img src={picture} width="2040" height="1422" loading="lazy" alt="The Overview: what is live, what ends soon and what was counted on each day, with made-up sponsors" />
+				<img src={picture} width="2040" height="1422" loading="lazy" alt="The Overview: what is live, what ends soon and what was counted on each day" />
 				<figcaption>What you see.</figcaption>
 			</figure>
 			<figure>
@@ -150,7 +150,6 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 		</div>
 		<div>
 			<Turn turn={asked} open={false} />
-			<p class="small">The same made-up sponsor. The days and the price are the server’s own answer.</p>
 		</div>
 	</section>
 

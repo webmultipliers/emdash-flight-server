@@ -1128,6 +1128,8 @@ export const MIGRATIONS: string[][] = [
 			took INTEGER NOT NULL DEFAULT 0
 		)`,
 	],
+	// 0.102.0: the picture that shows where a site's public pages are shared, by its key.
+	["ALTER TABLE sites ADD COLUMN share_image TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

@@ -171,7 +171,7 @@ export async function tell() {
 	};
 
 	// 1. Offer.
-	const kit = await told("/", mediaKit(db, KEY, WHEN.asks));
+	const kit = await told("/", mediaKit(db, KEY, WHEN.asks, SERVER));
 	const shop = await told(`/${KEY}/sponsor`, ask(`/${KEY}/sponsor`, WHEN.asks));
 
 	// 2. Ask: Acme Tools sends its request, as the page's own form does.

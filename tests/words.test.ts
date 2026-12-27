@@ -248,7 +248,7 @@ test("a sponsor reads one language from the form to the results, and the operato
 		pages.push([`the ${kind} page`, await answering(open)]);
 	}
 	pages.push(["the names", await answering(() => namedPage(new Request("https://ads.example/shop/sponsors"), db, "shop", async () => false, NOW))]);
-	pages.push(["the media kit", await mediaKit(db, null, NOW)]);
+	pages.push(["the media kit", await mediaKit(db, null, NOW, "https://ads.example")]);
 	for (const [name, page] of pages) {
 		const html = await page.text();
 		assert.match(html, /<html lang="ar" dir="rtl"/, name);

@@ -12,6 +12,8 @@ For a sponsor you agreed with some other way, [book the ad yourself](admin.md#bo
 
 On the same screen you can choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
+When somebody shares a link to one of your public pages, in a chat or on a social network, it shows the page's title, the first words of what the page says, and a picture. Choose that picture under **Picture that shows where a link to its public pages is shared**: a PNG or JPEG of 1200 by 630 pixels. Without one, your logo is shown. Private pages of sponsors show no picture.
+
 ### The media kit
 
 A media kit is what a sponsor reads before they ask. Yours opens together with the page, at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone. What a sponsor writes there goes along to the form. What your placements did lately is in it only for packages where you turned that on.

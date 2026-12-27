@@ -13,5 +13,5 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
 	const db = metered((env as unknown as FlightEnv).FLIGHT_DB, "admin");
 	const person = await whoIs(db, locals.user);
 	// Whoever has no job here sees no more than a visitor.
-	return mediaKit(db, url.searchParams.get("site"), Math.floor(Date.now() / 1000), person ?? undefined);
+	return mediaKit(db, url.searchParams.get("site"), Math.floor(Date.now() / 1000), url.origin, person ?? undefined);
 };

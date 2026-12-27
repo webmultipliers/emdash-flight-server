@@ -141,7 +141,7 @@ test("a package can be a post alone, which needs no ad", async () => {
 	const { db, id, ask, send, read, book, site } = await shop({ name: "A post", placements: [], voice: "0", amount: "400", post_price: "" });
 	const page = await read("/shop/sponsor");
 	assert.ok(page.includes("A sponsored post that Shop makes with you") && !page.includes('name="desc"') && !page.includes("Takes "), page);
-	const kit = await (await mediaKit(db, null, NOW)).text();
+	const kit = await (await mediaKit(db, null, NOW, SERVER)).text();
 	assert.ok(kit.includes("A sponsored post that Shop makes with you") && !kit.includes('id="try"') && !kit.includes('id="needs"'));
 	const sent = await send({ desc: "", ctatext: "" });
 	assert.equal(sent.status, 303, await sent.text());

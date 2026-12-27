@@ -66,7 +66,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "goals", "ceiling", "why", "timing", "stops"]],
 		["Consent", ["holds", "waits"]],
-		["Selling", ["selling", "language", "tries", "try_page", "listing", "address", "logo", "color", "styles", "styled", "pitch", "terms"]],
+		["Selling", ["selling", "language", "tries", "try_page", "listing", "address", "logo", "color", "share_image", "styles", "styled", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
 		["Invoices", ["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"]],
 	],
@@ -888,6 +888,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					},
 				),
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
+				picture("share_image", "Picture that shows where a link to its public pages is shared, 1200 by 630 (optional). Left empty, it is the logo", "The logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
 				select(
 					"language",

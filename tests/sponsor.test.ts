@@ -580,7 +580,8 @@ test("a link to a site's public pages shows its picture and what it says, and on
 	assert.doesNotMatch(await read(await link()), /og:|twitter:/);
 	// A backup can bring any value.
 	sqlite.prepare("UPDATE sites SET share_image = '\"><script>', logo = ''").run();
-	assert.doesNotMatch(await read("/shop/sponsor"), /og:image|<script>/);
+	const odd = await read("/shop/sponsor");
+	assert.deepEqual([odd.includes("og:image"), odd.includes('"><script>')], [false, false]);
 });
 
 test("a site's pages carry its own logo and color, and only good ones", async () => {

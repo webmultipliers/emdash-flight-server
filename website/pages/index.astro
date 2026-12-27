@@ -31,7 +31,7 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 			</div>
 			<div class="squares">
 				<div class="bar">
-					<p><strong>One ad spot, shared by several sponsors.</strong> Each square is a reader.</p>
+					<p><strong>One ad spot, shared by several sponsors.</strong></p>
 					<p class="switch" role="group" aria-label="Order of the squares">
 						<button type="button" id="came" aria-pressed="false">As they came</button>
 						<button type="button" id="sort" aria-pressed="true">By sponsor</button>
@@ -95,7 +95,6 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 					Object.entries(SHOWN).map(([key, name]) => (
 						<figure>
 							<iframe data-kind={key} title={`${name} on a website`} sandbox="allow-same-origin allow-scripts" />
-							<figcaption>{name}</figcaption>
 						</figure>
 					))
 				}
@@ -109,11 +108,9 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 		<div class="screens">
 			<figure>
 				<img src={picture} width="2040" height="1422" loading="lazy" alt="The Overview: what is live, what ends soon and what was counted on each day" />
-				<figcaption>What you see.</figcaption>
 			</figure>
 			<figure>
 				<div class="glimpse"><iframe src={`${BASE}tour/surfaces/shop`} title="The page where a sponsor picks a package, a first day and writes their ad" loading="lazy" tabindex="-1" /></div>
-				<figcaption>What a sponsor sees. <a href={`${BASE}tour/ask`}>Look closer</a></figcaption>
 			</figure>
 		</div>
 		<ul class="links three">
@@ -154,14 +151,16 @@ const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
 	</section>
 
 	<section class="band own" aria-labelledby="own">
-		<h2 id="own">Put a sold ad on your website</h2>
+		<div>
+			<h2 id="own">Put a sold ad on your website</h2>
+			<p>Built for FreeWP.com and shared for any small website that sells its own sponsorships.</p>
+		</div>
 		<div>
 			<p class="actions">
 				<a class="main" href={guide("start")}>Install your own</a>
 				<a href={`${BASE}tour`}>See one booking first</a>
 				<a href={`${BASE}docs`}>Read the guides</a>
 			</p>
-			<p>Built for FreeWP.com and shared for any small website that sells its own sponsorships.</p>
 		</div>
 	</section>
 </Page>

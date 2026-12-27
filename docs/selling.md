@@ -1,6 +1,6 @@
 # Selling to sponsors
 
-A sponsor wants to know what they can have, what it costs and when it is free. Your website can have a page that answers all three. They pick a package there, write their ad and send it to you. Nothing runs until you say so.
+A sponsor wants to know what they can have, what it costs and when it is free. With Flight, your website can have a page that answers all three. They pick a package there, write their ad and send it to you. Nothing runs until you say so.
 
 They need no account, though you can [give them one](bookings.md#let-a-sponsor-or-an-agency-sign-in). For a sponsor you agreed with some other way, [book the ad yourself](admin.md#book-an-ad-yourself). What happens after a sponsor asked is in [Running a booking](bookings.md), and [the words the admin uses](admin.md#the-words-it-uses) are explained in its own guide.
 

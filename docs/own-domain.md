@@ -1,6 +1,6 @@
 # Using your own domain
 
-A sponsor who is about to pay you looks at the address. Your server comes with one that ends in `workers.dev`. It works, and you can keep it. With your own domain it is something like `sponsors.example.com`, which says who you are.
+A sponsor who is about to pay you looks at the address. Flight comes with one that ends in `workers.dev`. It works, and you can keep it. With your own domain it is something like `sponsors.example.com`, which says who you are.
 
 The easiest time is before you sign in to a new server for the first time. Later works too, and takes a few more steps.
 

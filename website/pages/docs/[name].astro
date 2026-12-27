@@ -1,6 +1,6 @@
 ---
 import Page from "../../Page.astro";
-import { about, BASE, documents, fileOf, groups, NAME, plain, REPOSITORY } from "../../site.ts";
+import { about, BASE, changed, documents, fileOf, groups, NAME, pictured, plain, REPOSITORY, searched, SHORT, WHAT, whole } from "../../site.ts";
 
 export const getStaticPaths = () => Object.keys(documents).map((name) => ({ params: { name } }));
 
@@ -34,13 +34,28 @@ function byDay(html: string): string {
 }
 /** The README without its table of all guides, which have a page here. */
 const short = html.replace(/(<h2 id="documentation".*?)<table>.*?<\/table>/s, `$1<p><a href="${BASE}docs">All guides</a></p>`);
-const shown = name === "changelog" ? byDay(html) : name === "readme" ? short : html;
+const shown = await pictured(name === "changelog" ? byDay(html) : name === "readme" ? short : html);
+const day = changed(name);
+const crumb = (position: number, name: string, item: string) => ({ "@type": "ListItem", position, name, item });
 const order = groups.flatMap(({ names }) => names);
 const [before, next] = [order[order.indexOf(name) - 1], order[order.indexOf(name) + 1]];
 const group = groups.find(({ names }) => names.includes(name));
+const here = whole(`docs/${name}`);
+const facts = [
+	{
+		"@type": "TechArticle",
+		"@id": here,
+		headline: searched(name),
+		description: about(name),
+		inLanguage: "en",
+		...(day && { dateModified: day }),
+		about: { "@id": `${whole("")}#software` },
+	},
+	{ "@type": "BreadcrumbList", itemListElement: [crumb(1, "Guides", whole("docs")), crumb(2, title, here)] },
+];
 ---
 
-<Page title={`${title}: ${NAME}`} description={about(name)} path={`docs/${name}`}>
+<Page title={`${searched(name)}: ${NAME}`} description={about(name)} path={`docs/${name}`} skip="guide" facts={facts} markdown={`${BASE}docs/${name}.md`}>
 	<div class="guide">
 		<details class="menu">
 			<summary>All guides</summary>
@@ -83,7 +98,7 @@ const group = groups.find(({ names }) => names.includes(name));
 				</details>
 			)
 		}
-		<article class="text">
+		<article class="text" id="guide" tabindex="-1">
 			<nav class="crumbs" aria-label="Where this page is">
 				<ol>
 					<li><a href={`${BASE}docs`}>Guides</a></li>
@@ -92,6 +107,9 @@ const group = groups.find(({ names }) => names.includes(name));
 				</ol>
 			</nav>
 			<h1>{title}</h1>
+			<p class="small">
+				A guide to {SHORT}, {WHAT}.{day && <> Last changed <time datetime={day}>{new Date(day).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}</time>.</>}
+			</p>
 			<Fragment set:html={shown.replaceAll("<table>", '<table tabindex="0">')} />
 			<nav class="between" aria-label="Previous and next guide">
 				{before ? <a href={`${BASE}docs/${before}`}>Previous: {documents[before].title}</a> : <span />}

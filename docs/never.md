@@ -1,6 +1,6 @@
 # What can never happen
 
-Before you trust a program with your sponsors and their money, you want to know what it won't do to them. Two competitors never share a page here. A showing counts once. Nobody reads another website's records. Each line on this page is such a promise, with why it matters and, in brackets, the file of tests that tries to break it. Those run on every change, and a change that breaks one isn't released.
+Before you trust a program with your sponsors and their money, you want to know what it won't do to them. In Flight, two competitors never share a page. A showing counts once. Nobody reads another website's records. Each line on this page is such a promise, with why it matters and, in brackets, the file of tests that tries to break it. Those run on every change, and a change that breaks one isn't released.
 
 ## Which ad a reader gets
 

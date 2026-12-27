@@ -1,6 +1,6 @@
 # The API: let your own programs work here
 
-A program can do what you do here every week: a report your team gets each morning, a script that books a whole season, or a booking form of your own. The API is how it talks to your server.
+A program can do what you do here every week: a report your team gets each morning, a script that books a whole season, or a booking form of your own. The API is how it talks to Flight.
 
 It is for someone who writes code. For a tool that only listens or reads files, such as a list of customers or a spreadsheet, [Connections](connections.md) is less work. To say in words what you want done, connect [an AI app](ai.md).
 

@@ -1,6 +1,6 @@
 # Putting ads on a website
 
-One script and one empty element are enough for a first ad. The rest of this page is what else a website can say to the server: which ads a page may get, how they look, and what to do when one doesn't show.
+One script and one empty element are enough for a first ad from Flight. The rest of this page is what else a website can say to the server: which ads a page may get, how they look, and what to do when one doesn't show.
 
 It works on any website: plain HTML, a CMS or an app. For WordPress there is [a snippet](wordpress.md) that does the website's part. An app, or a client you write yourself, can ask [without the script](client.md).
 

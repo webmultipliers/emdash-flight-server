@@ -1,6 +1,6 @@
 # Emails
 
-The server can email you when something needs you, and your sponsors about their bookings. Both are off until you set up a mail service.
+Flight can email you when something needs you, and your sponsors about their bookings. Both are off until you set up a mail service.
 
 The Overview always shows what needs you, with or without emails.
 

@@ -1,6 +1,6 @@
 # The admin
 
-The admin is where you do the work: read what sponsors ask for, book their ads, see how those do, and let colleagues in. You don't have to learn all of it. Most days you need the Overview, which says what waits for you.
+The admin of Flight is where you do the work: read what sponsors ask for, book their ads, see how those do, and let colleagues in. You don't have to learn all of it. Most days you need the Overview, which says what waits for you.
 
 Sign in at `/_emdash/admin` behind your server's address. Without that ending, the same address is a guide made from your own records: what runs and what waits for you, the code for each website, who gets each place now, and a section for each sponsor.
 

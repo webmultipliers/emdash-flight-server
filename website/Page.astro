@@ -10,10 +10,16 @@ interface Props {
 	path?: string;
 	/** Whether ads are drawn on it, in frames of its own. Every other page has no script at all. */
 	live?: boolean;
+	/** Where the skip link goes, for a page that begins with a list of others. */
+	skip?: string;
+	/** What the page says to a program that reads it, in schema.org's words. */
+	facts?: object[];
+	/** The same page as Markdown. */
+	markdown?: string;
 	/** Whether it shows other pages of this website in frames. */
 	frames?: boolean;
 }
-const { title, description, path, live = false, frames = false } = Astro.props;
+const { title, description, path, live = false, frames = false, skip = "content", facts = [], markdown } = Astro.props;
 const here = path ?? "404";
 const links = [
 	["tour", "Tour"],
@@ -54,9 +60,11 @@ const icon =
 		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 		<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
 		<link rel="icon" href={icon} />
+		{markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
+		{facts.length > 0 && <script is:inline type="application/ld+json" set:html={JSON.stringify({ "@context": "https://schema.org", "@graph": facts }).replaceAll("<", "\\u003c")} />}
 	</head>
 	<body>
-		<a class="skip" href="#content">Skip to the content</a>
+		<a class="skip" href={`#${skip}`}>Skip to the content</a>
 		<header class="top">
 			<a class="name" href={BASE}>{NAME}</a>
 			<details class="pages">

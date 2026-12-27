@@ -1,6 +1,6 @@
 # Running it with AI
 
-Ask "why isn't the Contoso ad showing?" and get the reason, without opening a screen. Your AI can run the ad server with you: book an ad, answer a request, pause a sponsor, or write up last month's results. It uses the same records and rules as the admin.
+Ask "why isn't the Contoso ad showing?" and get the reason, without opening a screen. Your AI can run Flight with you: book an ad, answer a request, pause a sponsor, or write up last month's results. It uses the same records and rules as the admin.
 
 It works with any app that speaks [MCP](https://modelcontextprotocol.io), an open standard: a common plug between an AI app and a program it can use. Claude, ChatGPT, Codex, Cursor and many more have it. Your server has the other end built in, so there is nothing else to install.
 

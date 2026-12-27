@@ -1,6 +1,6 @@
 # Invoices, shares and your books
 
-A sponsorship leaves some paperwork behind. The server writes it for you: invoices for sponsors, what a partner is due of what you earned, and files for your accounting program.
+A sponsorship leaves some paperwork behind. Flight writes it for you: invoices for sponsors, what a partner is due of what you earned, and files for your accounting program.
 
 It isn't an accounting program itself, so your books stay in yours. It knows no tax law either: [you type the tax](#tax).
 

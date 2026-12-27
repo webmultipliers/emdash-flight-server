@@ -19,7 +19,7 @@ const [before, after] = [stops[at - 1], stops[at + 1]];
 const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 ---
 
-<Page title={`Tour, ${at + 1} of ${stops.length}: ${stop.title}`} description={`Step ${at + 1} of a made-up sponsorship, on the pages an ad server really makes: ${stop.turn[0].toLowerCase()}${stop.turn.slice(1)}.`} path={`tour/${stop.key}`} frames live={stop.key === "read"}>
+<Page title={`Tour, ${at + 1} of ${stops.length}: ${stop.title}`} description={`Step ${at + 1} of a made-up sponsorship, on the pages an ad server really makes: ${stop.turn[0].toLowerCase()}${stop.turn.slice(1)}.`} path={`tour/${stop.key}`} frames live={stop.key === "read"} skip="stop">
 	<Banner />
 	<nav class="stops" aria-label="The stops of the tour">
 		<ol>
@@ -34,7 +34,7 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 			}
 		</ol>
 	</nav>
-	<article class="band stop">
+	<article class="band stop" id="stop" tabindex="-1">
 		<header>
 			<p class="small">Stop {at + 1} of {stops.length}: {stop.name}</p>
 			<h1>{stop.title}</h1>

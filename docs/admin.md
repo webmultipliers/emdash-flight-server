@@ -6,7 +6,7 @@ Sign in at `/_emdash/admin` behind your server's address. Without that ending, t
 
 ## The words it uses
 
-- A **site** is one of your websites. It has **placements**: places for an ad, such as a sidebar.
+- A **site** is one of your websites, and you can have [several](network.md). It has **placements**: places for an ad, such as a sidebar.
 - A **sponsor** has **creatives**, the ads readers see, and **orders**, what was agreed.
 - A **flight** puts a creative of an order in one placement, for some days. It can hold a few that take turns.
 - A **package** is what a site offers sponsors. A **request** is a sponsor asking for one.

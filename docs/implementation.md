@@ -1,30 +1,51 @@
 # Putting ads on a website
 
-Flight works in five steps. You configure the first in the admin and implement the second on the website. Flight does the rest.
-
-1. **Configuration.** In [the admin](admin.md): a site, its placements (which kinds of ad and which sizes each takes), and the orders and flights booked in them.
-2. **Implementation.** On the website: one script, and a slot for each placement.
-3. **Request.** The page asks what its slots show. It sends each slot's placement, the banner sizes it has room for, and the page's targeting.
-4. **Reconciliation.** The server matches the request against what is booked and picks one flight for each slot, or none.
-5. **Render.** The page draws the ad, and reports when it was served, seen and clicked.
+One script and one empty element are enough for a first ad. This page has them, and then everything else a website can say to the server: which ads a page may get, how they look, and what to do when one doesn't show.
 
 It works on any website: plain HTML, a CMS or an app. For WordPress there is [a snippet](wordpress.md) that does the website's part. An app, or a client you write yourself, can ask [without the script](client.md).
 
+## The words
+
+Four words of [the admin](admin.md#the-words-it-uses) are on this page all the time:
+
+- A **placement** is a place for an ad, as the admin knows it: its key, the kinds of ad it takes and their sizes.
+- A **slot** is that place in your page: the element the ad goes in.
+- A **flight** is one booking: an ad, in one placement, for some days.
+- **Targeting** is what a page says about itself, such as its topic, so that a flight can be for some pages only. It never says anything about the reader.
+
+Each time a page opens, this happens:
+
+1. **The page asks.** It sends the placement of each slot, the banner sizes it has room for, and its targeting.
+2. **The server decides.** It holds that against what is booked, and picks one flight for each slot, or none.
+3. **The page draws the ad**, and reports when it was served, seen and clicked.
+
 ## The script and the slots
 
-A site's page in the admin has both, ready to copy. The script goes on every page that shows ads:
+Your website's screen in the admin has both, ready to copy. The script goes on every page that shows ads:
 
 ```html
 <script async referrerpolicy="no-referrer" src="https://sponsors.example.com/example-magazine/flight.js"></script>
 ```
-
-Give the server an address that ad blockers don't stop by accident. Common lists stop every address that starts with `ads.`, `adserver.`, `adsrv.`, `adv.`, `advert.`, `affiliate.`, `banner.` or `promo.`, and `adverts.`, `affiliates.` and `banners.` too. Some also stop a site whose key is `ads` or `ad`. `sponsors.` and `flight.` weren't on them when this was checked, on December 23, 2026. Flight doesn't work around ad blockers: a reader who blocks it sees no ads.
 
 A slot goes where its ad does. `data-flight` is the placement's key:
 
 ```html
 <div data-flight="article-sidebar"></div>
 ```
+
+| Attribute | What it does |
+| --- | --- |
+| `data-flight` | The placement's key |
+| `data-flight-sizes` | Allows only these sizes of banners and HTML ads here, such as `300x250 320x50` |
+| `data-flight-targeting` | This slot's own targeting, such as `topic:travel` |
+
+A banner is asked for only where its width fits, so one placement can hold a wide banner for desktops and a narrow one for phones. Of one order's banners, the widest that fits is shown. An HTML ad with a size follows the same rule, and one without a size fits everywhere.
+
+### Choose an address ad blockers let through
+
+Give the server an address that ad blockers don't stop by accident. Common lists stop every address that starts with `ads.`, `adserver.`, `adsrv.`, `adv.`, `advert.`, `affiliate.`, `banner.` or `promo.`, and `adverts.`, `affiliates.` and `banners.` too. Some also stop a site whose key is `ads` or `ad`. `sponsors.` and `flight.` weren't on them when this was checked, on December 23, 2026. Flight doesn't work around ad blockers: a reader who blocks it sees no ads.
+
+### Place an ad without a slot
 
 A placement that names an element in the admin (a CSS selector) needs no slot: the script puts it next to that element. You can choose the element by clicking on the page: the placement's screen makes a link for that, good for an hour. The page it opens shows no ads and changes nothing. What was clicked waits in the admin for approval. A slot on the page wins over a chosen element.
 
@@ -50,13 +71,7 @@ Their looks: `--flight-edge-layer` is the `z-index` of the one at the edge, 90 w
 
 What draws these places is loaded only on websites that use one: about 3 KB, once.
 
-| Attribute | What it does |
-| --- | --- |
-| `data-flight` | The placement's key |
-| `data-flight-sizes` | Allows only these sizes of banners and HTML ads here, such as `300x250 320x50` |
-| `data-flight-targeting` | This slot's own targeting, such as `topic:travel` |
-
-A banner is asked for only where its width fits, so one placement can hold a wide banner for desktops and a narrow one for phones. Of one order's banners, the widest that fits is shown. An HTML ad with a size follows the same rule, and one without a size fits everywhere.
+### What the script holds, and when it changes
 
 The script is public, and so is what it holds: the site's label, its placements' keys, elements and sizes, and the page addresses its flights can be for. It holds nothing about sponsors. Browsers keep it for up to five minutes, so a changed placement takes that long to reach everyone. Pausing an order, or turning a flight, a placement or a site off, works at the next request.
 
@@ -64,9 +79,9 @@ A preview link shows its creative on any of your sites, not only where it is boo
 
 While a sponsor still types an ad, the form can [show it on your website](selling.md#a-sponsor-sees-their-ad-on-your-website-first). The script then loads `/v1/draft.js`, about 3 KB, on that page only, and asks the window with the form for the ad. It listens to nobody but your ad server's own page. A page with a `Cross-Origin-Opener-Policy` of `same-origin` can't reach that window, and a content security policy has to allow `blob:` in `img-src` for the picture.
 
-## Targeting
+## Ads for some pages only
 
-A flight can be for some pages only. List them on the site's page in the admin, one on a line, then tick them on the flight.
+The mill wants the bread pages, and a hotel the ones about travel. A flight can be for some pages only. List them on the site's page in the admin, one on a line, then tick them on the flight.
 
 - **By address.** `/blog/*` is the blog and everything in it, `/pricing` is one page, and `/search?type=jobs` needs that part of the query. The page needs nothing added. The browser does the matching, and the address is never sent.
 - **By topic.** Most websites already say what an article is about, for search engines: with WordPress an SEO plugin does it, and Ghost and Shopify do it themselves. List a topic as `topic:cooking`, and every page with the tag "Cooking" has it. Nothing is added to the page. Under **What its pages are about**, the site's screen reads the tags of a page you name and offers them for the list. The browser compares them, and sends only the topics of your list that fit. It reads `article:section`, `article:tag`, `keywords`, and the same fields in the page's structured data, but not those of other articles the page only lists.
@@ -82,7 +97,7 @@ A flight with several addresses is for any of them. A flight with several keys n
 
 ### Who a flight can be for
 
-A flight can have more limits, all of them on its own form. None needs anything from your pages, and an ad costs the same with them.
+The mill may also want mornings only, or readers in its own region. A flight can have such limits, all of them on its own form. None needs anything from your pages, and an ad costs the same with them.
 
 | Limit | How it is known |
 | --- | --- |
@@ -98,7 +113,7 @@ A flight never shows where one of its limits can't be known, such as a city Clou
 
 ## JavaScript
 
-Everything the markup does can be done from JavaScript, and the two can be mixed. Commands wait in `flight.cmd` until the script has loaded and the page is ready:
+You need this only for an app, or for a page that decides late what it shows. Everything the markup does can be done from JavaScript, and the two can be mixed. Commands wait in `flight.cmd` until the script has loaded and the page is ready:
 
 ```html
 <div id="ad"></div>
@@ -184,9 +199,9 @@ Each is also a DOM event on the slot, `flight:render` and so on, that bubbles. E
 
 In an app that changes pages in place, do nothing: the script sees slots come and go, and asks again when a slot's address or targeting changes. A slot that is gone before its ad arrives gets none, and nothing is counted. An ad in a slot that was taken out of the page no longer keeps a competitor away from the next one.
 
-## Looks
+## How an ad looks
 
-An ad has styles of its own that the page can't break. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`, and `--flight-image-shape` in a native ad) or by part:
+An ad should fit your page, and your page shouldn't break it. So it has styles of its own that yours can't reach by accident. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`, and `--flight-image-shape` in a native ad) or by part:
 
 ```css
 flight-message::part(box) { border-radius: 8px; }
@@ -247,9 +262,11 @@ A slot with nothing to show closes, and what is below it moves up. Book a house 
 
 ## HTML ads
 
-An ad can be HTML, CSS and scripts of its own, as Google Ad Manager and Revive take them. Tick **HTML ad** in the placement, then add a creative of that kind and paste its HTML, or save it and upload its files: a .zip with one HTML page (or an `index.html`) and its scripts, styles, pictures, fonts and videos. Files are found by the same relative addresses as in the zip. The page can have up to 500,000 characters, and the zip up to 10 MB and 200 files, or 20 MB unpacked.
+Some sponsors send an ad that an agency built: a file of HTML, CSS and scripts, as Google Ad Manager and Revive take them. Tick **HTML ad** in the placement, then add a creative of that kind and paste its HTML, or save it and upload its files: a .zip with one HTML page (or an `index.html`) and its scripts, styles, pictures, fonts and videos. Files are found by the same relative addresses as in the zip. The page can have up to 500,000 characters, and the zip up to 10 MB and 200 files, or 20 MB unpacked.
 
-**The link.** An ad opens the creative's link in any of the ways ad tools write it, so it can be changed in the admin without touching the ad:
+### The link in it
+
+An ad opens the creative's link in any of the ways ad tools write it, so it can be changed in the admin without touching the ad:
 
 - `clickTag` in a script, as Google Web Designer and Adobe Animate do: `window.open(window.clickTag)`. Whatever address the ad gives `clickTag` itself is ignored.
 - A macro as an address: `<a href="{{url}}">`. Ad Manager's `%%CLICK_URL_UNESC%%` and `%%DEST_URL%%` and Revive's `{clickurl}` work too.
@@ -257,27 +274,47 @@ An ad can be HTML, CSS and scripts of its own, as Google Ad Manager and Revive t
 
 A link with an address of its own opens that address, so an ad can have several. Every one of them counts as a click, and all open in a new tab. UTM tags are added to the creative's link only.
 
-**The size.** Choose one, or let the ad say it: `<meta name="ad.size" content="width=300,height=250">` sets it when the ad is saved. Without a size, the ad is as wide as its slot and as tall as what is in it, up to 1,200 pixels. Use CSS media queries for phones: they see the frame's width.
+### Its size
 
-**Tags of other companies.** Paste a third-party tag as it is. Scripts, pictures, frames and trackers load from any `https://` address. Where the tag wants a click macro, such as `click=%%CLICK_URL_ESC%%`, it is left empty, so the tag's link goes straight to where it leads, and the click is still counted here. `%%CACHEBUSTER%%`, `={random}` and `=[timestamp]` become a new number each time. Whoever's tag it is learns your readers' IP addresses: [Privacy](privacy.md#your-readers) says what that means for you.
+Choose one, or let the ad say it: `<meta name="ad.size" content="width=300,height=250">` sets it when the ad is saved. Without a size, the ad is as wide as its slot and as tall as what is in it, up to 1,200 pixels. Use CSS media queries for phones: they see the frame's width.
 
-**Consent.** An ad with another company's code can wait until the reader let that company in, and `${GDPR}`, `${GDPR_CONSENT_755}`, `${GPP_STRING}` and `${GPP_SID}` in a tag become what the reader chose: [Consent](consent.md).
+### Tags of other companies
 
-**Who counts its clicks.** The ad's own page says that it was clicked, because yours can't see into it. A click on a page where the reader hasn't pressed anything yet isn't taken, in browsers that can tell. Past that you go by what the ad says, so take HTML ads only from companies you trust to count.
+Paste a third-party tag as it is. Scripts, pictures, frames and trackers load from any `https://` address. Where the tag wants a click macro, such as `click=%%CLICK_URL_ESC%%`, it is left empty, so the tag's link goes straight to where it leads, and the click is still counted here. `%%CACHEBUSTER%%`, `={random}` and `=[timestamp]` become a new number each time. Whoever's tag it is learns your readers' IP addresses: [Privacy](privacy.md#your-readers) says what that means for you.
 
-**What it can't do.** An ad runs in a sandboxed frame. It can't read or change your page, or send readers anywhere without a click. It has no cookies or browser storage of its own, and a script that needs them stops with an error. So a tag that only works with cookies doesn't here. An ad that opens another page in its own frame by itself is taken down.
+### Wait for the reader's consent
 
-**A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Without one, the slot closes.
+An ad with another company's code can wait until the reader let that company in, and `${GDPR}`, `${GDPR_CONSENT_755}`, `${GPP_STRING}` and `${GPP_SID}` in a tag become what the reader chose: [Consent](consent.md).
 
-**If your page has a content security policy**, allow the server's address in `frame-src`, and in `media-src` for videos and recordings, beside `script-src`, `connect-src` and `img-src`.
+### Who counts its clicks
+
+The ad's own page says that it was clicked, because yours can't see into it. A click on a page where the reader hasn't pressed anything yet isn't taken, in browsers that can tell. Past that you go by what the ad says, so take HTML ads only from companies you trust to count.
+
+### What it can't do
+
+An ad runs in a sandboxed frame. It can't read or change your page, or send readers anywhere without a click. It has no cookies or browser storage of its own, and a script that needs them stops with an error. So a tag that only works with cookies doesn't here. An ad that opens another page in its own frame by itself is taken down.
+
+### A picture for when it can't load
+
+Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Without one, the slot closes.
+
+### If your page has a content security policy
+
+Allow the server's address in `frame-src`, and in `media-src` for videos and recordings, beside `script-src`, `connect-src` and `img-src`.
 
 ## Readers can ask why they see an ad
 
-Turn on **Readers can ask why they see an ad** on the site's screen, and the label of each ad becomes a button. It is still the part `label`, with the same words, so your styles hold, and it gets a small "i" in a circle after it. Pressed, it opens a small box over the ad, the part `why`, in small print: who the message is from, and that it was chosen without a profile of the reader, of whom nothing is kept. **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here. There is no box to type in.
+A reader may wonder why this ad is here, or never want to see its sponsor again. Turn on **Readers can ask why they see an ad** on the site's screen, and the label of each ad becomes a button. It is still the part `label`, with the same words, so your styles hold, and it gets a small "i" in a circle after it. Pressed, it opens a small box over the ad, the part `why`, in small print: who the message is from, and that it was chosen without a profile of the reader, of whom nothing is kept. **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here. There is no box to type in.
+
+### When a reader reports an ad
 
 A report reaches you by email, once a day for a flight, and is on the Overview and on the flight's screen with how often each reason came. It changes nothing by itself. Each showing can be reported once, and only totals are kept.
 
+### When a reader hides a sponsor
+
 **Hide**, with the sponsor's name, hides that sponsor from this reader on your website. The ad goes when they close the box, and the place gets another sponsor's ad, or none. Their browser remembers it in its local storage, under `flight:hidden`, and the words they press say so. The server is told which sponsors to leave out, never who asked. **Undo** takes it back, and the box behind any other ad's label offers to show them again. So that a reader who hid every sponsor can still undo it, link to something that calls `flight.unhide()` from your privacy page, and use `flight.hidden()` to say which names are hidden. An ad made without `flight.js` can't be hidden this way unless your own code does what the reference below says.
+
+### What it loads, and what your page has to allow
 
 Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 3 KB, and a report is one request to `/v1/report`. A preview's label stays as it was.
 
@@ -299,6 +336,8 @@ Each kind of ad has a list of what it needs so that everyone can use it: a descr
 
 ## Why does this ad show, or not?
 
+Sooner or later a sponsor asks why they can't see their ad. The server asks these six questions about every booking, in this order, and can tell you the answers.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/choosing-dark.png">
   <img src="graphics/choosing.png" alt="Six questions each booked ad is asked in this order: does it run today, is it for this visit, can it be beside the others, did the reader let its companies in, is today’s part of its goal open, did the reader hide its sponsor. Then one draw among those left: here 40%, 25% and 35%." width="720">
@@ -306,11 +345,15 @@ Each kind of ad has a list of what it needs so that everyone can use it: a descr
 
 **Test a request** in the admin asks as a page would. Give it a placement, an address, targeting, a device and a width, and it lists every flight in that placement with the reason it wins or loses. It runs the rules a real request runs, and counts nothing.
 
+### What is counted, and what isn't
+
 **Reports** say for each placement what became of every request: sold, your own ads, or nothing. So a slot that asks and stays empty is easy to find. They say how many counts were left out and why: repeats, known bots, or views sooner than a reader could. They also say how many of the counted ones came from networks of hosting companies, from the list in `src/flight/networks.ts`. Those are counted, because VPNs and offices use such networks too.
 
 **Known bots** are told by their `User-Agent`, from a list in `src/flight/bots.ts` that comes with each version. They get an ad and aren't counted, so a test with a headless browser counts nothing unless you give it another name. The `User-Agent` isn't stored.
 
-**UTM tags** come from the site's own setting. Each link gets them when the ad is sent, so the page has nothing to do. `{site}` and `{placement}` are their keys, and `{order}` is the order's campaign, or its number, such as `order-12`. A tag the link already has isn't added again, and a link with a UTM tag of its own gets none of the site's.
+### Tags on the links
+
+UTM tags tell a sponsor's own statistics where a visitor came from. They come from the site's own setting. Each link gets them when the ad is sent, so the page has nothing to do. `{site}` and `{placement}` are their keys, and `{order}` is the order's campaign, or its number, such as `order-12`. A tag the link already has isn't added again, and a link with a UTM tag of its own gets none of the site's.
 
 ### When a slot stays empty
 
@@ -326,3 +369,9 @@ If Test a request shows an ad and the page doesn't, check these:
 ## In an email
 
 An email runs no script. A placement that is [in an email](email-ads.md) has two addresses of its own instead, which its screen in the admin writes as a tag: `GET /v1/e/<site>/<placement>/img` answers with the picture of the ad that is due, and `GET /v1/e/<site>/<placement>/go` opens its link. Both take `e`, a code for the email, and `r`, one for the reader. They are public, like everything on this page, and only grow.
+
+## What next
+
+- [The kinds of ad](ads.md) says what each kind needs, and [the gallery](https://webmultipliers.github.io/emdash-flight-server/playground/gallery) shows them all, working.
+- [Consent](consent.md) is for websites that have to ask readers first.
+- [Ads without the script](client.md) is the same conversation with the server, for an app of your own.

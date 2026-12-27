@@ -19,7 +19,7 @@ export const documents = await readDocs(`${BASE}docs/`);
 /** Where a document is in the repository. */
 export const fileOf = (name: string): string => (name === "readme" || name === "changelog" ? `${name.toUpperCase()}.md` : `docs/${name}.md`);
 
-const plain = (html: string): string => (JSDOM.fragment(html).textContent ?? "").replace(/\s+/g, " ").trim();
+export const plain = (html: string): string => (JSDOM.fragment(html).textContent ?? "").replace(/\s+/g, " ").trim();
 
 /** What a document is about: whole sentences of its first paragraph, as many as a search result shows. */
 export function about(name: string): string {

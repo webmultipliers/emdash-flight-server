@@ -1,11 +1,21 @@
 ---
 import Page from "../../Page.astro";
-import { about, BASE, documents, fileOf, groups, NAME, REPOSITORY } from "../../site.ts";
+import { about, BASE, documents, fileOf, groups, NAME, plain, REPOSITORY } from "../../site.ts";
 
 export const getStaticPaths = () => Object.keys(documents).map((name) => ({ params: { name } }));
 
 const { name } = Astro.params;
 const { title, html, headings } = documents[name];
+/** What is under each heading, so that a long guide can be found through. */
+const under = new Map<string, { slug: string; text: string }[]>();
+for (const part of html.split(/(?=<h2)/)) {
+	const [, slug] = /^<h2 id="([^"]+)"/.exec(part) ?? [];
+	if (slug)
+		under.set(
+			slug,
+			[...part.matchAll(/<h3 id="([^"]+)">(.*?)<\/h3>/gs)].map(([, slug, text]) => ({ slug, text: plain(text) })),
+		);
+}
 const parts = name === "changelog" || headings.length < 3 ? [] : headings;
 const order = groups.flatMap(({ names }) => names);
 const [before, next] = [order[order.indexOf(name) - 1], order[order.indexOf(name) + 1]];
@@ -41,7 +51,16 @@ const group = groups.find(({ names }) => names.includes(name));
 					<summary>On this page</summary>
 					<nav aria-label="On this page">
 						<p>On this page</p>
-						<ul>{parts.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ul>
+						<ul>
+							{parts.map(({ slug, text }) => (
+								<li>
+									<a href={`#${slug}`}>{text}</a>
+									{(under.get(slug) ?? []).length > 0 && (
+										<ul>{under.get(slug)?.map((one) => <li><a href={`#${one.slug}`}>{one.text}</a></li>)}</ul>
+									)}
+								</li>
+							))}
+						</ul>
 					</nav>
 				</details>
 			)

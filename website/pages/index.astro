@@ -1,6 +1,6 @@
 ---
 import Turn from "../ai/Turn.astro";
-import { booking, DRAWN, ORDER, result } from "../day.ts";
+import { DRAWN, ORDER, PRICE } from "../day.ts";
 import Page from "../Page.astro";
 import { BASE, costs, NAME, opening } from "../site.ts";
 import { tour } from "../tour/surfaces.ts";
@@ -12,7 +12,6 @@ const { free, paid, more, until } = costs();
 const guide = (to: string) => `${BASE}docs/${to}`;
 /** Drawn as each is on a website. Every kind is in the gallery. */
 const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
-const most = Math.max(...result.days.map(({ served }) => served));
 ---
 
 <Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight helps a small website sell its own ads. Sponsors pick a package and pay you directly. A free ad server built with EmDash and Cloudflare." path="" live>
@@ -52,18 +51,8 @@ const most = Math.max(...result.days.map(({ served }) => served));
 			<li id="sell">
 				<h3>You say what you sell</h3>
 				<div>
-					<p>For example, a quarter of the ad views in your articles for a week, for {booking.total.replace(/\.00$/, "")}. You set the price, and sponsors always see the current offer, never an old price or a week that is already taken.</p>
+					<p>For example, a quarter of the ad views in your articles for a week, for {PRICE}. You set the price, and sponsors always see the current offer, never an old price or a week that is already taken.</p>
 					<p class="see"><a href={`${BASE}tour/offer`}>See the offer in the tour</a></p>
-				</div>
-				<div class="order tone-1">
-					<p class="of">Advertise on The Daily Loaf</p>
-					{
-						booking.packs.map(({ name, voice, price, chosen }) => (
-							<p class:list={["pack", { chosen }]}>
-								<strong>{name}</strong> <span>{voice}% of the views for a week</span> <b>{price}</b>
-							</p>
-						))
-					}
 				</div>
 			</li>
 			<li id="ask">
@@ -92,18 +81,6 @@ const most = Math.max(...result.days.map(({ served }) => served));
 				<div>
 					<p>Afterwards, you and the sponsor can see how often the ad was shown, seen, and clicked. If it fell short of what was sold, Flight says so and suggests a fair credit.</p>
 					<p class="see"><a href={`${BASE}tour/prove`}>See the results in the tour</a></p>
-				</div>
-				<div class="proof">
-					<p class="verdict">{result.verdict}</p>
-					<dl>
-						<div><dt>Shown</dt><dd>{result.served}</dd></div>
-						<div><dt>Seen</dt><dd>{result.seen}</dd></div>
-						<div><dt>Clicked</dt><dd>{result.clicks}</dd></div>
-					</dl>
-					<ol class="week" aria-label="How often it was shown on each day">
-						{result.days.map(({ day, served, seen }) => <li><b>{served}</b><span style={`height:${(served / most) * 6}rem`}><i style={`height:${(seen / served) * 100}%`} /></span>{day}</li>)}
-					</ol>
-					<p class="small">One made-up week. The dark part is how often the ad was seen, not just shown.</p>
 				</div>
 			</li>
 		</ol>

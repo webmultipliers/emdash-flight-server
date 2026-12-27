@@ -4,12 +4,12 @@
  * same records as the playground's, so nothing on the page is drawn by hand.
  */
 
-import { saySold, sayGot, VERDICTS } from "../src/flight/audit.ts";
+import { saySold, sayGot } from "../src/flight/audit.ts";
 import type { Reason } from "../src/flight/engine.ts";
 import { priceIn } from "../src/flight/orders.ts";
 import { percent } from "../src/flight/report.ts";
 import { WHY } from "../src/flight/screens/test.ts";
-import { auditOf, countDay, decided, FIRST, PACKAGES, priceOf, READERS, readersOf, storyOf, YOU } from "../playground/story.ts";
+import { auditOf, countDay, decided, FIRST, priceOf, READERS, readersOf, storyOf, YOU } from "../playground/story.ts";
 
 const story = storyOf(FIRST);
 const [day] = story.days;
@@ -68,30 +68,16 @@ const everyone = story.sponsors.map(({ id, name }, at) => {
 });
 export const rows = ORDER.map((id) => everyone[id - 1]);
 const price = priceOf(FIRST);
-/** The visitor's booking, as the page for sponsors says it. */
-export const booking = {
-	packs: PACKAGES.map(({ name, voice, price: { amount, currency } }, at) => ({
-		name,
-		voice,
-		price: priceIn(amount ?? 0, currency),
-		chosen: at === FIRST.pack,
-	})),
-	total: priceIn(price.total, price.currency),
-	words: FIRST.words,
-};
+/** What the visitor's booking costs. */
+export const PRICE = priceIn(price.total, price.currency).replace(/\.00$/, "");
 
 const week = story.days.map((one) => countDay(story, one));
 const audit = auditOf(story, week);
-const all = (of: (one: (typeof week)[number]) => number) => week.reduce((sum, one) => sum + of(one), 0);
-/** What came of it, as the server's own check of a booking says it. */
+/** What came of it, as the server's own check of a booking says it, for the pictures in the guides. */
 export const result = {
-	verdict: VERDICTS[audit.verdict],
 	sold: saySold(audit),
 	got: sayGot(audit),
 	asked: audit.asked.toLocaleString("en-US"),
-	served: audit.served.toLocaleString("en-US"),
-	seen: all((one) => one.seen).toLocaleString("en-US"),
-	clicks: all((one) => one.clicks).toLocaleString("en-US"),
 	days: week.map((one) => ({
 		day: new Date(`${one.day}T00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
 		served: one.served.get(YOU) ?? 0,

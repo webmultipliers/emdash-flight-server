@@ -5,12 +5,20 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 import { smallerScripts } from "../scripts/smaller.mjs";
+import { kindsInWords, placesInWords, storyInWords } from "./words.ts";
+
+/** Puts what the scripts show into the pages in words, where each names it. */
+const inWords = {
+	name: "playground-in-words",
+	transformIndexHtml: (html) =>
+		html.replace(/<!-- in words: (\w+) -->/g, (_, name) => ({ kinds: kindsInWords, places: placesInWords, story: storyInWords })[name]()),
+};
 
 export default defineConfig({
 	root: fileURLToPath(new URL(".", import.meta.url)),
 	// It works under any address, such as example.github.io/emdash-flight-server/.
 	base: "./",
-	plugins: [smallerScripts],
+	plugins: [smallerScripts, inWords],
 	build: {
 		outDir: "../dist-playground",
 		emptyOutDir: true,

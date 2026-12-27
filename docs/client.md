@@ -1,8 +1,45 @@
 # Ads without the script
 
-Most websites need only [the script](implementation.md), which does all of this by itself. This page is for whoever writes a client of their own, such as an app: how it asks for ads and says what happened to them.
+An app's own screens can't load a website's script. They can still show your sponsors' ads: the app asks your server for one, draws it, and says whether it was seen. This page is for whoever writes that app, or any other program that shows ads by itself.
 
-To book ads or read results from a program, see [The API](api.md) instead.
+A website doesn't need any of this, because [the script](implementation.md) does it all. To book ads or read results from a program, see [The API](api.md) instead.
+
+## The whole of it, once
+
+There are three steps. This shows a text ad in one place, for a website with the key `example-magazine`:
+
+```js
+const server = "https://sponsors.example.com";
+const send = (path, body) => fetch(server + path, { method: "POST", body: JSON.stringify(body) });
+
+// 1. Ask which ad this place gets now.
+const answer = await (await send("/v1/decide", {
+	v: 1,
+	site: "example-magazine",
+	device: "phone",
+	placements: [{ id: "article-sidebar" }],
+	shown: [],
+})).json();
+const ad = answer.ok ? answer.placements[0] : {};
+
+if (ad.format === "text") {
+	// 2. Draw it, with your label over it. drawAd is yours to write.
+	drawAd("Sponsored", ad.fields.sponsored, ad.fields.desc, ad.fields.ctatext, ad.fields.url);
+
+	// 3. Say what happened. Send "click" too when the reader opens it.
+	await send("/v1/count", { v: 1, token: ad.token, events: ["served"] });
+	// At least a second later, once half of the ad was in view for a second:
+	await send("/v1/count", { v: 1, token: ad.token, events: ["served", "seen"] });
+}
+```
+
+In a browser that is nearly enough. Elsewhere, add the `Origin` header named below. The rest of this page is what each step takes and answers.
+
+- **Decide** is the question which ad shows. The server chooses, by what is booked at that moment.
+- **Count** says what became of the ad: it was served, seen or clicked.
+- **Report** is a reader who says that something is wrong with an ad.
+
+## What every request needs
 
 The script uses these addresses itself. They are public, so they only grow. Send JSON as `text/plain`, in a `POST` of at most 20,000 bytes, with an `Origin` header that names one of the site's domains. A client that asks for a reader passes on the reader's `User-Agent`: a program's own name can be a known bot's, and a bot's requests aren't counted.
 
@@ -143,3 +180,9 @@ POST /v1/answer
 ```
 
 The same message as for a count, so it counts what is in it too. The answer says how others answered: `{ "ok": true, "percents": [ 62, 27, 11 ], "of": 1204 }`, one number for each answer in its order, and `of` how many answers that is. A quiz also says which one was `right`, counted from 1. `{ "ok": false }` means that it wasn't taken, and can be sent again.
+
+## What next
+
+- [For developers](implementation.md) says what the script does with each kind of ad, which is worth copying.
+- [Costs and limits](costs.md) says what each request comes to.
+- [The API](api.md) is for programs that book ads and read results.

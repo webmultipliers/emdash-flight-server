@@ -1,6 +1,31 @@
 # Changelog
 
-What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first. [Updating](docs/updating.md) says how a server gets one.
+What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first. [Updating](docs/updating.md) says how a server gets one, and [the guides](README.md#documentation) say how to use what is in it.
+
+| Released (UTC) | Versions |
+| --- | --- |
+| December 27, 2026 | 0.101.1 and later |
+| December 26, 2026 | 0.99.9 to 0.101.0 |
+| December 25, 2026 | 0.59.0 to 0.99.8 |
+| December 24, 2026 | 0.29.0 to 0.58.0 |
+| December 23, 2026 | 0.7.0 to 0.28.0 |
+| December 22, 2026 | 0.4.0 to 0.6.0 |
+
+The exact time of each is on [the list of releases](https://github.com/webmultipliers/emdash-flight-server/releases).
+
+**Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
+
+## 0.101.3
+
+Every guide now starts with what you came to do, and explains the admin's own words where they first come up. What they say about the server is the same, and no tool changed, so Agent access stays as it is.
+
+- **The guide to the admin** begins with the words you meet on every screen, and has a heading for each way to book an ad by hand.
+- **Costs** begins with a short table: what you pay for how many ads. What uses more is sorted by who causes it.
+- **Emails** sorts what you are told about: requests, ads, money and the server.
+- **Ads without the script** has a whole example, from the question to the count.
+- **Backing up** says how to try a backup once before you need it.
+- **What was never tried for real** is at the top of the guides to your own domain and to importing, and not only further down.
+- **What changed**, this page, says when versions came out and what was taken out again.
 
 ## 0.101.2
 

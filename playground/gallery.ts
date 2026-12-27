@@ -1,7 +1,7 @@
 /** Every kind of ad side by side, and the places they can go. Each is drawn by the script that websites load. */
 
 import { drawing } from "./drawings.ts";
-import { EMAIL, type Kind, kindsOn, PLACES } from "./kinds.ts";
+import { EMAIL, type Kind, kindsOn, NEEDS, PLACES } from "./kinds.ts";
 import { website } from "./website.ts";
 
 const at = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -46,6 +46,7 @@ function showKind(kind: Kind): void {
 		"",
 		title,
 		make("p", `${what[0].toUpperCase()}${what.slice(1)}. ${good}`),
+		make("p", "", make("b", "It needs:"), ` ${NEEDS[key].needs} `, make("b", "Where it can go:"), ` ${NEEDS[key].goes}`),
 		live.figure,
 		make(
 			"p",
@@ -56,7 +57,11 @@ function showKind(kind: Kind): void {
 	article.setAttribute("aria-labelledby", key);
 	at("all").appendChild(article);
 	const site = website(live.frame);
-	draws.push((dark) => site.draw(ad, dark));
+	const under = live.figure.querySelector("figcaption") as HTMLElement;
+	draws.push((dark) => {
+		under.textContent = `On the website, ${dark ? "dark" : "light"}`;
+		site.draw(ad, dark);
+	});
 	fit(live.frame);
 }
 
@@ -119,6 +124,8 @@ function showEmail(): void {
 	});
 }
 
+// Until here the page has them in words only (words.ts), for whoever runs no script.
+for (const id of ["all", "spots"]) at(id).replaceChildren();
 kinds.forEach(showKind);
 PLACES.forEach(showPlace);
 showEmail();

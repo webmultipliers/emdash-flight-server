@@ -1,12 +1,12 @@
 # One sponsor, screen by screen
 
-One sponsor of one website, from the day the website first writes to them to the day they book again. The website, its sponsors and its readers are made up. The screens aren't: each picture is of a real server with these records in it, taken by a script.
+What does a sale look like from your side of the desk? Here is one, in eleven screens, from the day a website first writes to a sponsor to the day that sponsor books again. The website, its sponsors and its readers are made up. The screens aren't: each picture is of a real server with these records in it, taken by a script.
 
 The website is The Daily Loaf, which writes about bread. It has two places for an ad, at the top of the page and in the article. Millbrook Flour buys a quarter of the views in the article for two weeks, for $350. Rye & Sons and Copper Kettle have bookings too, and the website's own ad shows where nothing is sold.
 
 The story is told in its order. The pictures were all taken on one day, the tenth of the booking, so the dates in the first ones are later than they would have been.
 
-This is another story than [the tour on the website](https://webmultipliers.github.io/emdash-flight-server/tour), which follows one booking and what each side sees of it. The names are the same, but it is another month with other bookings, so the numbers differ.
+[The tour on the website](https://webmultipliers.github.io/emdash-flight-server/tour) is the shorter one, and tells what each side sees of a booking. The names are the same there, but it is another month with other bookings, so the numbers differ.
 
 To do the same with your hands, [open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/), or start a server with [From nothing to a sold ad](start.md).
 
@@ -16,13 +16,15 @@ It starts before anything is sold. A reader works at the mill, so the owner of T
 
 ![The prospect Millbrook Flour: planned, a follow-up in a few days, the package to offer and a note](tour/tour-prospect.png)
 
-More in [Selling to sponsors](selling.md).
+More in [Selling to sponsors](selling.md#write-a-proposal).
 
 ## 2. The proposal
 
 **Write them a proposal** makes a page of its own, at an address only the mill gets: the place, the share, the days and the price, with the day it holds until. It is written once and never changes, and it names no other sponsor.
 
 ![The proposal for Millbrook Flour: a quarter of the article, 25% of the views, two weeks, $350](tour/tour-proposal.png)
+
+More in [Write a proposal](selling.md#write-a-proposal).
 
 ## 3. The media kit
 
@@ -37,6 +39,8 @@ More in [Selling to sponsors](selling.md#the-media-kit).
 A sponsor nobody pitched starts here: they choose the package and a first day, write their ad and send it, without an account. A request is no booking yet. Someone at the website reads it first, and booking it makes a draft. The mill said yes on the phone, so the owner pressed **Make them a sponsor** and booked it.
 
 ![The page for sponsors: the package, the first day and the form for the ad](tour/tour-packages.png)
+
+More in [What happens to a request](bookings.md#what-happens-to-a-request).
 
 ## 5. The Overview
 
@@ -60,6 +64,8 @@ Why did a reader get this ad and not another? The owner can ask for an ad as a p
 
 ![Test a request: three flights could show in the article, with 45%, 30% and 25% of the time](tour/tour-test.png)
 
+More in [When it doesn't show](admin.md#if-it-doesnt-show).
+
 A flight that can't show has its reason in the last column: not on these pages, not at this hour, a competitor is on the page, or the reader didn't let another company in. [The playground](https://webmultipliers.github.io/emdash-flight-server/playground/#hard) plays those cases reader by reader.
 
 ## 8. The sponsor's own page
@@ -76,6 +82,8 @@ A second link shows only the results, so the mill can send it to its owner. It b
 
 ![The results of Millbrook Flour: less than sold, a bar for each of eight days and a gap, and a table of served, seen and clicks](tour/tour-results.png)
 
+More in [What the sponsor sees](bookings.md#what-the-sponsor-sees).
+
 ## 10. Credit, and the renewal
 
 For the day that was lost, the order's screen suggested $26.32: the part of the price for the views the mill didn't get. The owner gave it as credit, with a reason the mill reads on its page. Credit is no money. It is only ever used on the sponsor's next order.
@@ -83,6 +91,8 @@ For the day that was lost, the order's screen suggested $26.32: the part of the 
 That next order is one form on the same screen: **Renew it, or make up for a problem** makes a draft for the two weeks after these, which holds its days until someone authorizes it. With the credit used on it, $323.68 is left to pay. The list above says what the ad still waits for, and the mill sees the same list.
 
 ![The renewal of the mill's order: a draft for the next two weeks, $350 with $323.68 to come, and what the ad still needs](tour/tour-renewal.png)
+
+More in [Credit for a sponsor](payments.md#credit-for-a-sponsor) and [Let a sponsor renew first](bookings.md#let-a-sponsor-renew-first).
 
 ## 11. Reports
 
@@ -106,3 +116,9 @@ What holds them to their rules is in [What can never happen](never.md).
 ## How the pictures are made
 
 `scripts/tour.mjs` types these records into a new server through its admin, as a person would, and takes each picture. Only the nine days that are over are written into the database directly, with the pause on one of them, because no server counts anything for yesterday.
+
+## What next
+
+- [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) for the same kind of sale from the sponsor's side.
+- [Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/) and book an ad yourself.
+- [From nothing to a sold ad](start.md) is where your own begins.

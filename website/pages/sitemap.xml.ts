@@ -1,3 +1,5 @@
+/** Every page for people. llms.txt isn't one: the page about AI links to it, and it only leads to these. */
+
 import { documents, whole } from "../site.ts";
 import { stopsOf } from "../tour/stops.ts";
 import { tour } from "../tour/surfaces.ts";

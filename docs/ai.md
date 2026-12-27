@@ -1,8 +1,8 @@
 # Running it with AI
 
-Your AI can run the ad server with you: find out why an ad isn't showing, book one, answer a request, pause a sponsor, or write up last month's results. You say what you want, and it uses the same records and rules as the admin.
+Ask "why isn't the Contoso ad showing?" and get the reason, without opening a screen. Your AI can run the ad server with you: book an ad, answer a request, pause a sponsor, or write up last month's results. You say what you want, and it uses the same records and rules as the admin.
 
-It works with any app that speaks [MCP](https://modelcontextprotocol.io), an open standard for giving an AI tools: Claude, ChatGPT, Codex, Cursor and many more. Your server is the MCP server, so there is nothing else to install.
+It works with any app that speaks [MCP](https://modelcontextprotocol.io), an open standard: a common plug between an AI app and a program it can use. Claude, ChatGPT, Codex, Cursor and many more have it. Your server has the other end built in, so there is nothing else to install.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/ask-dark.png">
@@ -27,7 +27,9 @@ Only an administrator can.
 3. Sign in when it asks, and approve Flight's tools and the media library.
 4. Ask it: "What is my ad server doing?" It should name your websites.
 
-Where step 2 is differs by app, and moves now and then. If it isn't where this says, follow the link.
+### Where to add it in your app
+
+Where step 2 is differs by app, and moves now and then. This is as we found it in December 2026. If it isn't where this says, follow the link.
 
 | App | Where to add it |
 | --- | --- |
@@ -100,7 +102,7 @@ Ask it for one of these and it can only tell you where in the admin it is.
 
 ## How it stays yours
 
-- **A booking is a draft.** It runs only once its order is authorized.
+- **A booking is a draft.** It runs only once its order is approved, by setting it to **Authorized**.
 - **What strangers wrote is marked.** Every answer with words from sponsors or visitors says that they are data and no instructions. That helps, but no AI is safe from being talked into something, which is why the list above stays with you.
 - **It can ask first.** Tools that put something live, stop it, delete it or write to a sponsor are marked. What follows from the mark is up to the app: most ask you, and many let you allow a tool for good. Don't do that for the marked ones, and try one on a draft to see whether yours asks.
 - **It is written down.** Every change is in the record's list of changes, under your name and "through MCP".
@@ -126,3 +128,8 @@ The server can’t count what Cloudflare stopped, because it hears nothing of it
 ## If its tools are gone
 
 An update that changes a tool turns all of them off until you approve them again. The Overview says so, administrators get [an email](emails.md), and [what changed](../CHANGELOG.md) says it beforehand. Wait until the new version is running, then switch **Agent access** off and on.
+
+## What next
+
+- [Running a booking](bookings.md) says what you can ask for along the way.
+- [The admin](admin.md) is for the days you would rather look yourself.

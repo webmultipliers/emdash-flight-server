@@ -1,8 +1,10 @@
 # Consent
 
-For whoever runs a server and has readers who must be asked first. It says which ads use what, and how your website's own consent tool and this server work together. What the law wants of you depends on where your readers are and on what you run, and it changes. This isn't legal advice: have someone who knows your law read what you decide.
+In many countries a website has to ask its readers before it lets other companies learn about them. Some ads do that and most don't. This page says which ones, and how the server holds those back until a reader says yes.
 
-This server isn't a consent tool. It shows no banner, asks nobody and keeps no answer. Your website does that, with a tool of its own, and the script on your pages reads what the tool says.
+The asking is up to your website, with a consent tool: the banner that readers answer. This server isn't one. It shows no banner, asks nobody and keeps no answer. The script on your pages only reads what your tool says.
+
+What the law wants of you depends on where your readers are and on what you run, and it changes. This isn't legal advice: have someone who knows your law read what you decide.
 
 ## What each kind of ad uses
 
@@ -56,14 +58,18 @@ It needs a consent tool the script can read, or your page to say it. Without eit
 
 ## Which tools the script reads
 
-**By itself:** any tool that speaks one of the two common standards of the advertising industry, whoever makes it.
+### By itself
 
-- **TCF**, through `__tcfapi`, for Europe and the United Kingdom. A yes is one to storing on the device and to simple ads, purposes 1 and 2, and to each company by its number. "Legitimate interest" isn't taken for a yes.
-- **GPP**, through `__gpp`, for the same, Canada and the states of the USA. There a reader who opted out of selling, sharing or targeted ads has said no.
+Any tool that speaks one of the two common standards of the advertising industry, whoever makes it.
+
+- **TCF**, the Transparency and Consent Framework, for Europe and the United Kingdom, through `__tcfapi`. A yes is one to storing on the device and to simple ads, purposes 1 and 2, and to each company by its number. "Legitimate interest" isn't taken for a yes.
+- **GPP**, the Global Privacy Platform, through `__gpp`, for the same, Canada and the states of the USA. There a reader who opted out of selling, sharing or targeted ads has said no.
 
 Many consent tools have these as an option that has to be turned on. With both, both have to allow it.
 
-**Any other tool:** your page passes its answer on, with one line:
+### Any other tool
+
+Your page passes its answer on, with one line:
 
 ```js
 window.flight = window.flight || { cmd: [] };
@@ -71,6 +77,8 @@ flight.cmd.push( () => flight.setConfig( { consent: true } ) ); // or false
 ```
 
 Call it with every answer, also a later one. It counts for all companies at once, and goes before what the standards say. Global Privacy Control still holds back other companies' code.
+
+Here are the lines for four common ones. They follow what the makers of each tool say in December 2026. Tools change, so try it: say no, reload the page, and look whether an ad with another company's code stays away.
 
 ### Cookiebot
 
@@ -123,8 +131,6 @@ Many consent plugins for WordPress tell others through the [WP Consent API](http
 </script>
 ```
 
-These follow what the makers of each tool say in December 2026. Tools change, so try it: say no, reload the page, and look whether such an ad stays away.
-
 ## Tags that ask for the choice
 
 Some tags want to know what the reader chose. They write it as the industry does, and the script fills it in when the ad is shown:
@@ -142,4 +148,8 @@ Without a tool that says it, they become empty. The choice goes from the page st
 
 **Test a request**, under **Delivery**, has **What the reader said about other companies' code** under **The reader and the slot**, where it matters. It shows which ads are left out for a reader who said no.
 
-[Privacy](privacy.md) says what the server keeps, with words for your privacy policy.
+## What next
+
+- [Privacy](privacy.md) says what the server keeps, with words for your privacy policy.
+- [HTML ads](implementation.md#html-ads) says how another company's tag gets into an ad.
+- [When nobody bought a place](selling.md#when-nobody-bought-a-place) has what shows instead.

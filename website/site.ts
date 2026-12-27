@@ -21,8 +21,26 @@ export const fileOf = (name: string): string => (name === "readme" || name === "
 
 export const plain = (html: string): string => (JSDOM.fragment(html).textContent ?? "").replace(/\s+/g, " ").trim();
 
-/** What a document is about: whole sentences of its first paragraph, as many as a search result shows. */
+/** What a guide is about, for a search result and the list of guides, where its first words need the rest of the page to be understood. */
+const ABOUT: Record<string, string> = {
+	accounting: "Write invoices for sponsorships, share the money with partners, and make files for QuickBooks Online and Xero.",
+	ai: "Connect Claude, ChatGPT or another AI app to your ad server, and ask it for reports, answers and draft bookings.",
+	client: "Ask the ad server for an ad from an app, a server or a page without its script, and draw it yourself.",
+	compare:
+		"A self-hosted alternative to Revive Adserver, Broadstreet and Sponsy for direct sponsorships: what each does, and when another is the better choice.",
+	connections: "Send news of requests and orders to your team’s chat or customer list, and let a spreadsheet read your numbers.",
+	emails: "Which emails the server sends to you and to your sponsors, when, and how to set them up.",
+	implementation: "Put ads on any website with one script and one empty element, and style them as your own.",
+	importing: "Bring your bookings from a spreadsheet, Google Ad Manager, Revive Adserver or Paved, and look at everything before you import it.",
+	payments: "Let sponsors pay you directly by card through your own Stripe account, or by invoice. No commission is taken.",
+	readme: "Install a free, self-hosted ad server for direct sponsorships in your own Cloudflare account.",
+	selling: "Sell sponsorships on your website: packages with prices, a page where sponsors ask for a week, proposals and a media kit.",
+	tour: "One made-up sponsorship in eleven screens of the admin, from the first pitch to the day the sponsor books again.",
+};
+
+/** What a document is about: that, or whole sentences of its first paragraph, as many as a search result shows. */
 export function about(name: string): string {
+	if (name in ABOUT) return ABOUT[name];
 	const first = plain(/<p>(.*?)<\/p>/s.exec(documents[name].html)?.[1] ?? "");
 	let said = "";
 	for (const sentence of first.split(/(?<=[.?!]) /)) {

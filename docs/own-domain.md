@@ -1,10 +1,14 @@
 # Using your own domain
 
-Your server comes with an address that ends in `workers.dev`. It works, and you can keep it. With your own domain it is something like `sponsors.example.com` instead.
+A sponsor who is about to pay you looks at the address. Your server comes with one that ends in `workers.dev`. It works, and you can keep it. With your own domain it is something like `sponsors.example.com`, which says who you are.
 
-What that gets you:
+The easiest time is before you sign in to a new server for the first time. Later works too, and takes a few more steps.
 
-- **Sponsors see your name** on the media kit, the booking pages, their results and the links in your emails.
+**What was tried:** moving a running server and giving each website its own address were tried on a computer with two addresses, not yet on Cloudflare. The rule that slows down a flood follows Cloudflare's documentation, and wasn't tried on a server.
+
+## What you get
+
+- **Sponsors see your name** on your page about advertising, the booking pages, their results and the links in your emails.
 - **The links are yours.** If you ever [move to a new server](backup.md#making-a-server-from-a-backup), the domain can move with you, and the scripts and links go on working.
 - **It is meant for this.** Cloudflare recommends a domain for anything that matters to you, and [describes `workers.dev`](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) as one for personal projects.
 - **Fewer readers without ads, perhaps.** Some blocking rules only stop what comes from another domain than the page. An address under your website's own domain isn't that. It is no way around ad blockers.
@@ -13,7 +17,7 @@ It changes nothing about what an ad costs you.
 
 ## What you need
 
-A domain that uses Cloudflare's DNS, in the same Cloudflare account as your server. If yours is somewhere else, [add it to Cloudflare](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) first. That moves the DNS of the whole domain, its website and email too, so check that every record came along.
+A domain that uses Cloudflare's DNS, in the same Cloudflare account as your server. If yours is somewhere else, [add it to Cloudflare](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) first. DNS is what tells browsers and mail where a domain lives. Adding it moves the DNS of the whole domain, its website and email too, so check that every record came along.
 
 Choose a name that ad blockers leave alone. Common lists stop every address that starts with `ads.`, `adserver.`, `adsrv.`, `adv.`, `advert.`, `affiliate.`, `banner.` or `promo.`, and `adverts.`, `affiliates.` and `banners.` too. `sponsors.example.com` is a good one.
 
@@ -84,3 +88,8 @@ What it changes:
 "Advertise here" ads that you made before go on leading to the old address, which works. To change one, edit its link.
 
 A website without an address of its own uses the main one, as before. Two websites can't share one, and neither the website's own domain nor the main address can be chosen. Tried in December 2026 on a computer, with two addresses, not yet on Cloudflare.
+
+## What next
+
+- [Emails](emails.md) can come from the same domain.
+- [Backing up and moving a server](backup.md) is for moving to another server, not only another address.

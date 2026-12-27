@@ -5,7 +5,7 @@ import { exampleOf, type Format, KINDS_OF_AD } from "../src/flight/formats.ts";
 import { addDays } from "../src/flight/time.ts";
 
 export interface Kind extends Format {
-	key: string;
+	key: keyof typeof NEEDS;
 	ad: Ad;
 }
 
@@ -13,10 +13,10 @@ export interface Kind extends Format {
 export function kindsOn(today: string): Kind[] {
 	const counting = { desc: "20% off every bread knife. It ends {countdown}.", counts_to: addDays(today, 12), after: "The sale is over." };
 	return [
-		...Object.entries(KINDS_OF_AD as Record<string, Format>).map(([key, format]) => ({ ...format, key, ad: exampleOf(key) })),
+		...(Object.entries(KINDS_OF_AD) as [keyof typeof KINDS_OF_AD, Format][]).map(([key, format]) => ({ ...format, key, ad: exampleOf(key) })),
 		{
 			...KINDS_OF_AD.text,
-			key: "countdown",
+			key: "countdown" as const,
 			name: "Countdown",
 			what: "a text ad that says how many days are left, and changes at midnight",
 			good: "For anything with a last day. Any ad with words of its own can count down, and nobody has to be awake for it.",
@@ -49,4 +49,29 @@ export const PLACES = [
 export const EMAIL = {
 	name: "In an email",
 	says: "A newsletter runs no script, so the ad is a picture in a link. The server chooses it each time the email is opened, and a click opens the ad that reader saw. Nothing is pasted that stays as it was.",
+};
+
+const ANYWHERE = "Any place on a page that takes this kind.";
+/** What each kind needs besides the sponsor's name, and where it can go. docs/ads.md has all of it. */
+export const NEEDS: Record<keyof typeof KINDS_OF_AD | "countdown", { needs: string; goes: string }> = {
+	text: { needs: "A message, a link and its text.", goes: ANYWHERE },
+	image: { needs: "A picture and a description of it, a headline, a link and its text.", goes: ANYWHERE },
+	native: {
+		needs: "A picture and a description of it, a headline and a link.",
+		goes: "A list of articles, where it looks like one of them and says that it is sponsored.",
+	},
+	cards: { needs: "Two to six pictures, each with a description, a headline and a link.", goes: ANYWHERE },
+	coupon: { needs: "A headline, a code, a link and its text.", goes: ANYWHERE },
+	poll: { needs: "A question, two to five answers, a link and its text.", goes: ANYWHERE },
+	video: {
+		needs: "A film of up to 5 MB, its first picture and a description, a headline, a link and its text. Captions too, if anything is said.",
+		goes: ANYWHERE,
+	},
+	audio: { needs: "A recording of up to 5 MB, every word that is said in it, a headline, a link and its text.", goes: ANYWHERE },
+	banner: {
+		needs: "A picture in exactly one of the place’s sizes, a description of it and a link.",
+		goes: "A place with a fixed size, and an email. It is the only kind that an email can show.",
+	},
+	html: { needs: "Its own page, as HTML or a zip, a link and a description.", goes: "A place with a fixed size." },
+	countdown: { needs: "What a text ad needs, the last day, and what it says afterwards.", goes: "Wherever a text ad can go." },
 };

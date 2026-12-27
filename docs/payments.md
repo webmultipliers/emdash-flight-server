@@ -1,6 +1,8 @@
 # Taking payments with Stripe
 
-Sponsors can pay an order from their private page, straight into your own Stripe account. The order then says by itself that it is paid. This software takes no part of the money and never sees a card number.
+Sponsors pay you, not this software. They press **Pay** on their private page, the money goes straight into your own Stripe account, and the booking then says by itself that it is paid.
+
+Nobody takes a part of it but Stripe, which charges its usual fees. The server never sees a card number. If you would rather be paid by bank transfer or another way, you can leave Stripe out: record each payment on the order by hand, or give the order a **Payment link** of your own.
 
 It was tried in tests, against a stand-in for Stripe, and [not yet with real money](../README.md#what-hasnt-been-proven-yet). Look at your first payment in Stripe too.
 
@@ -9,7 +11,7 @@ It was tried in tests, against a stand-in for Stripe, and [not yet with real mon
   <img src="graphics/money.png" alt="The sponsor presses Pay, Stripe’s own page takes the payment, and the money lands in your Stripe account, less Stripe’s fee. Your server is beside it: it opens the page, asks whether the money arrived, and marks the order as paid." width="720">
 </picture>
 
-You need a Stripe account that can take payments. Stripe charges its usual fees.
+You need a Stripe account that can take payments. An **order**, below, is what you and a sponsor agreed: [the admin's words](admin.md#the-words-it-uses).
 
 ## Connect your account
 
@@ -28,7 +30,7 @@ You need a Stripe account that can take payments. Stripe charges its usual fees.
 
 The key can't send your money anywhere or read your customers' cards. It is kept on your server only, and never shown again. A key that starts with `sk_` can do everything in your account, so the server refuses it.
 
-There is no webhook to set up.
+That is all. If you have set up Stripe elsewhere before, you may look for a webhook, a message from Stripe to your server. There is none here.
 
 ### Try it first
 
@@ -46,11 +48,11 @@ A payment from a bank account can take some days. The page says that it is on it
 
 ## Goes live once it is paid
 
-A package and an order have this choice. A draft booking with it is set to **Authorized** by itself once all of it is paid, through Stripe or recorded by you, and its ad runs on its days. Read the ad before you make the booking, because nothing waits for you after that.
+If you don't want to be the one a paid ad waits for, let the payment start it. A package and an order have this choice. A draft booking with it is set to **Authorized** by itself once all of it is paid, through Stripe or recorded by you, and its ad runs on its days. Read the ad before you make the booking, because nothing waits for you after that.
 
 If the hold on its days ended before the sponsor paid, or before a bank payment was sent, the order stays a draft and you get an email. Look whether the days are still free.
 
-Without this choice, you authorize every order yourself, as before.
+Without this choice, you approve every order yourself, by setting it to **Authorized**.
 
 ## Refunds and disputes
 
@@ -61,7 +63,11 @@ A payment that came through Stripe can't be removed from its order. One you reco
 
 If you lower the price of an order that is paid already, its payments say how much more came in than its price. Give that back, or give the sponsor credit for it.
 
-## Paid in parts
+## When it isn't one price, paid once
+
+Most bookings are one amount, paid once. These are for the others.
+
+### Paid in parts
 
 A large booking can be paid in parts, each due on its own day.
 
@@ -76,18 +82,7 @@ A large booking can be paid in parts, each due on its own day.
 
 Late parts never stop an ad.
 
-## Follow up on late payments
-
-On a site's screen, under **Settings**, **Emails to sponsors**:
-
-- **Late payments** is the days after a payment was due on which its sponsor is emailed, such as `1, 7, 14`. Left empty, they get one, on the next day. It needs [emails to sponsors](emails.md) on, and you can still read each one first.
-- **Tell me after so many days** emails the administrators that a payment is late. It works without emails to sponsors too.
-
-Each goes once, for each part of an order [paid in parts](#paid-in-parts), and they stop when it is paid. While money is on its way through Stripe, or the page to pay on was open a moment ago, nobody is asked for it.
-
-A late payment never stops an ad. To stop one, pause its order.
-
-## What each line costs
+### What each line costs
 
 One order can be for things that aren't worth the same, such as a sponsored post for $400 and ad space for $100. Say so, and credit, months and shares go by it.
 
@@ -100,7 +95,7 @@ One order can be for things that aren't worth the same, such as a sponsored post
 - If you change the order's price yourself, change its lines too.
 - You can change them at any time. For a month that is closed, the difference is a correction in the month that is open.
 
-## Pay for one part and trade for another
+### Pay for one part and trade for another
 
 A sponsor can pay for the ad and give you something else for the post, in one order.
 
@@ -115,9 +110,20 @@ A sponsor can pay for the ad and give you something else for the post, in one or
 - When a sponsor asks for [more of the views](bookings.md#changes-while-an-ad-runs) of an ad that is traded, it always waits for you.
 - For an order where nothing is paid, choose the kind **Comp or barter** instead. [Give an ad away or trade it](selling.md#give-an-ad-away-or-trade-it) has the steps.
 
+## Follow up on late payments
+
+Asking for money is nobody's favorite job, so the server can do it. On a site's screen, under **Settings**, **Emails to sponsors**:
+
+- **Late payments** is the days after a payment was due on which its sponsor is emailed, such as `1, 7, 14`. Left empty, they get one, on the next day. It needs [emails to sponsors](emails.md) on, and you can still read each one first.
+- **Tell me after so many days** emails the administrators that a payment is late. It works without emails to sponsors too.
+
+Each goes once, for each part of an order [paid in parts](#paid-in-parts), and they stop when it is paid. While money is on its way through Stripe, or the page to pay on was open a moment ago, nobody is asked for it.
+
+A late payment never stops an ad. To stop one, pause its order.
+
 ## Credit for a sponsor
 
-When a booking got fewer views than it was sold, you can owe the sponsor a part of its price instead of money or a free renewal.
+Sometimes a booking gets fewer views than you sold. You could give money back, or a free week. Or you give credit: a part of the price that the sponsor can use on their next booking with you.
 
 1. On the order, under **Money**, open **Give credit for a problem**. Where the order fell short, it suggests an amount: the part of the price for the views it didn't get, on the days that are over. Change it as you like. Where the order has [a price for each line](#what-each-line-costs), only the ad's own price counts. An order that is also for a post or an episode gets no suggestion without them. You can also give credit on the sponsor's own screen, for no order.
 2. Say why, and the last day to use it if there is one. The sponsor reads both on the page of each of their bookings.
@@ -125,13 +131,15 @@ When a booking got fewer views than it was sold, you can owe the sponsor a part 
 
 The sponsor's screen has the balance, and a line for each part that was given, used, put back or ended. No line is ever changed. Credit can't be used twice, and what ends first is used first.
 
+### What credit is, and isn't
+
 Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order. Credit whose last day passed in the meantime is given again, without a last day. An order's price can't go below the credit it uses: put the credit back first, and use it again once the new price is saved.
 
 Credit is also given by itself, when a sponsor [gives up a part of the views](bookings.md#changes-while-an-ad-runs) and the package allows it. The line says so.
 
 ## What you earned in each month
 
-Under **Reports**, **Earned by month** shows twelve months, up to the last day you chose.
+A sponsor who pays $300 in March for ads until May hasn't earned you $300 in March. Under **Reports**, **Earned by month** shows twelve months, up to the last day you chose.
 
 - **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post or an episode is earned on its day. The parts of an order add up to its price.
 - **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
@@ -151,4 +159,10 @@ The months before you updated to 0.53.0 were closed that day, as the orders were
 
 ## What it doesn't do
 
-It works out no tax, and keeps no cards to charge again. For invoices, see [Invoices, shares and your books](accounting.md). Each renewal is paid like a first order.
+It works out no tax, and keeps no cards to charge again. Each renewal is paid like a first order.
+
+## What next
+
+- [Invoices, shares and your books](accounting.md) has invoices, what partners are due, and files for your accounting program.
+- [Running a booking](bookings.md) is everything around the payment: the ad, the results and the renewal.
+- [Emails](emails.md) can remind sponsors of what is due.

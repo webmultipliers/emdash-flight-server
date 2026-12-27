@@ -1,8 +1,10 @@
 # Ghost and EmDash
 
-The ad server works on any website that takes one script. This is the short way on two kinds of them. For WordPress there is [another page](wordpress.md).
+If you write on Ghost, you can show your sponsors' ads by pasting one piece of code into Ghost's settings. On a website made with EmDash you change two files. This page has both, step by step.
 
-You need a site and a placement in the ad server first: the **Overview** asks for both. Copy the script's address there. It ends in `/flight.js`.
+For WordPress there is [another page](wordpress.md), and any other website that takes a script works [as in the first guide](start.md#2-connect-your-website).
+
+First tell the ad server about your website and a place for an ad, which it calls a **placement**: the **Overview** asks for both. Copy the script's address there. It ends in `/flight.js`.
 
 ## Ghost
 
@@ -25,13 +27,17 @@ Tried on December 24, 2026, with Ghost 6.85.1 and its default theme, Source 1.7.
 
 If you don't want to sell ads by tag, the last line is enough.
 
-**Choose where the ad goes.** Any of these works:
+### Choose where the ad goes in Ghost
+
+Any of these works:
 
 - **By clicking.** On the Overview, press **Choose the spot** and click on your page. Nothing changes in Ghost. See [Choose the ad's spot](start.md#3-choose-the-ads-spot).
 - **In every post, after a paragraph.** On the placement's screen, under **Settings**, open **Where it goes** and enter `.gh-content` under **Element it goes next to**, and choose **Inside it, after paragraph 3** or another one. A short post gets no ad. That is the name in Ghost's own themes. Another theme can have another.
 - **In one post.** Type `/html` in the editor, choose the HTML card, and paste the slot from the placement's screen, such as `<div data-flight="in-the-article"></div>`. Set the card's visibility to the web only: a newsletter can't run the script.
 
-**Show members no ads.** This needs one line in your theme, because Code injection can't ask who is signed in. In `default.hbs`, above `{{ghost_head}}`:
+### Show members no ads
+
+Readers who pay you may not want ads. This needs one line in your theme, because Code injection can't ask who is signed in. In `default.hbs`, above `{{ghost_head}}`:
 
 ```handlebars
 {{#if @member.paid}}<meta name="flight-ads" content="off">{{/if}}
@@ -68,18 +74,28 @@ Tried on December 24, 2026, with EmDash 1.8.0 and its blog template, on a fresh 
 
 If you don't want to sell ads by tag, only the script's line in step 2 is needed. Another template has its layout in a file of another name: the script goes in the one with `<head>`.
 
-**Choose where the ad goes:** by clicking on your page, as with Ghost, or in one of these ways:
+### Choose where the ad goes in EmDash
+
+Click on your page, as with Ghost, or use one of these ways:
 
 - **In every post, after a paragraph.** On the placement's screen, under **Settings**, open **Where it goes** and enter `[data-post-content]` under **Element it goes next to**, and choose a paragraph under **Where**.
 - **Anywhere in a layout or page.** Put the slot there, such as `<div data-flight="article-sidebar"></div>`.
 
 ## Sell a tag
 
+A sponsor may want only the readers of one subject. If your posts have tags, you can sell one.
+
 1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Settings**, **Ads on the site**, **Pages, topics and words**, add a line with `tag:` and the tag's slug, then a name: `tag:recipes Recipes`.
-2. Open the flight under **Delivery**, **Flights**, then **Pages, readers and hours**, and tick it.
+2. Open the sponsor's flight, their ad in its place, under **Delivery**, **Flights**, then **Pages, readers and hours**, and tick it.
 
 The ad then shows only on posts with that tag. **Test a request**, under **Delivery**, shows why an ad wins or loses on a page.
 
 ## Check that it works
 
 On the Overview, **Check this page** says what is missing. When an ad doesn't show, first turn off your ad blocker for your website, then look at the browser's console: the script says there when your domain isn't one of the site's.
+
+## What next
+
+- [Selling to sponsors](selling.md) has packages, prices and the page where sponsors book.
+- [Ads in your emails](email-ads.md) works in Ghost's newsletters, with a picture.
+- [For developers](implementation.md) has everything else a page can do.

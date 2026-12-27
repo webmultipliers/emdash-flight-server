@@ -1,37 +1,41 @@
 # The admin
 
-Sign in at `/_emdash/admin` on your server's address. This page says what each screen is for, and who can do what. Without `/_emdash/admin`, the same address is a guide made from your own records: what runs and what waits for you, the code for each website, who gets each placement now, and a section for each sponsor.
+The admin is where you do the work: read what sponsors ask for, book their ads, see how those do, and let colleagues in. You don't have to learn all of it. Most days you need the Overview, which says what waits for you.
 
-## On your phone or as an app
-
-The admin can be installed, with an icon and a window of its own. It opens on the Overview.
-
-- **Android:** open the admin in Chrome, then the menu with three dots, **Add to Home screen**, **Install**.
-- **iPhone and iPad:** open it in Safari, then the share button, **Add to Home Screen**. The app doesn't know that you are signed in to Safari, so sign in once more, with the same passkey.
-- **Computer:** in Chrome or Edge, press the install button at the end of the address bar. In Safari on a Mac, choose **File**, **Add to Dock**.
-
-You stay signed in for 30 days, in the app and in a browser. On a computer that others use, sign out when you are done.
-
-It needs a connection. Nothing is kept for later, because old numbers would mislead you. If your server has [a domain of its own](own-domain.md), move to it first: the app stays with the address it was installed from.
+Sign in at `/_emdash/admin` behind your server's address. Without that ending, the same address is a guide made from your own records: what runs and what waits for you, the code for each website, who gets each place now, and a section for each sponsor.
 
 ## The words it uses
 
-- A **site** is one of your websites. It has **placements**: places where ads go, such as a sidebar.
+The admin has a few words of its own. You meet them on every screen, so here they are once:
+
+- A **site** is one of your websites. It has **placements**: places for an ad, such as a sidebar.
 - A **sponsor** has **creatives**, the ads readers see, and **orders**, what was agreed.
 - A **flight** puts a creative of an order in one placement, for some days. It can hold a few that take turns.
 - A **package** is what a site offers sponsors. A **request** is a sponsor asking for one.
+
+And the ones about how ads share a place:
+
+- An order is a **draft** until you approve it, by setting it to **Authorized**. A draft can hold its days, and shows nothing.
+- A **share of voice** is the part of the views an ad was sold, such as 25% of the times that place is seen.
+- A **tier** is a flight's turn. Sold ads go first, and your own ads and whatever else fills a place come after them.
+- An ad is **served** when a page drew it, and **seen** when half of it was in view for a second.
+- A **slot** is the spot in your page where a placement's ad appears.
 
 An ad shows when its order is **Authorized**, today is one of its flight's days, and the page fits the flight.
 
 ## The screens
 
-The menu has four folders, and Overview, Reports and Activity on their own.
+You come here to look something up, so read only the screen you need. The menu has four folders, and Overview, Reports and Activity on their own.
 
 Your browser's Back, Forward and Reload work here. Each screen and record has an address of its own, to keep or to send to a colleague. If you changed something in a record's form and didn't save it, you are asked before you go back, open another screen or another page of the menu, reload, or close the tab.
 
-**Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
+### Overview
+
+Where your day starts: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 
 ### Sales
+
+Everything between a first word and a paid booking.
 
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
 - **Prospects**: who you want to pitch, what, and when to follow up.
@@ -45,8 +49,10 @@ Your browser's Back, Forward and Reload work here. Each screen and record has an
 
 ### Delivery
 
+What was agreed, and what readers see because of it.
+
 - **Orders**: what was agreed with a sponsor.
-  - Only an Authorized order runs. Pausing one stops it on every site.
+  - Only an order you approved, by setting it to **Authorized**, runs. Pausing one stops it on every site.
   - A draft can hold its days until a date.
   - It keeps its payments and says what is owed. Sponsors pay through [Stripe](payments.md) or a payment link of your own.
   - It can be [paid in parts](payments.md#paid-in-parts), such as a deposit and the rest later.
@@ -55,12 +61,14 @@ Your browser's Back, Forward and Reload work here. Each screen and record has an
   - It is renewed in one step.
   - It can have the whole page, so that no other sponsor shows beside it.
   - It has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
-- **Flights**: what runs where. A flight has a share of voice, such as 25% of the views, or splits what others leave. It can be for some pages, words on them, languages, places, devices, kinds of visit, weekdays and hours only.
+- **Flights**: what runs where. A flight has a share of the views, such as 25%, which its form calls the share of voice, or splits what others leave. It can be for some pages, words on them, languages, places, devices, kinds of visit, weekdays and hours only.
 - **Creatives**: the ads themselves. The media library, with the pictures they use, opens from here.
 - **Test a request**: ask as a page would, and see why each flight wins or loses, and which step fills a place nobody bought.
 - **Try a change**: see how a day that is over would have been split [with another booking or share](selling.md#try-a-change-before-you-sell-it).
 
 ### Inventory
+
+What you have to sell: your websites and the places on them.
 
 - **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
 - **Placements**: where ads can go, which kinds each takes, [what shows when nobody bought it](selling.md#when-nobody-bought-a-place), how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
@@ -68,11 +76,11 @@ Your browser's Back, Forward and Reload work here. Each screen and record has an
 
 ### Reports
 
-What became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
+How it went, for you, your sponsors and your bookkeeper: what became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
 
 ### Activity
 
-What everyone changed, the newest first. [How to use it](#who-did-what-and-notes-to-a-colleague).
+What everyone changed, the newest first. [What it shows, and notes to colleagues](#who-did-what-and-notes-to-a-colleague).
 
 ### A record's screen
 
@@ -82,6 +90,8 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 - **Notes and changes** has [notes to colleagues](#who-did-what-and-notes-to-a-colleague), who changed what, and the buttons that archive or delete it.
 
 ### Server
+
+How the server itself is set up. Only administrators see this.
 
 - **People**: who else can sign in, and what each can do.
 - **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
@@ -96,9 +106,11 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 
 Most sponsors book on [your page for them](selling.md). For one who called or wrote to you, or for an ad of your own, book it here.
 
-**A text ad, in one go.** On the Overview, open **Book it all in one form**. Write the ad, tick its placements, choose its days and press **Book**. This makes the sponsor, the ad, the order and a flight in each placement. The order is **Authorized** right away, so the ad runs from its first day, today if you leave that as it is. The form lists only placements that take text ads.
+### A text ad, in one go
 
-**Any other kind of ad, step by step:**
+On the Overview, open **Book it all in one form**. Write the ad, tick its placements, choose its days and press **Book**. This makes the sponsor, the ad, the order and a flight in each placement. The order is **Authorized** right away, so the ad runs from its first day, today if you leave that as it is. The form lists only placements that take text ads.
+
+### Any other kind of ad, step by step
 
 1. Under **Sales**, **Sponsors**, add the sponsor, or open the one you have.
 2. On the sponsor's screen, press **Add a creative**, choose its [kind](ads.md) and fill it in. Its screen says what it still lacks.
@@ -106,7 +118,7 @@ Most sponsors book on [your page for them](selling.md). For one who called or wr
 4. On the order, press **Add a flight**. Choose the creative and the placement, and what part of the views it gets. Add one for each placement.
 5. When everything is right, set the order's status to **Authorized** and save.
 
-What to choose on the way:
+### What to choose on the way
 
 - **The order's kind.** **Paid** is for money. **Comp or barter** is for an ad you [give away or trade](selling.md#give-an-ad-away-or-trade-it). **House** is for your own ads and whatever else fills [what nobody bought](selling.md#when-nobody-bought-a-place): under it a flight's tier is **House**, **Affiliate** or **Another company's tag**, and under the other two it is **Paid**.
 - **Share of voice** is the part of the views the ad gets, such as 25. With 0 it splits what the others leave, by its **Weight**: one with 2 gets twice as much as one with 1.
@@ -114,7 +126,9 @@ What to choose on the way:
 - **Whom it is for.** A flight can be for some pages, countries, regions, cities, languages, devices, kinds of visit, weekdays and hours. On a flight you already have, open **Pages, readers and hours**, under its **Settings**. Left empty, it is for everyone.
 - **Several ads that take turns.** On the flight, under **Its ads**, press **Add another ad, to take turns with this one**. A flight holds up to six of the same sponsor. They share what the flight gets, so more ads never get the sponsor more.
 
-**If it doesn't show**, open the flight: it says what it does and what is in its way. **Test a request**, under **Delivery**, says for one page why each flight wins or loses. [When a slot stays empty](implementation.md#when-a-slot-stays-empty) has the reasons that are on the website.
+### If it doesn't show
+
+Open the flight: it says what it does and what is in its way. **Test a request**, under **Delivery**, says for one page why each flight wins or loses. [When a slot stays empty](implementation.md#when-a-slot-stays-empty) has the reasons that are on the website.
 
 ## Lists
 
@@ -180,7 +194,21 @@ Templates have no site, so only people who work on every site see them.
 
 The keys do nothing while you type in a field. If they get in the way of a screen reader or a voice program, turn off **Keys** at the bottom of the window that **Find** opens. Your browser remembers it.
 
+## On your phone or as an app
+
+You can put the admin on your phone or computer like an app, with an icon and a window of its own. It opens on the Overview.
+
+- **Android:** open the admin in Chrome, then the menu with three dots, **Add to Home screen**, **Install**.
+- **iPhone and iPad:** open it in Safari, then the share button, **Add to Home Screen**. The app doesn't know that you are signed in to Safari, so sign in once more, with the same passkey.
+- **Computer:** in Chrome or Edge, press the install button at the end of the address bar. In Safari on a Mac, choose **File**, **Add to Dock**.
+
+You stay signed in for 30 days, in the app and in a browser. On a computer that others use, sign out when you are done.
+
+It needs a connection. Nothing is kept for later, because old numbers would mislead you. If your server has [a domain of its own](own-domain.md), move to it first: the app stays with the address it was installed from.
+
 ## Letting others in
+
+You don't have to do all of this alone, and nobody needs to see more than their work asks for.
 
 An administrator does everything. Anyone else gets one of three jobs, for every site or for some:
 
@@ -194,3 +222,9 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 2. Back under **People**, choose their job and their sites.
 
 Until you choose a job, they see nothing. They never see anything of a site they don't work on. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, AI apps' access and People stay with administrators.
+
+## What next
+
+- [Selling to sponsors](selling.md) sets up the page where sponsors book by themselves.
+- [Running a booking](bookings.md) goes from a request to the results.
+- [Running it with AI](ai.md) is for asking instead of looking.

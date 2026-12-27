@@ -1,6 +1,8 @@
 # Updating
 
-Your copy of EmDash Flight Server is yours, and you choose the version it runs. In the admin, **Server**, **Version** shows what it runs, what is newer and what that changes. Nothing changes until you say so, unless you let updates [install by themselves](#by-itself).
+Your server doesn't change behind your back. The copy is yours, and it runs the version you chose until you choose another. Updating takes a few presses, and you can go back.
+
+In the admin, **Server**, **Version** shows what your server runs, what is newer and what that changes. If you would rather not think about it, let updates [install by themselves](#by-itself), and read there whom you trust when you do. [What changed](../CHANGELOG.md) has every version.
 
 ## Choosing a version
 
@@ -13,17 +15,21 @@ The server holds no key to your code, so whoever gets into the admin can't chang
 
 After you choose a version that isn't the newest, your server stays on it. New versions aren't offered or installed until you update to the newest, or press **Ask me first** or **Install by itself**.
 
-**If there are no buttons,** the screen says why:
+### If there are no buttons
+
+The screen says why:
 
 - **One file is missing.** Your copy was made before version 0.32.0, and GitHub doesn't let an update add a workflow. Copy [`version.yml`](https://github.com/webmultipliers/emdash-flight-server/blob/main/.github/workflows/version.yml) into `.github/workflows` in your repository, with the links on the screen.
 - **It doesn't know its repository**, because it was deployed from a computer or from another place than GitHub. Use [your own computer](#on-your-own-computer).
 - **It deploys from this project's own repository**, not from a copy. It runs whatever is merged here.
 
-**If the issue gets no answer**, look under **Actions** in your repository. Workflows and issues both have to be on.
+### If the issue gets no answer
+
+Look under **Actions** in your repository. Workflows and issues both have to be on.
 
 ## Getting an update as a pull request
 
-The Version screen isn't the only way. Once a day, the **Update** workflow in your repository looks for a newer version and offers it as a pull request, merged with any changes you made yourself.
+If you work in GitHub anyway, you can update from there. Once a day, the **Update** workflow in your repository looks for a newer version and offers it as a pull request, a change that waits for your yes, merged with any changes you made yourself.
 
 1. Open the pull request in your repository and read what changed. Anything to do by hand is written there.
 2. Wait for its checks to pass.
@@ -31,6 +37,8 @@ The Version screen isn't the only way. Once a day, the **Update** workflow in yo
 4. If an AI app works with your server, and the notes say that its tools changed, switch **Agent access** for Flight off and on again under **Server**, **AI**, **Turn the tools on**. Do it once the new version runs.
 
 To look right away, open **Actions**, **Update**, and press **Run workflow**.
+
+### When it doesn't come as it should
 
 **If you get an issue instead of a pull request**, your repository doesn't let workflows open them, which is how GitHub sets up new ones. The issue has a link that opens it. To get the next one ready-made, open your repository's Settings, Actions, General, and turn on "Allow GitHub Actions to create and approve pull requests".
 
@@ -66,7 +74,9 @@ It waits for you, and the pull request says why, when:
 - you changed something in your repository after the pull request was made,
 - its checks didn't pass.
 
-You trust this project with your server when you turn it on: whoever gets a change into this project's repository can change what runs on it, three days later. The lock and the wait make that harder to do unseen, and don't rule it out. Without it, you read each version first.
+### What you trust when you turn it on
+
+You trust this project with your server: whoever gets a change into this project's repository can change what runs on it, three days later. The lock and the wait make that harder to do unseen, and don't rule it out. Without it, you read each version first.
 
 ## Hear about it when your server stops
 
@@ -141,3 +151,8 @@ Connected to GitHub, Cloudflare builds and deploys each merge to your default br
 ## What the check sends
 
 Once a day the server asks GitHub for the address of the newest release, and reads its list of changes when it is newer. The requests say nothing about your server, your sites or your sponsors.
+
+## What next
+
+- [What changed](../CHANGELOG.md) in each version, and anything to do by hand.
+- [Backing up](backup.md), before a big step.

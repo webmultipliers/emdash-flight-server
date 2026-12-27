@@ -439,12 +439,12 @@ figcaption {
 .chances .won span:first-child {
 	font-weight: 750;
 }
-.line {
+li > .line {
 	grid-column: 1 / -1;
 	height: 0.6rem;
 	background: var(--line);
 }
-.line i {
+li > .line i {
 	display: block;
 	height: 100%;
 	background: var(--tone);

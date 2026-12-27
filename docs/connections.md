@@ -1,11 +1,15 @@
 # Connecting other tools
 
-Another tool can hear what happens on your server, or read its numbers: a CRM, a spreadsheet, or your team's chat. To let sponsors pay through your Stripe account, see [Taking payments](payments.md). For files made for QuickBooks Online or Xero, see [Invoices, shares and your books](accounting.md#files-for-quickbooks-online-and-xero).
+You may already have a place where your work comes together: a spreadsheet, a list of customers, your team's chat. Your server can send its news there, or let that tool read its numbers, so you don't copy anything by hand.
 
-Under **Server**, **Connections**, an administrator lets another tool know what happens on the server. It works in two ways, and neither can change anything here:
+This page has both, and [a way for a sponsor's shop to report what it sold](#hear-from-a-sponsor-what-was-sold). To let sponsors pay through your Stripe account, see [Taking payments](payments.md). For files made for QuickBooks Online or Xero, see [Invoices, shares and your books](accounting.md#files-for-quickbooks-online-and-xero).
 
-- **Tell a tool when something changes.** The server sends a message to an address your tool gives you, when a request arrives or an order changes. Use it for a CRM, for bookkeeping, or for a message in your team's chat through Zapier, Make or n8n.
-- **Let a tool read your numbers.** The server gives you an address for each file, and the tool opens it whenever it likes. Use it for a spreadsheet or a dashboard.
+## The two ways
+
+An administrator sets them up under **Server**, **Connections**. There are two, and neither can change anything here:
+
+- **Tell a tool when something changes.** The server sends a message to an address your tool gives you, when a request arrives or an order changes. That is often called a webhook. Use it for a CRM, which is a list of your customers, for bookkeeping, or for a message in your team's chat through Zapier, Make or n8n.
+- **Let a tool read your numbers.** The server gives you an address for each file (CSV, which every spreadsheet opens, or JSON, which programs prefer), and the tool opens it whenever it likes. Use it for a spreadsheet or a dashboard.
 
 To let a program of your own book ads or change records, give it a key: see [the API](api.md).
 
@@ -44,11 +48,24 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 | `invoices` | invoice or credit note | id, number, kind, corrects, day, due, order_id, order, sponsor_id, sponsor, amount, tax, tax_name, currency |
 | `requests` | request | id, received, status, answered, order_id, sponsor, website, email\*, note\*, site, package, starts, ends, amount, currency, post, brief\* |
 
-\* Only with **Contact details too**. `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. In `outcomes`, `said_by` is `sponsor` for what [a sponsor’s system reported](#hear-from-a-sponsor-what-was-sold) and `page` for what [your own ads led to](implementation.md#say-what-your-own-ads-led-to), and `clicks` is all of that order’s or ad’s clicks on the website that day, so don’t add it up over the rows of one day. `next_due` and `next_owed` are what an order [paid in parts](payments.md#paid-in-parts) asks for now. `traded` and `given_free` are what the lines of a paid order that [aren't paid](payments.md#pay-for-one-part-and-trade-for-another) would have cost, as you stated it. They are no part of `amount`, and empty while one of them has no value. `apart` is yes for what was paid, or given back, for [a change of an order](payments.md#what-a-sponsor-sees) that isn't made: the order's `paid` and `owed` leave it out. In `credits`, `what` is given, used, back or ended, `credit_id` is the line that gave it, and the amounts of a sponsor add up to their balance. In `earned`, `of_month` differs from `month` for a [correction](payments.md#what-you-earned-in-each-month), a month that isn't closed can still change, and whole months are told. In `invoices`, a credit note is below zero, `corrects` is the number of its invoice, and `tax` is a part of the amount. `invoiced` is what an order's invoices bill, less its credit notes. Later versions can add columns, so read them by name and not by position.
+\* Only with **Contact details too**. Later versions can add columns, so read them by name and not by position.
+
+### What some columns mean
+
+- **Time in view.** `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view.
+- **Money** is in whole units, such as 250.5 for $250.50, and a payment given back is below zero.
+- **Outcomes.** `said_by` is `sponsor` for what [a sponsor’s system reported](#hear-from-a-sponsor-what-was-sold) and `page` for what [your own ads led to](implementation.md#say-what-your-own-ads-led-to), and `clicks` is all of that order’s or ad’s clicks on the website that day, so don’t add it up over the rows of one day.
+- **Parts and trades.** `next_due` and `next_owed` are what an order [paid in parts](payments.md#paid-in-parts) asks for now. `traded` and `given_free` are what the lines of a paid order that [aren't paid](payments.md#pay-for-one-part-and-trade-for-another) would have cost, as you stated it. They are no part of `amount`, and empty while one of them has no value.
+- **Money for a change.** `apart` is yes for what was paid, or given back, for [a change of an order](payments.md#what-a-sponsor-sees) that isn't made: the order's `paid` and `owed` leave it out.
+- **Credits.** `what` is given, used, back or ended, `credit_id` is the line that gave it, and the amounts of a sponsor add up to their balance.
+- **Earned.** `of_month` differs from `month` for a [correction](payments.md#what-you-earned-in-each-month), a month that isn't closed can still change, and whole months are told.
+- **Invoices.** A credit note is below zero, `corrects` is the number of its invoice, and `tax` is a part of the amount. `invoiced` is what an order's invoices bill, less its credit notes.
 
 ## Zapier, Make, n8n and others
 
-1. In your tool, start with a webhook: "Catch Hook" in Zapier, "Custom webhook" in Make, "Webhook" in n8n. It gives you an address.
+These programs pass a message on to almost any other tool.
+
+1. In your tool, start with a webhook, an address that waits for messages: "Catch Hook" in Zapier, "Custom webhook" in Make, "Webhook" in n8n. It gives you an address.
 2. Under Connections, open **Tell a tool when something changes**, paste the address, choose what to tell it and add it.
 3. Press **Send a test**. Your tool should show it.
 4. Change something small on an order, such as its reference, so that your tool sees what a real message holds. Then choose there what to do with it.
@@ -101,9 +118,13 @@ A sponsor sees clicks here, and sales in their own shop. Their system can say wh
 | 429 | Too many messages in a minute: try again in a minute. Or more than 10,000 of a kind in a day: the rest of that day isn’t counted |
 | 503 | Something went wrong. With an `id`, try again in a few minutes. Without one, it may have been counted already |
 
-**These numbers are the sponsor’s.** Your server can’t check them, and every table says who reported them. It keeps a total for each day and kind, and nothing else from the message: no name or amount, and of an `id` only a scrambled form, for a week. A sale is never matched to a click or a reader, so nobody can say which sale came from the ad. Set beside each other for some weeks, they still show whether more clicks came with more sales.
+### Whose numbers these are
 
-**The message should come from the sponsor’s server**, such as from the shop’s own “order paid” event, or through Zapier, Make or n8n. Another way, such as a line of code on the page that says thank you, works only by putting the secret in that page. Whoever opens the page can then read it and report what they like, and a page that is loaded again reports a second sale. Take such numbers as unproven.
+They are the sponsor’s. Your server can’t check them, and every table says who reported them. It keeps a total for each day and kind, and nothing else from the message: no name or amount, and of an `id` only a scrambled form, for a week. A sale is never matched to a click or a reader, so nobody can say which sale came from the ad. Set beside each other for some weeks, they still show whether more clicks came with more sales.
+
+### Where the message should come from
+
+From the sponsor’s server, such as from the shop’s own “order paid” event, or through Zapier, Make or n8n. Another way, such as a line of code on the page that says thank you, works only by putting the secret in that page. Whoever opens the page can then read it and report what they like, and a page that is loaded again reports a second sale. Take such numbers as unproven.
 
 If the secret got out, press **Replace both**. The old address stops at once. A backup leaves the secret out, so on a server made from one, turn it on again and send the sponsor to their page.
 
@@ -118,3 +139,8 @@ A message can come twice, when your tool took it and its answer got lost. Both h
 Whoever knows your tool's address can send to it. If that matters, check the signature. Messages follow [Standard Webhooks](https://www.standardwebhooks.com/), which has code for most languages. The key is on the Connections screen. In short: `webhook-signature` is `v1,` and the base64 of an HMAC-SHA256 over `webhook-id`, `webhook-timestamp` and the body, joined by dots. The key is what follows `whsec_`, from base64.
 
 A script in Google Sheets can take messages too, as a web app with `doPost`. It can't see headers, so it can't check them.
+
+## What next
+
+- [The API](api.md) is for a program that should change something here, not only listen.
+- [Privacy](privacy.md#your-sponsors) says what to write in your policy when a tool gets contact details.

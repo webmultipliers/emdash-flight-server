@@ -1,6 +1,6 @@
 # Compared with Sponsy, Broadstreet and Revive Adserver
 
-Selling a sponsorship and showing the ad are often two programs, with a spreadsheet between them. Here they are one: what you sold decides which ad shows, and both run in your own account.
+If you sell sponsorships today, you may do it in one program and show the ads with another, with a spreadsheet between them. Here they are one: what you sold decides which ad shows, and both run in your own account.
 
 That isn't the best choice for everyone. This page says when one of three others is.
 
@@ -57,3 +57,13 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 **About privacy:** the server sets no cookies for your readers, and counts totals, not people. That is about the server. An HTML ad can hold another company's code, and that code can load files from their computers and tell them that somebody is there. Every other kind of ad loads nothing from anyone but your server. [Privacy](privacy.md) has the details.
 
 **Choose it when** you sell to your own sponsors, your website is what you sell, and you would rather own the program than rent it.
+
+## What next
+
+If this sounds like yours, look at it before you install anything:
+
+- [The tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows one booking from the offer to the invoice.
+- [The playground](https://webmultipliers.github.io/emdash-flight-server/playground/) lets you book an ad and watch a day of readers.
+- [From nothing to a sold ad](start.md) has the steps to install it.
+
+If one of the others fits you better, take it. That is what this page is for.

@@ -1,8 +1,10 @@
 # The API: let your own programs work here
 
-A program of yours can read and change what [a connected AI app](ai.md) can: see what is free, book an ad as a draft, read results. It might be a booking form of your own, a script that books a whole season, or a report your team gets each morning. For a tool that only listens or reads files, such as a CRM or a spreadsheet, [Connections](connections.md) is less work.
+If you do the same thing here every week, a program can do it for you: a report your team gets each morning, a script that books a whole season, or a booking form of your own. The API is how that program talks to your server.
 
-This page is for whoever writes that program.
+It is for someone who writes code. For a tool that only listens or reads files, such as a list of customers or a spreadsheet, [Connections](connections.md) is less work. To say in words what you want done, connect [an AI app](ai.md).
+
+You make a key, choose what it may do, and send it along with each call. What a program books is a draft, unless you gave its key more.
 
 ## Make a key
 
@@ -13,7 +15,7 @@ An administrator opens **Server**, **Connections**, **Let a program work here**,
   | A key that can | Does |
   | --- | --- |
   | Read only | Reads records, results and what is free. |
-  | Read, and book drafts | Also books and renews, always as a draft. Nothing of it runs until a person authorizes the order. |
+  | Read, and book drafts | Also books and renews, always as a draft. Nothing of it runs until a person approves the order, by setting it to **Authorized**. |
   | Read, sell and book | Also changes sponsors, ads, orders and flights, answers requests, and records payments, credit and invoices. It can put an ad live and stop one. |
   | Read, sell, book and manage placements | Also changes placements, packages and discount codes. |
 
@@ -25,7 +27,7 @@ The key is shown once. The server keeps only a scrambled copy of it, so a key th
 
 **Keep the key secret.** Whoever has it can do what you chose for it. Never put it in a web page or an app that others download: a browser can't call the API from another website, on purpose.
 
-No key changes a site, its script, people, backups, versions, connections or other keys. Accounting files, imports and the server's own settings aren't in the API either. Those stay with administrators, and an AI app, when one of them connects it.
+No key changes a site, its script, people, backups, versions, connections or other keys. Accounting files, imports and the server's own settings [aren't in the API either](#what-there-is). Those stay with administrators, and an AI app, when one of them connects it.
 
 ## Call it
 
@@ -88,7 +90,9 @@ console.log(record.state, record.served, record.clicks, days);
 
 ## What there is
 
-Each key's own description has every field.
+These are the names a program calls. Each key's own description has every field.
+
+They are the same tools an AI app has, except eight that belong to administrators, because each reaches further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, and the server's settings.
 
 | Call | Takes a key that can | What it does |
 | --- | --- | --- |
@@ -174,3 +178,9 @@ Only repeat a change after a 503 or a lost answer when it is safe: `book` and `r
 - A call is one request, and writes one row besides what it changes. [Costs](costs.md) says what that comes to. Ads cost what they did.
 - To hear about changes instead of asking for them, use [a message to your tool](connections.md#zapier-make-n8n-and-others).
 - Keys aren't in [a backup](backup.md). Make new ones on a new server.
+
+## What next
+
+- [Connections](connections.md) sends your program a message when something changes.
+- [Ads without the script](client.md) is for a program that shows ads, not one that books them.
+- [AGENTS.md](../AGENTS.md) explains the code, if you want to change the server itself.

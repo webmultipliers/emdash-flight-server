@@ -1,6 +1,8 @@
 # Bringing your bookings here
 
-You can bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see.
+You don't have to start over, or type in what you already sold. Bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see. Nothing goes live by itself.
+
+**What was tried:** the parts for Google Ad Manager and Paved were made from what those companies document, and not tried with a real account. The file for leaving to Revive wasn't tried in a running Revive. So read closely what a file would become before you import it.
 
 An administrator does this, in the admin under **Server**, **Backup**, with **Choose a file**. The same screen has a file for [leaving for Revive](#leaving-for-revive-adserver).
 
@@ -21,8 +23,8 @@ What to know:
 
 - **Days** can be written in most ways: 2027-01-05, Jan 5, 1/5/27 or 5. Januar 2027. One cell can hold both, such as Jan 5 – 11, 2027, or a month. The last day can also say how long it runs, such as 2 weeks.
 - **A placement you don't have** is named, and its bookings stay out until you choose one of yours for it or have it made. One that is made takes text and image ads, and still has to be put on your website.
-- **Each booking gets the whole placement**, unless you write another share of voice. If four sponsors share a placement at a time, write 25.
-- **Everything comes as a draft that holds its days**, also what ran already. Nothing goes live, and nobody is emailed. Open an order and choose Authorized when it should run.
+- **Each booking gets the whole placement**, unless you write another share of the views, called the share of voice. If four sponsors share a placement at a time, write 25.
+- **Everything comes as a draft that holds its days**, also what ran already. Nothing goes live, and nobody is emailed. Open an order and choose **Authorized**, which is your approval, when it should run.
 - **An ad without words** comes too, and its screen says what it lacks. Bookings of a sponsor with the same words share one ad.
 - **Paid** is taken from yes, no, a day or a mark. It becomes the order's payment state, and no payment is recorded.
 - **Rows that don't come** are listed with their number in the file, and why. A row with a total is one of them.
@@ -157,3 +159,8 @@ What stays behind:
 - **What was counted, invoices, payments, packages, requests, posts, notes and tags.** Download a [backup](backup.md) and your reports.
 
 The file was loaded into a MariaDB database with Revive's own tables, and read back here the same. It wasn't tried in a running Revive.
+
+## What next
+
+- [From nothing to a sold ad](start.md#2-connect-your-website) puts the script on your website, if it isn't there yet.
+- [Running a booking](bookings.md) goes on with the orders you brought.

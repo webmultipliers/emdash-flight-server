@@ -1,13 +1,8 @@
 # WordPress
 
-You can show ads on a WordPress website without writing code or changing your theme. You paste one snippet into a free plugin. It puts the script of Flight on every page, and works with any theme.
+You can show ads from Flight on a WordPress website without writing code or changing your theme. For most websites [one line](start.md#2-connect-your-website) is enough.
 
-For most websites [the short way](start.md#2-connect-your-website) is enough: one line that shows ads. Take the snippet on this page instead, not as well, if you want one of these:
-
-- to sell a category, such as ads on your recipes only. The snippet tells the ad server each page's categories and tags;
-- to put an ad in one exact spot with a shortcode, a short word in brackets that WordPress replaces.
-
-**The snippet works only while the plugin that holds it is on.** Turn WPCode off, or delete the snippet, and your ads are gone from every page until it is back.
+The snippet on this page takes the place of that line, and does two things more. You can sell a category, such as ads on your recipes only. And you can put an ad in one exact spot with a shortcode, a short word in brackets that WordPress replaces.
 
 ## Add the snippet
 
@@ -60,7 +55,7 @@ add_shortcode( 'flight', function ( $given ) {
 
    If your posts or products are sorted by something else, add a line to `FLIGHT_TERMS`. For WooCommerce's product categories it is `'product_cat' => 'category',`. The word on the right is yours: lowercase letters, digits and dashes, at most 20, starting with a letter.
 
-4. Set the snippet to run everywhere, turn it on and save.
+4. Set the snippet to run everywhere, turn it on and save. Leave WPCode on: without it your ads are gone from every page.
 5. If you use a caching plugin, clear its cache.
 
 It also works in a child theme's `functions.php`, or in a file of its own in `wp-content/mu-plugins` with `<?php` as its first line.
@@ -102,8 +97,6 @@ A maker of baking tins cares about your recipes, not your news. So you can sell 
 2. Open the sponsor's flight, their ad in its place, under **Delivery**, **Flights**, then **Pages, readers and hours**, and tick it.
 
 The ad then shows only on that category's own page and on the posts in it, wherever its placement has a spot there. A post in a subcategory counts only for the categories it is in. A slug with letters outside `a` to `z`, such as Japanese ones, is left out: give that category a slug in plain letters to sell it. If you change a slug later, add a line for the new one and tick it on the flights.
-
-An ad for a category is chosen by what the page is about, and not by who reads it. [Consent](consent.md#what-each-kind-of-ad-uses) has what each kind of ad uses, and [Privacy](privacy.md#your-readers) what the server is told.
 
 ## What next
 

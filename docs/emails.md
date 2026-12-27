@@ -1,8 +1,6 @@
 # Emails
 
-Flight can email you when something needs you, and your sponsors about their bookings. Both are off until you set up a mail service.
-
-The Overview always shows what needs you, with or without emails.
+Flight can email you when something needs you, and your sponsors about their bookings. Both are off until you set up a mail service. The Overview shows what needs you either way.
 
 ## Turn emails on
 
@@ -14,9 +12,12 @@ Sending to people outside your Cloudflare account needs the Workers Paid plan. A
 
 ## What administrators get
 
-Every administrator gets an email when one of these happens.
+Every administrator gets an email when something waits for you or went wrong: a request, an ad that should run and doesn't, a payment that is late, or a limit that is nearly used up.
 
-### Requests and sponsors
+<details>
+<summary>Every email there is</summary>
+
+**Requests and sponsors**
 
 - a new request, a sponsor's answer about their ad, and that they wrote something [under it](bookings.md#versions-of-an-ad-and-the-talk-about-it);
 - a sponsor who accepted an [insertion order](selling.md#have-a-sponsor-accept-an-insertion-order), said yes or no to a [public page of their results](bookings.md#show-others-how-an-ad-did) or took it down, or stopped their results by email;
@@ -26,7 +27,7 @@ Every administrator gets an email when one of these happens.
 - an ad that was needed by a day that is over, and still lacks something;
 - an order that ends within two weeks, and a sponsor whose time to [renew first](bookings.md#let-a-sponsor-renew-first) is over.
 
-### Ads and websites
+**Ads and websites**
 
 - an ad that [a reader reported](implementation.md#readers-can-ask-why-they-see-an-ad), once a day for a flight;
 - an ad that should run and doesn't, and when it is put right;
@@ -36,12 +37,12 @@ Every administrator gets an email when one of these happens.
 - a placement that suddenly gets [far more traffic than usual](#when-traffic-jumps);
 - a placement whose ads are served and [hardly seen any more](#when-ads-are-no-longer-seen), and when they are again.
 
-### Money
+**Money**
 
 - a payment through Stripe, one that didn't arrive, a refund that didn't go through, a dispute, or an order that can't be paid, such as when Stripe refuses your key;
 - a payment that is late, after [the days you choose](payments.md#follow-up-on-late-payments).
 
-### The server itself
+**The server itself**
 
 - a [Cloudflare limit](costs.md#hear-about-it-before-a-limit) that is nearly used up, before the ads stop or cost more;
 - a connected tool that couldn't be reached for two days;
@@ -50,6 +51,8 @@ Every administrator gets an email when one of these happens.
 - many answers that failed within an hour, such as when a limit of your Cloudflare plan was reached or Cloudflare has an outage, and once it is over. That counts ads, your sponsors’ pages, the admin and AI apps. The Overview says how many failed in the last 24 hours;
 - an update that installed by itself;
 - an update that turned [your AI app’s tools](ai.md#if-its-tools-are-gone) off, until you allow them again.
+
+</details>
 
 ### Every Monday
 
@@ -61,7 +64,7 @@ Once an hour the server compares how often each placement was asked for with the
 
 The reason can be a popular article, or a program that calls itself a browser. The server can't tell, so it pauses nothing and counts everything. Look at **Reports**: where many ads are served and hardly any are seen or clicked, they were probably no readers. Then pause the orders there until it is over.
 
-You get no email about a placement that is newer than a week, or that had fewer than 20 requests on one of those days: nothing says what is usual there.
+You get no email about a placement that is newer than a week, or that had fewer than 20 requests on one of those days.
 
 ### When ads are no longer seen
 
@@ -69,7 +72,7 @@ A new theme can push a slot far down the page, hide it or cover it. So once a da
 
 Programs that call themselves browsers can look the same: they ask for many ads and see none. The email names both reasons, because the server can't tell them apart. Open a page with that slot first, on a phone too.
 
-You get no email about a placement that served fewer than 200 ads in the last three days, or that hasn't been in use for a week: then a few readers more or less change the number by themselves. Nothing is paused.
+You get no email about a placement that served fewer than 200 ads in the last three days, or that hasn't been in use for a week. Nothing is paused.
 
 ## Emails to sponsors
 

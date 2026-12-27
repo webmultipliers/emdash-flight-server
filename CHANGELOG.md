@@ -1,6 +1,6 @@
 # Changelog
 
-What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first. [Updating](docs/updating.md) says how a server gets one, and [the guides](README.md#documentation) say how to use what is in it.
+What each version changes for someone who runs a server, the newest first. Where there is something to do after updating, such as switching **Agent access** off and on for an AI app, the version says so. [Updating](docs/updating.md) says how a server gets one.
 
 | Released (UTC) | Versions |
 | --- | --- |
@@ -24,9 +24,16 @@ A link to your media kit or your page for sponsors now shows a picture and a few
 - **The words are your own**: the page's title, and what your page for sponsors says first. The page that names your sponsors and the public results of an order have a title and the picture too.
 - **Private pages show no picture**: a sponsor's order, proposal and invoice stay as they were.
 
+## 0.101.11
+
+The guides you look things up in are shorter, and begin with what you came to do. Nothing in how a server works changed.
+
+- **[Emails](docs/emails.md)** says in a sentence when you get one, with every kind in a list that opens.
+- **This list** no longer repeats in each version that there is nothing to do.
+
 ## 0.101.10
 
-The guides that help you decide are shorter, and begin with what you came to do. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The guides that help you decide are shorter, and begin with what you came to do.
 
 - **[What it costs](docs/costs.md)** starts with the answer, and how the numbers were worked out is at the end, folded.
 - **[What can never happen](docs/never.md)** has the promises alone, with the tests behind them in one list.
@@ -34,20 +41,20 @@ The guides that help you decide are shorter, and begin with what you came to do.
 
 ## 0.101.9
 
-The first pages someone reads about Flight are shorter and in plain words. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The first pages someone reads about Flight are shorter and in plain words.
 
 - **Setting up a server** begins with the steps to install it. What Flight can't do is in the guide it belongs to, and [Compared with others](docs/compare.md) has the most important of it.
 - **On the project's website**, the tour, the playground, the page about AI apps and the list of guides say each thing once.
 
 ## 0.101.8
 
-The guides and their pictures no longer say that their examples are made up. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The guides and their pictures no longer say that their examples are made up.
 
 - **On the project's website**, the home page says in plain words what Flight does for you, and is about half as long. The tour, the playground and the page about AI apps say less around what they show.
 
 ## 0.101.7
 
-The product is called Flight now: an ad server built with EmDash and Cloudflare. Before, it was called EmDash Flight Server. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The product is called Flight now: an ad server built with EmDash and Cloudflare. Before, it was called EmDash Flight Server.
 
 - **You see the new name** at the top of the admin and the guide, on the start page of a server that sells nothing yet, and on the app when you install it.
 - **Emails come from "Flight"**, unless you gave them [a name of your own](docs/emails.md).
@@ -55,7 +62,7 @@ The product is called Flight now: an ad server built with EmDash and Cloudflare.
 
 ## 0.101.6
 
-Each guide says which program it is about, so that a page or an answer that quotes it can. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+Each guide says which program it is about, so that a page or an answer that quotes it can.
 
 - **Flight** is the name the guides use for the program.
 - **[Compared with others](docs/compare.md)** names it in its table too, where it said "This server".
@@ -63,7 +70,7 @@ Each guide says which program it is about, so that a page or an answer that quot
 
 ## 0.101.5
 
-The guides say each thing once. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The guides say each thing once.
 
 - **Costs** names what uses the most, and keeps every small cost in tables that open.
 - **What can never happen** gives each promise once, with the names of the tests in a list at the end.
@@ -71,11 +78,11 @@ The guides say each thing once. Nothing in how a server works changed, and no to
 
 ## 0.101.4
 
-The guides are shorter: they say how each thing works, and what it doesn't do. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The guides are shorter: they say how each thing works, and what it doesn't do.
 
 ## 0.101.3
 
-Every guide now starts with what you came to do, and explains the admin's own words where they first come up. What they say about the server is the same, and no tool changed, so Agent access stays as it is.
+Every guide now starts with what you came to do, and explains the admin's own words where they first come up.
 
 - **The guide to the admin** begins with the words you meet on every screen, and has a heading for each way to book an ad by hand.
 - **Costs** begins with a short table: what you pay for how many ads. What uses more is sorted by who causes it.
@@ -86,11 +93,11 @@ Every guide now starts with what you came to do, and explains the admin's own wo
 
 ## 0.101.2
 
-Three guides are easier to find your way in: **From nothing to a sold ad**, **Selling to sponsors** and **For developers**. Each starts with what you came to do and goes on in the order you need it, and explains the admin's own words where they first come up. What they say about the server is the same, and no tool changed, so Agent access stays as it is.
+Three guides are easier to find your way in: **From nothing to a sold ad**, **Selling to sponsors** and **For developers**. Each starts with what you came to do and goes on in the order you need it, and explains the admin's own words where they first come up.
 
 ## 0.101.1
 
-The guides are easier to start with. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+The guides are easier to start with.
 
 - **Payments, emails and setting up** say at the top of their guides what was only tried in tests: a payment with real money, sending through Cloudflare, and installing from brand-new accounts.
 - **The example of a third-party tag is right.** In a server's own guide it showed a link to GitHub where `{{url}}` belongs. If you copied a tag from there, put `{{url}}` back.
@@ -99,7 +106,7 @@ The guides are easier to start with. Nothing in how a server works changed, and 
 
 ## 0.101.0
 
-You can read what every AI app asked your server for, and not only what it changed. No tool changed, so Agent access stays as it is.
+You can read what every AI app asked your server for, and not only what it changed.
 
 - **AI requests** is a new screen under **Server**, for administrators. It lists each tool an app called: what was sent, by whom, from which app and IP address, when, how long it took and what came of it. Questions that only read something are in it too, and so are pictures and EmDash's own tools.
 - **One that never got its answer is in it.** A request is written down before it is answered, so one that stops partway says **No answer**.
@@ -109,7 +116,7 @@ You can read what every AI app asked your server for, and not only what it chang
 
 ## 0.100.3
 
-AI apps get their answers again when they ask for several things at once, ads in emails are no longer reported as “Seen 0”, and you hear when an update turns your AI app’s tools off. No tool changed, so Agent access stays on.
+AI apps get their answers again when they ask for several things at once, ads in emails are no longer reported as “Seen 0”, and you hear when an update turns your AI app’s tools off.
 
 - **Put right:** an AI app could be told “Service Unavailable”, most of all when it called several tools together. Each of its requests took about 250 milliseconds of computing, because EmDash checked your consent to the tools once for every tool. It checks once now, and a request takes about a tenth of that. Cloudflare’s free plan allows 10 milliseconds, so it can still refuse one now and then. [What to do then](docs/ai.md#if-it-says-the-server-is-unavailable).
 - **What fails in the admin or for an AI app is counted**, on the Overview, in the email about many failures and in what an AI app reads about your server. Until now only ads, sponsors’ pages and the API were. What Cloudflare stops itself, the server can’t see: its dashboard counts that.
@@ -120,14 +127,14 @@ AI apps get their answers again when they ask for several things at once, ads in
 
 ## 0.100.2
 
-Your server works with any AI app that speaks MCP, and now says so. No tool changed, so Agent access stays on.
+Your server works with any AI app that speaks MCP, and now says so.
 
 - **The Claude screen is the AI screen**, under **Server**. It says how to connect any app. Whatever is connected stays connected.
 - **[Running it with AI](docs/ai.md)** says where to add your server in Claude, ChatGPT, Codex, Cursor, VS Code and Mistral, what an app has to be able to do, and which ones have been tried.
 
 ## 0.100.1
 
-What Claude can do on your server, explained. No tool changed, so Agent access stays on.
+What Claude can do on your server, explained.
 
 - **[Running it with Claude](docs/ai.md)** says what you can ask for, how to teach Claude the way you work, and how it stays yours. It also says that the server itself has no AI in it.
 - **[A conversation](https://webmultipliers.github.io/emdash-flight-server/ai)** on the project's website shows a made-up server being run by asking, with what its tools really answered.
@@ -835,7 +842,6 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - **The order's days go along** where its flight leaves them, because a flight only shows on its order's days. An order with several flights isn't changed this way: the calendar says to change its days on the order first.
 - A move is never saved over a change someone else made after you opened the calendar, and each move is in the change log with your name. People with the job **Sales** can move bookings on their sites.
 - If the new days are in another booking's way, the message that it moved says so, in the words of the flight's own screen.
-- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
 
 ## 0.36.0
 
@@ -843,7 +849,6 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - **A price has some context.** Where a package's last 30 days are shown, one line says what its share of them would have been, such as 25% of the 10,000 times a page asked for an ad. It is about days that have been, always with those days, and never a promise.
 - **Sponsors see that line too** on your page for sponsors and in the media kit, for packages where **Show sponsors the last 30 days** is on. If you don't want it there, turn that off. A package without a share of its own, for some pages only or with a placement that is newer than 30 days has no such line, because it can't be known.
 - What a request's package said about its past is kept with the request, in the summary the sponsor can print.
-- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
 
 ## 0.35.0
 
@@ -852,12 +857,10 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - Under the calendar is what ends before the month or quarter is over, and what is on hold. Choose March, and you see what is free in March and what ends before then.
 - What the screen said before is in the calendar now, so the tables with this month and the next are gone.
 - The screen stays fast with thousands of bookings still to come.
-- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
 
 ## 0.34.0
 
 - **Records are imported from Revive Adserver only.** The other import, from a WordPress plugin that is no longer in use, is gone. What you imported from it stays as it is, and can still be undone. Putting ads on a WordPress website works as before.
-- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
 
 ## 0.33.0
 
@@ -878,14 +881,12 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - Installing by itself is chosen on the same screen. What was under **Updates** on the Backup screen is there now.
 - `pnpm run update 0.33.0` makes a branch with one version, on your own computer.
 - To get the buttons on a server made before this version, copy one file into your repository. GitHub doesn't let an update add it. The Version screen has the two links for it.
-- Claude's tools are as they were, so Agent access stays on.
 
 ## 0.31.2
 
 - **The documentation is easier to find your way in.** The README is short now, and each job has a page of its own: the admin and who can do what, selling to sponsors, emails, Claude, and costs and limits. The guide at your server's own address has them too.
 - Where the admin says that emails are off, a button opens the steps to turn them on.
 - The page about importing said that this server can't show HTML ads. It can since 0.27.0: an import leaves them out, and you add them by hand.
-- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
 
 ## 0.31.1
 
@@ -913,7 +914,6 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - People with a job see what their job and websites let them see. Someone who only reads gets no private links.
 - **Sponsors still need no account.** The media kit tells them to use their private link.
 - The Overview and EmDash's **View site** open the guide.
-- Claude's tools are as they were, so Agent access stays on.
 
 ## 0.29.0
 
@@ -929,7 +929,6 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - Reports and Availability have tabs, so what you came for isn't below a long list.
 - Forms use the room there is: two fields side by side on a wide screen. **Save** is the button that stands out. Buttons that stop or delete something are red words now, and deleting still asks first.
 - A site or placement whose name has no letters from A to Z, such as 日本の旅ガイド, can be saved without typing a key. It gets one like `site-2`.
-- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
 
 ## 0.28.0
 

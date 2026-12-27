@@ -15,7 +15,7 @@ If an AI app works with your server and [what changed](../CHANGELOG.md) says tha
 2. GitHub opens an issue that is filled in. Press **Create** to confirm. Leave its title as it is: it says what to do.
 3. Wait a few minutes. The issue says how it went, and the Version screen then says the new version.
 
-The server holds no key to your code, so whoever gets into the admin can't change what runs. Only people who can change your repository are listened to. In a public repository anyone can open such an issue, and theirs does nothing.
+Only people who can change your repository are listened to. In a public repository anyone can open such an issue, and theirs does nothing.
 
 After you choose a version that isn't the newest, your server stays on it. New versions aren't offered or installed until you update to the newest, or press **Ask me first** or **Install by itself**.
 
@@ -64,7 +64,7 @@ A release then goes like this:
 2. The **Update** workflow offers it as a pull request and starts its checks. Close it to stay on the version you have.
 3. The next day it is merged, if the checks passed. You get an email if your server can send them, and the Overview says it for a week.
 
-When releases come faster than that, your server doesn't get each of them. What was proposed is installed first, and then the newest one that has been out for three days is proposed. So every second day there is one to install, and your server is about four days behind. If one doesn't pass its checks, the next one gets its turn.
+When releases come faster than that, your server skips some and is about four days behind. If one doesn't pass its checks, the next one gets its turn.
 
 It waits for you, and the pull request says why, when:
 

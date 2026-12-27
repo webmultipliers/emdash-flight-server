@@ -1,6 +1,6 @@
 # Using your own domain
 
-A sponsor who is about to pay you looks at the address. Flight comes with one that ends in `workers.dev`. It works, and you can keep it. With your own domain it is something like `sponsors.example.com`, which says who you are.
+A sponsor who is about to pay you looks at the address. Flight comes with one that ends in `workers.dev`, and you can keep it. With your own domain it is something like `sponsors.example.com`, which says who you are.
 
 The easiest time is before you sign in to a new server for the first time. Later works too, and takes a few more steps.
 
@@ -9,15 +9,13 @@ The easiest time is before you sign in to a new server for the first time. Later
 - **Sponsors see your name** on your page about advertising, the booking pages, their results and the links in your emails.
 - **The links are yours.** If you ever [move to a new server](backup.md#making-a-server-from-a-backup), the domain can move with you, and the scripts and links go on working.
 - **It is meant for this.** Cloudflare recommends a domain for anything that matters to you, and [describes `workers.dev`](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) as one for personal projects.
-- **Fewer readers without ads, perhaps.** Some blocking rules only stop what comes from another domain than the page. An address under your website's own domain isn't that. It is no way around ad blockers.
-
-It changes nothing about what an ad costs you.
+- **Fewer readers without ads, perhaps.** Some blocking rules only stop what comes from another domain than the page. An address under your website's own domain isn't that.
 
 ## What you need
 
 A domain that uses Cloudflare's DNS, in the same Cloudflare account as your server. If yours is somewhere else, [add it to Cloudflare](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) first. DNS is what tells browsers and mail where a domain lives. Adding it moves the DNS of the whole domain, its website and email too, so check that every record came along.
 
-Choose a name that ad blockers leave alone. Common lists stop every address that starts with `ads.`, `adserver.`, `adsrv.`, `adv.`, `advert.`, `affiliate.`, `banner.` or `promo.`, and `adverts.`, `affiliates.` and `banners.` too. `sponsors.example.com` is a good one.
+Choose a name that [ad blockers leave alone](implementation.md#choose-an-address-ad-blockers-let-through). `sponsors.example.com` is a good one, and one that starts with `ads.` isn't.
 
 ## Add it
 

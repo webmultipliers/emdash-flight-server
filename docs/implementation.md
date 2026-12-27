@@ -1,12 +1,10 @@
 # Putting ads on a website
 
-One script and one empty element are enough for a first ad from Flight. The rest of this page is what else a website can say to the server: which ads a page may get, how they look, and what to do when one doesn't show.
+One script and one empty element are enough for a first ad from Flight, on any website. The rest of this page is for when you want more: ads for some pages only, ads that look like the page around them, and what to do when one doesn't show.
 
-It works on any website: plain HTML, a CMS or an app. For WordPress there is [a snippet](wordpress.md) that does the website's part. An app, or a client you write yourself, can ask [without the script](client.md).
+For WordPress there is [a snippet](wordpress.md) to paste, and an app can ask for ads [without the script](client.md).
 
 ## The words
-
-Four words of [the admin](admin.md#the-words-it-uses) come back on this page:
 
 - A **placement** is a place for an ad, as the admin knows it: its key, the kinds of ad it takes and their sizes.
 - A **slot** is that place in your page: the element the ad goes in.
@@ -73,11 +71,18 @@ What draws these places is loaded only on websites that use one: about 3 KB, onc
 
 ### What the script holds, and when it changes
 
-The script is public, and so is what it holds: the site's label, its placements' keys, elements and sizes, and the page addresses its flights can be for. It holds nothing about sponsors. Browsers keep it for up to five minutes, so a changed placement takes that long to reach everyone. Pausing an order, or turning a flight, a placement or a site off, works at the next request.
+Browsers keep the script for up to five minutes, so a changed placement takes that long to reach everyone. Pausing an order, or turning a flight, a placement or a site off, works at the next request.
+
+<details>
+<summary>What is in the script, and what a sponsor's preview loads</summary>
+
+The script is public, and so is what it holds: the site's label, its placements' keys, elements and sizes, and the page addresses its flights can be for. It holds nothing about sponsors. 
 
 A preview link shows its creative on any of your sites, not only where it is booked.
 
 While a sponsor still types an ad, the form can [show it on your website](selling.md#a-sponsor-sees-their-ad-on-your-website-first). The script then loads `/v1/draft.js`, about 3 KB, on that page only, and asks the window with the form for the ad. It listens to nobody but your ad server's own page. A page with a `Cross-Origin-Opener-Policy` of `same-origin` can't reach that window, and a content security policy has to allow `blob:` in `img-src` for the picture.
+
+</details>
 
 ## Ads for some pages only
 
@@ -97,7 +102,7 @@ A flight with several addresses is for any of them. A flight with several keys n
 
 ### Who a flight can be for
 
-The mill may also want mornings only, or readers in its own region. A flight can have such limits, all on its own form. None needs anything from your pages, and an ad costs the same with them.
+The mill may also want mornings only, or readers in its own region. A flight can have such limits, all on its own form, and your pages need nothing for them.
 
 | Limit | How it is known |
 | --- | --- |
@@ -113,7 +118,7 @@ A flight never shows where one of its limits can't be known, such as a city Clou
 
 ## JavaScript
 
-You need this only for an app, or for a page that decides late what it shows. Everything the markup does can be done from JavaScript, and the two can be mixed. Commands wait in `flight.cmd` until the script has loaded and the page is ready:
+You need this only for an app, or for a page that decides late what it shows. It does everything the markup does. Commands wait in `flight.cmd` until the script has loaded and the page is ready:
 
 ```html
 <div id="ad"></div>
@@ -315,7 +320,7 @@ Allow the server's address in `frame-src`, and in `media-src` for videos and rec
 
 ## Readers can ask why they see an ad
 
-A reader may wonder why this ad is here, or never want to see its sponsor again. Turn on **Readers can ask why they see an ad** on the site's screen, and the label of each ad becomes a button. It is still the part `label`, with the same words, so your styles hold, and it gets a small "i" in a circle after it. Pressed, it opens a small box over the ad, the part `why`, in small print: who the message is from, and that it was chosen without a profile of the reader, of whom nothing is kept. **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here. There is no box to type in.
+A reader may wonder why an ad is here, or not want to see its sponsor again. Turn on **Readers can ask why they see an ad** on the site's screen, and the label of each ad becomes a button. It is still the part `label`, with the same words, so your styles hold, and it gets a small "i" in a circle after it. Pressed, it opens a small box over the ad, the part `why`, in small print: who the message is from, and that it was chosen without a profile of the reader, of whom nothing is kept. **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here.
 
 ### When a reader reports an ad
 
@@ -331,6 +336,9 @@ Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.
 
 **If your page has a content security policy**, `why.js` has to be allowed as well, or pressing the label does nothing. A policy that has the server's address in `script-src` already does that, and so does one with `'strict-dynamic'`. One that allows scripts by a nonce alone doesn't: add the server's address.
 
+<details>
+<summary>If your page requires trusted types</summary>
+
 **If that policy also has `require-trusted-types-for 'script'`**, the browser refuses every script `flight.js` loads later. Then choosing a spot by clicking and the label's box don't work, and neither do ads at the window's edge or in a list, nor any kind of ad but text, image, banner and HTML. The page needs a default policy that lets the server's scripts through:
 
 ```js
@@ -339,11 +347,13 @@ trustedTypes.createPolicy( 'default', {
 } );
 ```
 
+</details>
+
 ## Accessibility
 
 An ad is a group with the site's label as its name. An image ad has one link for the keyboard and screen readers, and its picture keeps its description. An ad isn't replaced while the keyboard is on its link: that waits until it moves on. A film or a recording that is playing isn't replaced either. An HTML ad's frame has its description as its title. What is in it is up to whoever made it, so try it with a keyboard.
 
-Each kind of ad has a list of what it needs so that everyone can use it: a description for a picture, for example. An ad that lacks one of them can be saved, but doesn't show, and the admin says what is missing. Every kind is also checked by a machine before each release, on a light page and on a dark one, with [axe](https://github.com/dequelabs/axe-core). That finds text that is too pale and a frame without a name. It can't tell whether a description is a good one.
+An ad that lacks what someone with a screen reader or a keyboard needs [doesn't show](ads.md#everyone-can-use-them). Every kind is also checked by a machine before each release, on a light page and on a dark one, with [axe](https://github.com/dequelabs/axe-core). That finds text that is too pale and a frame without a name. It can't tell whether a description is a good one.
 
 ## Why does this ad show, or not?
 
@@ -354,7 +364,7 @@ The server asks these six questions about every booking, in this order, and can 
   <img src="graphics/choosing.png" alt="Six questions each booked ad is asked in this order: does it run today, is it for this visit, can it be beside the others, did the reader let its companies in, is today’s part of its goal open, did the reader hide its sponsor. Then one draw among those left: here 40%, 25% and 35%." width="720">
 </picture>
 
-**Test a request** in the admin asks as a page would. Give it a placement, an address, targeting, a device and a width, and it lists every flight in that placement with the reason it wins or loses. It runs the rules a real request runs, and counts nothing.
+**Test a request** in the admin asks as a page would. Give it a placement, an address, targeting, a device and a width, and it lists every flight in that placement with the reason it wins or loses. It counts nothing.
 
 ### What is counted, and what isn't
 

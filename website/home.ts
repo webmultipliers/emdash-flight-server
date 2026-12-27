@@ -134,6 +134,7 @@ function arrange(to: number): void {
 
 at("came").addEventListener("click", () => arrange(0));
 at("sort").addEventListener("click", () => arrange(1));
+at("another").addEventListener("click", () => show(Math.floor(Math.random() * readers.length)));
 slider.addEventListener("input", () => show(Number(slider.value) - 1));
 canvas.addEventListener("click", ({ offsetX, offsetY }) => {
 	const cell = canvas.clientWidth / WIDE;

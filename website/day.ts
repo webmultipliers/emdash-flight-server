@@ -9,8 +9,7 @@ import type { Reason } from "../src/flight/engine.ts";
 import { priceIn } from "../src/flight/orders.ts";
 import { percent } from "../src/flight/report.ts";
 import { WHY } from "../src/flight/screens/test.ts";
-import { written } from "../src/flight/time.ts";
-import { auditOf, countDay, decided, FIRST, PACKAGES, PAGES, priceOf, READERS, readersOf, STARTS, storyOf, YOU } from "../playground/story.ts";
+import { auditOf, countDay, decided, FIRST, PACKAGES, PAGES, priceOf, READERS, readersOf, storyOf, YOU } from "../playground/story.ts";
 
 const story = storyOf(FIRST);
 const [day] = story.days;
@@ -52,20 +51,35 @@ export const DAY = {
 	pages: Object.values(PAGES).map(({ title, says }) => ({ title, says })),
 };
 
+/** How many of the thousand opened a recipe. */
+const RECIPES = readers.filter(([, , , page]) => page === 0).length;
 /** What each bought, and what they got of it. Someone who bought a part of some pages got a part of those. */
 const everyone = story.sponsors.map(({ id, name }, at) => {
 	const mine = readers.filter(([winner]) => winner === id).length;
 	const recipes = story.flights[at].pages !== "";
-	const of = recipes ? readers.filter(([, , , page]) => page === 0).length : READERS;
+	const of = recipes ? RECIPES : READERS;
 	return {
 		id,
 		name,
 		mine,
-		bought: ["25% of the views", "40% of the views", "20% of the recipe pages", "What is left, 7:00 to 19:00", "Nothing: the website’s own ad"][at],
-		got: percent(mine, of),
+		bought: ["25% of all views", "40% of all views", "20% of the views on recipe pages", "What is left, 7:00 to 19:00", "Nothing: the website’s own ad"][at],
+		got: recipes ? `${percent(mine, of)} of the ${of} on recipe pages` : `${percent(mine, of)} of all views`,
 	};
 });
 export const rows = ORDER.map((id) => everyone[id - 1]);
+/** One reader as the page says it before its script runs: what they saw, and what each sponsor's chance was. */
+export function reader(number: number) {
+	const [winner, ad, minute, page, device, split] = readers[number - 1];
+	return {
+		winner,
+		sponsor: NAMES[winner - 1],
+		words: ads[ad].words,
+		title: Object.values(PAGES)[page].title,
+		when: `at ${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}, on a ${device ? "computer" : "phone"}`,
+		part: splits[split][winner - 1].part,
+		chances: ORDER.map((id) => ({ id, name: NAMES[id - 1], ...splits[split][id - 1] })),
+	};
+}
 
 const price = priceOf(FIRST);
 /** The visitor's booking, as the page for sponsors says it. */
@@ -76,7 +90,6 @@ export const booking = {
 		price: priceIn(amount ?? 0, currency),
 		chosen: at === FIRST.pack,
 	})),
-	days: `${written(STARTS[0])}, for 7 days`,
 	total: priceIn(price.total, price.currency),
 	words: FIRST.words,
 };

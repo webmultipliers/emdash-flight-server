@@ -296,8 +296,28 @@ figcaption {
 	cursor: crosshair;
 }
 .saw {
-	min-height: 1.55em;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.5rem;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 3.1rem;
 	margin: 0.6rem 0 0;
+}
+.saw p {
+	margin: 0;
+}
+.saw button {
+	min-height: 2.75rem;
+	padding: 0 0.9rem;
+	border: 2px solid var(--ink);
+	border-radius: 0.3rem;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 0.9375rem;
+	font-weight: 650;
+	cursor: pointer;
 }
 .key {
 	width: 100%;
@@ -435,11 +455,40 @@ figcaption {
 }
 
 /* Selling. */
-.sell,
-.proof {
+.story > h2,
+.try > h2,
+.desk > h2 {
+	margin-bottom: 2rem;
+}
+.story ol:not(.week) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: step;
+}
+.story ol:not(.week) > li {
 	display: grid;
-	gap: 2.5rem 5rem;
-	align-items: center;
+	gap: 0.75rem 4rem;
+	padding: 1.75rem 0 2.25rem;
+	border-top: 2px solid var(--ink);
+	counter-increment: step;
+}
+.story h3 {
+	margin: 0;
+	font-size: 1.5rem;
+	letter-spacing: -0.02em;
+}
+.story h3::before {
+	content: counter(step) ". ";
+}
+.story li > div > p {
+	max-width: 42rem;
+}
+.see {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 1.75rem;
+	margin: 0;
 }
 .order {
 	padding: clamp(1.25rem, 3vw, 2.25rem);
@@ -492,6 +541,7 @@ figcaption {
 
 /* What came of it, in the color of the sponsor who bought it. */
 .proof {
+	padding: clamp(1.25rem, 3vw, 2.25rem);
 	background: #ff4a1c;
 	color: #111;
 }
@@ -503,7 +553,7 @@ figcaption {
 }
 .verdict {
 	margin: 0 0 1rem;
-	font-size: clamp(2.5rem, 7vw, 4.5rem);
+	font-size: clamp(2.25rem, 5vw, 3.25rem);
 	font-weight: 850;
 	line-height: 1;
 	letter-spacing: -0.045em;
@@ -772,21 +822,84 @@ figcaption {
 	}
 }
 
-.run {
+.desk {
 	background: #2337ff;
 	color: #fff;
 }
-.run :is(a, .links li) {
+.desk :is(a, .links li, figcaption) {
 	border-color: #fff5;
 	color: inherit;
 }
-.run :focus-visible {
+.desk :focus-visible {
 	outline-color: #fff;
 }
-.run img {
+.screens {
+	display: grid;
+	gap: 1.5rem 2.5rem;
+}
+.screens figure {
+	margin: 0;
+}
+.screens img,
+.glimpse {
 	display: block;
 	width: 100%;
 	border-radius: 0.4rem;
+}
+/* A page of the tour to look at. It is cut off below, and nothing in it is pressed here. */
+.glimpse {
+	position: relative;
+	height: 26rem;
+	overflow: hidden;
+	background: #fff;
+}
+.glimpse iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	pointer-events: none;
+}
+.screens figcaption {
+	margin-top: 0.6rem;
+}
+
+.walk + .small,
+.tour ol + .small {
+	margin-top: 2rem;
+}
+
+/* What to do next: on the home page, and at the end of others. */
+.try ul,
+.onward ul {
+	display: grid;
+	gap: 1.25rem 3rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.try li,
+.onward li {
+	padding-top: 0.8rem;
+	border-top: 2px solid var(--ink);
+}
+.try li a,
+.onward li a {
+	font-size: 1.2rem;
+	font-weight: 700;
+}
+.try li p,
+.onward li p {
+	margin: 0.3rem 0 0;
+}
+.onward {
+	background: var(--quiet);
+}
+.onward h2 {
+	font-size: 1.75rem;
+}
+#kinds-part {
+	margin-top: 2.5rem;
 }
 
 .costs dl {
@@ -820,9 +933,12 @@ figcaption {
 	padding: 0;
 	list-style: none;
 }
+.honest h3 {
+	margin: 0 0 0.5rem;
+	font-size: 1.25rem;
+}
 .honest li {
 	padding: 0.35rem 0;
-	font-weight: 650;
 }
 .own {
 	display: grid;
@@ -848,12 +964,21 @@ figcaption {
 	outline-color: #fff;
 }
 @media (min-width: 48rem) {
-	.wall {
+	.wall,
+	.try ul {
+		grid-template-columns: repeat(3, 1fr);
+	}
+	.onward ul {
 		grid-template-columns: repeat(2, 1fr);
 	}
+	.story ol:not(.week) > li {
+		grid-template-columns: 5fr 7fr;
+	}
+	.story li > :nth-child(3) {
+		grid-column: 2;
+		max-width: 34rem;
+	}
 	.head,
-	.sell,
-	.proof,
 	.one,
 	.honest,
 	.own {
@@ -879,9 +1004,15 @@ figcaption {
 	}
 }
 @media (min-width: 64rem) {
-	.wall,
 	.three {
 		grid-template-columns: repeat(3, 1fr);
+	}
+	.onward ul {
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.screens {
+		grid-template-columns: 7fr 5fr;
+		align-items: start;
 	}
 	.hero {
 		grid-template-columns: 5fr 7fr;
@@ -898,15 +1029,23 @@ figcaption {
 	.honest > h2 {
 		grid-column: auto;
 	}
-	.sell {
-		grid-template-columns: 6fr 5fr;
-	}
-	.proof {
-		grid-template-columns: 5fr 7fr;
-	}
 }
 
 /* The guides. */
+.guides .ways {
+	margin-bottom: 3rem;
+}
+.guides .every {
+	display: block;
+	columns: 15rem;
+}
+.guides .every li {
+	padding: 0.25rem 0;
+}
+.guides .every a {
+	font-size: 1rem;
+	font-weight: 500;
+}
 .guides section {
 	display: grid;
 	gap: 0.5rem 3rem;
@@ -1021,13 +1160,30 @@ figcaption {
 	text-decoration-color: #ff4a1c;
 	text-decoration-thickness: 3px;
 }
-.change {
+.crumbs ol {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 1rem 2rem;
+	margin: 0 0 1.25rem;
+	padding: 0;
+	list-style: none;
+	font-size: 0.9375rem;
+}
+.crumbs li + li {
+	margin: 0;
+}
+.crumbs li + li::before {
+	margin: 0 0.5rem;
+	color: var(--soft);
+	content: "/" / "";
+}
+/* The page before, all of them, and the one after. */
+.between {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem 2rem;
 	align-items: baseline;
 	justify-content: space-between;
-	margin-top: 4rem;
+	margin: 4rem 0 1.25rem;
 	padding-top: 1.25rem;
 	border-top: 2px solid var(--ink);
 }
@@ -1233,12 +1389,31 @@ pre {
 	align-content: start;
 	margin: 0;
 }
-.notes dt {
+.stop h2 {
+	margin: 0;
+	font-size: 1.15rem;
 	font-weight: 700;
+	letter-spacing: -0.01em;
 }
-.notes dd {
+.stop .surface h2 {
+	margin-top: 1.25rem;
+}
+.notes p {
 	margin: 0.15rem 0 0;
 	max-width: 34rem;
+}
+.surface > p:not(.small) {
+	max-width: 42rem;
+	margin: 0.15rem 0 0;
+}
+.also {
+	display: grid;
+	gap: 1.5rem 3rem;
+	padding-top: 2rem;
+	border-top: 2px solid var(--ink);
+}
+.also h2 {
+	font-size: 1.5rem;
 }
 .deeper {
 	padding: 1rem 0;
@@ -1252,22 +1427,24 @@ pre {
 	height: min(34rem, 70vh);
 	margin-top: 1rem;
 }
-.onward {
-	justify-content: space-between;
+.stop .between {
 	margin: 0;
 }
 @media (min-width: 60rem) {
-	.stop {
+	.stop,
+	.also {
 		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 	}
 	.stop header,
+	.stop .also,
 	.stop .deeper,
-	.stop .onward {
+	.stop .between {
 		grid-column: 1 / -1;
 	}
 }
 @media print {
 	.stops,
+	.between,
 	.onward {
 		display: none;
 	}

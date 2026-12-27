@@ -5,7 +5,7 @@
  */
 
 import { priceIn, toUnits } from "../../src/flight/orders.ts";
-import { brief, dayIn } from "../../src/flight/time.ts";
+import { dayIn } from "../../src/flight/time.ts";
 import { run, TOOLS } from "../../src/flight/tools.ts";
 import type { Desk } from "../../src/flight/tools/shared.ts";
 
@@ -34,6 +34,8 @@ type Answer = any;
 function sure(holds: unknown, what: string): asserts holds {
 	if (!holds) throw new Error(`The website's conversation says that ${what}, and the server's tools don't any more.`);
 }
+/** A day of the made-up week by its name, because its date would only grow old. */
+const named = (day: string): string => new Date(`${day}T00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 const list = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** Calls a tool, and keeps what was sent and the part of the answer that is shown. */
@@ -110,7 +112,7 @@ export async function onMonday(desk: Desk, placement: number, order: number, wee
 		you: "Did everyone get what they bought last week?",
 		calls: checked.calls,
 		says: `${list(kept.map(([name]) => name))} did. For Copper Kettle I can’t tell you: they bought part of the recipe pages, and the server counts requests for a whole place, not for each page.`,
-		table: { head: ["Sponsor", "Sold", "Got", "Result"], rows },
+		table: { head: ["Sponsor", "Sold", "Got, of all views", "Result"], rows },
 	});
 
 	const tried = asker(desk);
@@ -132,7 +134,7 @@ export async function onMonday(desk: Desk, placement: number, order: number, wee
 		when,
 		you: "What if I had sold Acme half of it instead of a quarter?",
 		calls: tried.calls,
-		says: `Take ${brief(day)}: Acme Tools would have had ${acme.would_have} instead of ${acme.by_the_rules}. Millbrook Flour, who splits what others leave, would have been left with ${mill.would_have} instead of ${mill.by_the_rules}. Rye & Sons would keep their ${rye.would_have}. That is how a day that is over would have gone, not a forecast.`,
+		says: `Take ${named(day)}: Acme Tools would have had ${acme.would_have} instead of ${acme.by_the_rules}. Millbrook Flour, who splits what others leave, would have been left with ${mill.would_have} instead of ${mill.by_the_rules}. Rye & Sons would keep their ${rye.would_have}. That is how a day that is over would have gone, not a forecast.`,
 	});
 
 	const renewed = asker(desk);
@@ -156,7 +158,7 @@ export async function onMonday(desk: Desk, placement: number, order: number, wee
 		when,
 		you: "Acme wants another week. Same deal.",
 		calls: renewed.calls,
-		says: `I made it as a draft: ${brief(starts)} to ${brief(ends)}, ${draft.flights[0].fields.voice}% of the views, ${priceIn(toUnits(amount, currency) as number, currency)}, with the same ad. No reader sees it until the order is authorized.`,
+		says: `I made it as a draft: ${named(starts)} to ${named(ends)}, ${draft.flights[0].fields.voice}% of the views, ${priceIn(toUnits(amount, currency) as number, currency)}, with the same ad. No reader sees it until the order is authorized.`,
 	});
 
 	const looked = asker(desk);

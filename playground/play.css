@@ -169,8 +169,11 @@ th:first-child, td:first-child { padding-left: 0; text-align: left; }
 .looks legend { float: left; margin: 0 0.25rem 0 0; }
 .looks label { display: flex; gap: 0.4rem; align-items: center; min-height: 2.25rem; margin: 0; }
 .looks input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--main); }
-.foot { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; padding: 4rem var(--side) 3rem; font-size: 0.9375rem; }
-.foot a { padding: 0.35rem 0; color: inherit; }
+.foot { display: flex; flex-wrap: wrap; gap: 1.5rem 4rem; justify-content: space-between; padding: 2.5rem var(--side) 3rem; font-size: 0.9375rem; }
+.foot p { margin: 0; }
+.foot p + p { margin-top: 0.75rem; color: var(--soft); }
+.foot nav { display: grid; grid-template-columns: repeat(2, auto); gap: 0 2.5rem; align-content: start; }
+.foot nav a { padding: 0.35rem 0; color: inherit; }
 .gallery { display: grid; gap: 3rem; margin-top: 1.5rem; }
 .gallery h3 { margin: 0 0 0.25rem; font-size: 1.35rem; scroll-margin-top: 5rem; }
 .gallery p { margin-bottom: 0.75rem; }
@@ -197,6 +200,7 @@ h4 { margin: 1rem 0 0.4rem; font-size: 1rem; }
 #book { margin-top: 2rem; }
 #own { margin-inline: calc(-1 * var(--side)); padding: clamp(3rem, 7vw, 5rem) var(--side); border: 0; background: light-dark(#111, #000); color: #fff; }
 #own h2 { font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; }
+#own p a { color: inherit; }
 #own .actions a { border-color: currentcolor; background: none; color: #fff; }
 #own .actions .main { border-color: #ff4a1c; background: #ff4a1c; color: #111; }
 #own :focus-visible { outline-color: #fff; }

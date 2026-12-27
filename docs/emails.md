@@ -2,6 +2,8 @@
 
 The server can email two groups: you and the other administrators, when something needs you, and your sponsors, about their orders. Both are off until you set up a mail service.
 
+Sending through Cloudflare was built from its documentation and is [not yet tried for real](../README.md#what-hasnt-been-proven-yet). Send yourself the test in step 3 before you count on it.
+
 Without emails, look at the Overview now and then. It always shows what needs you.
 
 ## Turn emails on

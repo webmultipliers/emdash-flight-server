@@ -1,6 +1,15 @@
 # Changelog
 
-What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
+What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first. [Updating](docs/updating.md) says how a server gets one.
+
+## 0.101.1
+
+The guides are easier to start with, and say where you act on it what hasn't been tried for real yet. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+
+- **Payments, emails and setting up** say at the top of their guides what was only tried in tests: a payment with real money, sending through Cloudflare, and installing from brand-new accounts.
+- **The example of a third-party tag is right.** In a server's own guide it showed a link to GitHub where `{{url}}` belongs. If you copied a tag from there, put `{{url}}` back.
+- **"No cookies" says whose:** the server sets none for your readers. The people who sign in to it do get one.
+- **The tour of one sponsor** is now called "One sponsor, screen by screen", because the project's website has another tour, with other numbers.
 
 ## 0.101.0
 

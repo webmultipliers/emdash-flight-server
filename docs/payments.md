@@ -2,6 +2,8 @@
 
 Sponsors can pay an order from their private page, straight into your own Stripe account. The order then says by itself that it is paid. This software takes no part of the money and never sees a card number.
 
+It was tried in tests, against a stand-in for Stripe, and [not yet with real money](../README.md#what-hasnt-been-proven-yet). Look at your first payment in Stripe too.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/money-dark.png">
   <img src="graphics/money.png" alt="The sponsor presses Pay, Stripe’s own page takes the payment, and the money lands in your Stripe account, less Stripe’s fee. Your server is beside it: it opens the page, asks whether the money arrived, and marks the order as paid." width="720">
@@ -149,4 +151,4 @@ The months before you updated to 0.53.0 were closed that day, as the orders were
 
 ## What it doesn't do
 
-It works out no tax, and keeps no cards to charge again. For invoices, see [accounting.md](accounting.md). Each renewal is paid like a first order.
+It works out no tax, and keeps no cards to charge again. For invoices, see [Invoices, shares and your books](accounting.md). Each renewal is paid like a first order.

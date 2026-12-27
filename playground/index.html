@@ -27,12 +27,11 @@
 			<details class="pages">
 				<summary>Menu</summary>
 				<nav aria-label="Website">
+					<a href="../tour">Tour</a>
 					<a href="./" aria-current="page">Playground</a>
-					<a href="./gallery">Every ad</a>
-					<a href="../ai">With AI</a>
 					<a href="../docs">Guides</a>
 					<a href="../docs/compare">Compare</a>
-					<a href="https://github.com/webmultipliers/emdash-flight-server">GitHub</a>
+					<a href="../docs/start">Install</a>
 				</nav>
 			</details>
 		</header>
@@ -46,6 +45,7 @@
 				<p>
 					You buy a <strong>share</strong>: a part of the views, not a number of them. With 25%, one in four readers sees your ad, however many come.
 				</p>
+				<p>Prefer to watch? <a href="../tour">Follow one booking in the tour</a>, from the offer to the invoice.</p>
 				<nav aria-label="Steps">
 					<ol>
 						<li><a href="#book">Book your week</a></li>
@@ -174,17 +174,40 @@
 				<h2 id="own-title">Do this on your own website</h2>
 				<p>
 					The rules you just watched are the server’s own code, running in your browser. The real one runs in your Cloudflare account. Sponsors pay you directly, and it
-					sets no cookies.
+					sets no cookies for your readers.
+				</p>
+				<p>
+					To install it you need a Cloudflare account and a GitHub account, both free to try. <a href="../docs/start">From nothing to a sold ad</a> has each step with pictures, and says what to
+					have ready before you press the button.
 				</p>
 				<p class="actions">
-					<a class="main" href="https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server">Deploy to Cloudflare</a>
-					<a href="../docs/start">From nothing to a sold ad, with pictures</a>
+					<a href="../tour">Take the tour</a>
+					<a href="../docs">Read the guides</a>
+					<a href="../docs/compare">Compare it with others</a>
 					<a href="../docs/costs">What it costs</a>
-					<a href="https://github.com/webmultipliers/emdash-flight-server">The code</a>
+					<a class="main" href="../docs/start">Install your own</a>
+					<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server">Deploy to Cloudflare</a>
 				</p>
 			</section>
 		</main>
-		<footer class="foot"><a href="../">What this is</a> <a href="../docs/start">Set up your own</a> <a href="../docs/changelog">What changed</a> <a href="https://github.com/webmultipliers/emdash-flight-server/issues">Ask or report something</a></footer>
+		<footer class="foot">
+			<div>
+				<p class="name">EmDash Flight Server</p>
+				<p>Free and open source, under the <a href="https://github.com/webmultipliers/emdash-flight-server/blob/main/LICENSE">MIT license</a>. This website sets no cookies and counts nobody.</p>
+			</div>
+			<nav aria-label="More">
+				<a href="../docs">All guides</a>
+				<a href="../docs/costs">What it costs</a>
+				<a href="../docs/readme#what-it-doesnt-do">What it won’t do</a>
+				<a href="../docs/readme#what-hasnt-been-proven-yet">What hasn’t been tried yet</a>
+				<a href="./gallery">Every kind of ad</a>
+				<a href="../ai">Run it with your AI</a>
+				<a href="../docs/changelog">What changed</a>
+				<a href="https://github.com/webmultipliers/emdash-flight-server">The code on GitHub</a>
+				<a href="https://github.com/webmultipliers/emdash-flight-server/issues">Ask or report something</a>
+				<a href="https://github.com/webmultipliers/emdash-flight-server/security/policy">Report a security problem</a>
+			</nav>
+		</footer>
 		<script type="module" src="./main.ts"></script>
 	</body>
 </html>

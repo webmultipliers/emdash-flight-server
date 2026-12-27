@@ -1,0 +1,24 @@
+# What the project says about itself
+
+Each claim made in public, on the website, in the README or on GitHub. "Explained in" is the page that is right when two differ. "Shown by" is what to look at before repeating it. "Say with it" is what a reader needs beside the claim. Checked against version 0.101.1, on December 27, 2026: when you check one again, or change it, change its row.
+
+| Claim | Explained in | Shown by | Say with it |
+| --- | --- | --- | --- |
+| What was sold decides which ad shows | `docs/never.md` | `engine.ts`, and the tests that `docs/never.md` names; the home page's 1,000 readers are drawn by it | Shares are drawn, so a week lands close to one and not exactly on it |
+| A share is of something | `docs/selling.md` | `audit.ts` | Always name of what: all views, or the views on recipe pages |
+| It sets no cookies for readers and keeps no profiles | `docs/privacy.md` | `docs/privacy.md` lists all that is kept | "For your readers": whoever signs in gets a cookie |
+| Both sides can check what was got | `docs/bookings.md` | The sponsor's results, and the tour's sixth stop | For ads on some pages only, such as recipes, the server can't always tell |
+| It suggests a credit when a booking falls short | `docs/payments.md` | `docs/payments.md`, "Credit for a sponsor" | It suggests one. You give it |
+| Sponsors pay you directly, and nobody takes a part | `docs/payments.md` | `tests/pay.test.ts`, against a stand-in for Stripe | Not tried with real money. Stripe charges its own fee |
+| An approved ad runs, paid or not | `docs/payments.md` | `tests/pay.test.ts` | Unless you chose that it waits for its payment. A running ad never stops over money |
+| $0 for about 30,000 ads a day, $5 for 3.3 million a month | `docs/costs.md` | Measured, as `docs/costs.md` says | Cloudflare can change its prices |
+| $0.90 for another million | `docs/costs.md` | The same | Only up to about 15 million a month. After that it is about $4.20 |
+| Works in newsletters | `docs/email-ads.md` | `tests/mail.test.ts` | Pictures only, and not tried in a real inbox |
+| Works on any website | `docs/implementation.md` | One script, which needs nothing of a CMS | Some newer features were looked at only in Chromium |
+| You can install it without code | `docs/start.md` | A server was set up this way | Not tried from brand-new Cloudflare and GitHub accounts |
+| Bring bookings from another ad server, and leave again | `docs/importing.md` | Tests with files made from the programs' documentation | Not tried with a real Google Ad Manager or Paved account, or a running Revive Adserver |
+| Files for QuickBooks Online and Xero | `docs/accounting.md` | Tests of the files | Not loaded into either yet |
+| Works with any AI app that speaks MCP | `docs/ai.md` | Tried with Claude and OpenAI's Codex | Name more than one app. Whether an app asks before it acts is up to the app |
+| No AI chooses an ad | `docs/ai.md` | `engine.ts` calls nothing | |
+| It is better or worse than another program | `docs/compare.md` | Each program's own pages, on the date that page gives | Link to it and don't repeat its rows |
+| It runs ads on a real website | `README.md`, "What hasn't been proven yet" | Its owner's own website | Open: the owner hasn't said which website may be named, so name none |

@@ -1,20 +1,28 @@
 ---
 import Page from "../../Page.astro";
-import { about, BASE, documents, groups, NAME } from "../../site.ts";
+import { about, BASE, documents, groups, NAME, UNPROVEN } from "../../site.ts";
+
+const guide = (to: string) => `${BASE}docs/${to}`;
+const byName = Object.entries(documents).toSorted(([, one], [, other]) => one.title.localeCompare(other.title, "en"));
 ---
 
 <Page title={`Guides: ${NAME}`} description="How to set up an ad server of your own, sell sponsorships with it, take payments and put ads on any website." path="docs">
 	<div class="band guides">
 		<h1>Guides</h1>
-		<p class="lead">New here? <a href={`${BASE}docs/start`}>From nothing to a sold ad</a> has pictures and needs no code.</p>
+		<p class="lead">
+			New here? <a href={`${BASE}tour`}>See one booking</a> in the tour, <a href={`${BASE}playground/`}>try the playground</a>, or <a href={guide("start")}>start from nothing</a> and put a first ad on your website.
+		</p>
+		<p class="ways">
+			Comparing? <a href={guide("compare")}>See how it compares</a>. Checking the fine print? <a href={guide("costs")}>Costs</a>, <a href={guide("readme#what-it-doesnt-do")}>what it won’t do</a>, and <a href={UNPROVEN}>what nobody has tried yet</a>. You can also look at <a href={`${BASE}playground/gallery`}>every kind of ad</a>, or read <a href={`${BASE}ai`}>a conversation with an AI</a> that runs a server.
+		</p>
 		{
-			groups.map(({ title, names }) => (
-				<section>
+			groups.map(({ title, key, names }) => (
+				<section id={key}>
 					<h2>{title}</h2>
 					<ul>
 						{names.map((name) => (
 							<li>
-								<a href={`${BASE}docs/${name}`}>{documents[name].title}</a>
+								<a href={guide(name)}>{documents[name].title}</a>
 								<p>{about(name)}</p>
 							</li>
 						))}
@@ -22,5 +30,11 @@ import { about, BASE, documents, groups, NAME } from "../../site.ts";
 				</section>
 			))
 		}
+		<section>
+			<h2>All of them, from A to Z</h2>
+			<ul class="every">
+				{byName.map(([name, { title }]) => <li><a href={guide(name)}>{title}</a></li>)}
+			</ul>
+		</section>
 	</div>
 </Page>

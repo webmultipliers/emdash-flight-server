@@ -28,7 +28,13 @@ Under **Sales**, **Packages**, add one. **Where it runs** has the choice:
 - **Placements you choose**: tick places on one website or on several.
 - **The entire network**, for text ads, image ads or banners: every place that takes that kind of ad, on every website.
 
+![The choice of where a package runs: two websites are ticked, one of them with both of its places, and the line under them says 3 placements on 2 websites](network/network-pick.png)
+
+One tick takes all of a website. With many websites, a search finds them, and **Show chosen** leaves only what you ticked.
+
 It has one price, for all of it together. It is in the media kit and on the page for sponsors of every website it has a place on, and says there which websites it covers. A sponsor asks for it once, on any of them, and it becomes one booking. They can choose the days that are free in all of its places.
+
+![The page for sponsors of one website, with a package on two websites and one on the entire network of four, each with its price](network/network-page.png)
 
 The website a sponsor asks on is the one they deal with: they accept its terms, and its name and email are on the letters and the invoice.
 

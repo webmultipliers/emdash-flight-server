@@ -65,7 +65,7 @@ const SEARCHED: Record<string, string> = {
 	implementation: "Put ads on any website with one script",
 	importing: "Import bookings from Google Ad Manager or Revive Adserver",
 	never: "Promises this ad server keeps to sponsors and readers",
-	network: "Run ads on a network of websites from one place",
+	network: "Sell and run ads across a network of websites",
 	"own-domain": "Use your own domain for your ad server",
 	payments: "Take sponsorship payments with Stripe",
 	privacy: "What the ad server keeps about readers and sponsors",

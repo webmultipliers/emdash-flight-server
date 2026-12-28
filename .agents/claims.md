@@ -15,7 +15,8 @@ Each claim made in public, on the website, in the README or on GitHub. "Explaine
 | $0.90 for another million | `docs/costs.md` | The same | Only up to about 15 million a month. After that it is about $4.20 |
 | Works in newsletters | `docs/email-ads.md` | `tests/mail.test.ts` | Pictures only |
 | Works on any website | `docs/implementation.md` | One script, which needs nothing of a CMS |  |
-| One server runs a network of websites | `docs/network.md` | `tests/own.test.ts`, `tests/staff.test.ts` and `tests/books.test.ts` have servers with two sites | A package is for one website. You book an order for several yourself |
+| One server runs a network of websites | `docs/network.md` | `tests/network.test.ts`, and `tests/own.test.ts`, `tests/staff.test.ts` and `tests/books.test.ts` have servers with several sites | All of them use one Stripe account |
+| A package can be on one website, some, or the entire network | `docs/network.md` | `tests/network.test.ts` | The network has text ads, image ads or banners, and no places in emails. What joins later is added where there is room |
 | You can install it without code | `docs/start.md` | A server was set up this way | It needs a Cloudflare and a GitHub account |
 | Bring bookings from another ad server, and leave again | `docs/importing.md` | Tests with files made from the programs' documentation | Which parts of each come, and which don't |
 | Files for QuickBooks Online and Xero | `docs/accounting.md` | Tests of the files | Import one small month first |

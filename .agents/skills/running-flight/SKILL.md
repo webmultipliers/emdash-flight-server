@@ -33,7 +33,8 @@ The tools are named `flight__<name>` and act as the administrator who connected 
 1. `inventory`, then `availability` for the days in question.
 2. `quote` for what the package costs then.
 3. `proposal` if the sponsor should read an offer first, or `book` from the package. A booking is a draft and runs only when its order is authorized.
-4. `agreement` if they should accept it in writing. `order_link` has the page where they send their ad and see where it stands.
+4. With several websites, a package or a booking can be on some or on the entire network (`network`), as one order at one price. Say which websites it reaches before you book. Later it goes by itself on what joins the network.
+5. `agreement` if they should accept it in writing. `order_link` has the page where they send their ad and see where it stands.
 
 ## A month is over
 

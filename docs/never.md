@@ -18,7 +18,7 @@ Your sponsors trust you with their money and their name, so you need to know wha
 - **A showing never counts twice.** Your sponsor pays for what happened, not for a page that reported it again.
 - **A made-up view never counts.** It has to come from an ad your server really chose, on your website, and lately.
 - **A view is never left out for being one too many**, unless you set a limit yourself. So your best day counts to its last reader.
-- **What was counted never leaves the counts by itself.** Views that [don't look like your readers](costs.md#telling-readers-from-programs) are flagged, and only you take them out, or choose that such views always go.
+- **What was counted never leaves the counts by itself.** Views that [don't look like your readers](traffic.md#what-looks-odd-is-flagged) are flagged, and only you take them out, or choose that such views always go.
 - **A click after midnight never lands on the wrong day.** It counts on the day the ad was shown, so each day adds up.
 - **Trying a change on a past day never changes anything.** You can ask "what if" without touching what was.
 

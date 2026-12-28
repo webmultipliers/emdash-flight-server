@@ -75,7 +75,7 @@ async function world({ weeks = 2, readers = 30, program = 200, rules = {} as Par
 const look = (db: D1Database) =>
 	TOOLS.set_aside.run.bind(null, { db, actor: { ...ACTOR, via: "mcp" }, now: LOOK } as never) as (
 		input: object,
-	) => Promise<{ rows: { aside_id: number; came: number; now: string }[] }>;
+	) => Promise<{ result: string; rows: { aside_id: number; came: number; now: string }[] }>;
 
 test("what one network brings out of proportion is flagged and counts until the operator takes it out", async () => {
 	const { db, sqlite, total, aside, tokens } = await world();
@@ -124,11 +124,13 @@ test("the operator gets one email and a list in Reports, and can take them out a
 			),
 		);
 	assert.match(await drawn(), /Flagged views.*AS16509.*take-out.*are-readers/);
+	assert.match(await drawn(), /"from":"A hosting company’s network \(AS16509\)","came":200,"usual":\d/);
 	assert.match(await drawn("overview"), /flagged in the last/);
 	const [{ id }] = await aside();
 	await assert.rejects(say(db, id, "out", ACTOR, LOOK, [999]), /isn’t there/);
 	await say(db, id, "out", ACTOR, LOOK);
-	assert.match(await drawn(), /Taken out.*Put back/);
+	assert.match(await drawn(), /"out":"Taken out".*Put back/);
+	assert.match(await drawn(), /199 views go back in the counts\. The server takes readers like them/);
 	assert.doesNotMatch(await drawn(), /take-out/);
 	await say(db, id, "readers", ACTOR, LOOK);
 	assert.deepEqual(total(), before);
@@ -136,6 +138,7 @@ test("the operator gets one email and a list in Reports, and can take them out a
 	for (const what of ["out", "readers"] as const) await assert.rejects(say(db, id, what, ACTOR, LOOK), /already/);
 	assert.deepEqual(total(), before);
 	assert.doesNotMatch(await drawn(), /are-readers/);
+	assert.match(await drawn(), /"out":"Counted","back":"Yes"/);
 	assert.match(String(sqlite.prepare("SELECT what FROM changes WHERE record = 'placement' ORDER BY id DESC").get()?.what), /put them back/);
 	// The placement knows such readers from now on.
 	const kept = sqlite.prepare("SELECT crowd FROM crowds WHERE placement_id = ? AND hour = ?").get(placement, HOUR) as { crowd: string };
@@ -178,10 +181,10 @@ test("a tool shows them, takes them out and puts them back", async () => {
 	const [one, ...others] = await seen();
 	assert.deepEqual([others.length, one.came, one.now], [0, 200, "flagged, and counted"]);
 	await assert.rejects(run({ do: "take_out" }), /aside_id/);
-	await run({ do: "take_out", aside_id: one.aside_id });
+	assert.match((await run({ do: "take_out", aside_id: one.aside_id })).result, /out of the counts/);
 	assert.notDeepEqual(total(), before);
 	assert.equal((await seen())[0].now, "taken out");
-	await run({ do: "are_readers", aside_id: one.aside_id });
+	assert.match((await run({ do: "are_readers", aside_id: one.aside_id })).result, /count as readers/);
 	assert.deepEqual(total(), before);
 	assert.equal((await seen())[0].now, "readers");
 });
@@ -310,4 +313,67 @@ test("what is over a limit is flagged whatever it looks like, without a week beh
 	assert.match(String(sqlite.prepare("SELECT text FROM alerts").get()?.text), /you set a limit of 20\./);
 	await say(db, one.id, "out", ACTOR, LOOK);
 	assert.deepEqual({ ...sqlite.prepare("SELECT reason, refused FROM refused").get() }, { reason: "over-hour", refused: 10 });
+});
+
+test("a network gives up what is over its own limit first, and the placement what is still over its", async () => {
+	const { db, aside, letters } = await world({ weeks: 0, readers: 30, program: 60, rules: { network_hour: 50, placement_hour: 60 } });
+	await judgeCrowds(db, LOOK);
+	const found = (await aside()).map((one) => [one.why, one.networks, one.came, one.usual, one.served]).sort((a, b) => Number(a[4]) - Number(b[4]));
+	assert.deepEqual(found, [
+		["limit", [HOST], 60, 50, 10],
+		["limit", [], 80, 60, 20],
+	]);
+	assert.equal(letters().length, 1, "one email a day for a placement");
+	const page = JSON.stringify(
+		screen(
+			{ view: "reports" } as never,
+			await everything(db),
+			{ changes: [], days: [], images: [], report: await report(db, readAsked({}, "2027-01-10")) },
+			"https://ads.example",
+			LOOK,
+		),
+	);
+	assert.match(page, /"from":"A hosting company’s network \(AS16509\), over your limit of 50","came":60,"usual":""/);
+	assert.match(page, /"from":"Everywhere at once, over your limit of 60"/);
+	assert.match(page, /10 views stay in the counts\. That can’t be undone\./);
+});
+
+test("an hour with more showings than one question to the database brings is looked at to its end", async () => {
+	const { db, sqlite, aside } = await world();
+	const { name } = sqlite.prepare("SELECT MIN(name) AS name FROM used_together").get() as { name: string };
+	const add = sqlite.prepare("INSERT INTO used_together (name, tokens) VALUES (?, '')");
+	// Rows of the same hour that say nothing, all of them before the ones that do.
+	for (let one = 0; one < 2500; one++) add.run(`${(HOUR * 3600 - 1).toString(16).padStart(8, "0")}-${String(one).padStart(5, "0")}`);
+	assert.ok((sqlite.prepare("SELECT MAX(name) AS name FROM used_together WHERE tokens = ''").get() as { name: string }).name < name);
+	await judgeCrowds(db, LOOK);
+	assert.deepEqual(
+		(await aside()).map((one) => one.came),
+		[200],
+	);
+});
+
+test("what is taken out takes its clicks and its part of the time in view with it", async () => {
+	const { db, sqlite, aside, total } = await world({ program: 200, readers: 0, weeks: 2 });
+	sqlite.exec("UPDATE totals SET seconds = 1000, timed = 200");
+	await judgeCrowds(db, LOOK);
+	const [one] = await aside();
+	const before = total() as Record<string, number>;
+	const time = () => ({ ...sqlite.prepare("SELECT seconds, timed FROM totals").get() }) as { seconds: number; timed: number };
+	assert.deepEqual([one.seen, one.clicks], [one.served, one.served], "each of them was seen and clicked");
+	await say(db, one.id, "out", ACTOR, LOOK);
+	assert.equal((total() as typeof before).clicks, before.clicks - one.clicks);
+	const left = 1 - one.seen / before.seen;
+	assert.ok(Math.abs(time().seconds - 1000 * left) <= 1 && Math.abs(time().timed - 200 * left) <= 1, JSON.stringify([time(), left]));
+});
+
+test("hours that were missed are looked at a few at a time, and none is left out", async () => {
+	const { db, sqlite } = await world({ program: 0 });
+	sqlite.exec(`INSERT INTO meta (key, value) VALUES ('judged', '${HOUR - 5}') ON CONFLICT DO UPDATE SET value = excluded.value`);
+	const judged = () => Number(sqlite.prepare("SELECT value FROM meta WHERE key = 'judged'").get()?.value);
+	const runs = [];
+	for (let run = 0; run < 3; run++) {
+		await judgeCrowds(db, LOOK);
+		runs.push(judged() - HOUR);
+	}
+	assert.deepEqual(runs, [-2, 0, 0]);
 });

@@ -3,10 +3,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<!-- Nothing here can ask another address for anything, and nothing typed here can leave. -->
+		<!-- Nothing here can ask another address for anything but Fathom, which counts visits and is told nothing that is typed here. -->
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+			content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.usefathom.com/script.js; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src data: https://cdn.usefathom.com; media-src data:; frame-src 'self'; connect-src https://cdn.usefathom.com; form-action 'none'; base-uri 'none'"
 		/>
 		<title>Every kind of ad: Flight</title>
 		<meta name="description" content="See ten kinds of sponsored ad live on a website, from a line of text to a film: what each looks like, what it needs and where it can go." />
@@ -26,6 +26,8 @@
 		<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111'/%3E%3Cpath d='M0 6h16v4H0z' fill='%23ff4a1c'/%3E%3C/svg%3E" />
 		<link rel="stylesheet" href="./play.css" />
 		<noscript><style>#looks { display: none; }</style></noscript>
+		<!-- Fathom. It counts only at the website's own address, so no build or test is a visit. -->
+		<script src="https://cdn.usefathom.com/script.js" data-site="RDKRSLGH" data-included-domains="webmultipliers.github.io" defer></script>
 	</head>
 	<body>
 		<a class="skip" href="#content">Skip to the content</a>

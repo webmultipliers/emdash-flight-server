@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Builds the project's website, with the playground in it, into dist-website, and draws the picture that shows
- * where a page is shared. Then it looks at every page: a link has to lead somewhere, and nothing may be loaded from anyone else.
+ * where a page is shared. Then it looks at every page: a link has to lead somewhere, and nothing may be loaded from anyone else
+ * but the script that counts visits, which every page has.
  */
 
 import { execFileSync } from "node:child_process";
@@ -13,6 +14,8 @@ import { share } from "../website/share.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUT = join(ROOT, "dist-website");
+/** Counts visits to the website. The pages in the frames of the tour don't have it, or one visit would be two. */
+const COUNTS = "https://cdn.usefathom.com/script.js";
 const HOME = "https://webmultipliers.github.io/emdash-flight-server/";
 
 const run = (...args) => execFileSync("pnpm", ["exec", ...args], { cwd: ROOT, stdio: "inherit" });
@@ -45,6 +48,7 @@ for (const page of pages) {
 	const [picture, title] = [told(html, "image"), told(html, "title")];
 	// A page that search engines leave out, and one in a frame of the tour, is nothing to share.
 	if (!html.includes('rel="canonical"')) continue;
+	if (!html.includes(`src="${COUNTS}"`)) wrong.push(`${page} doesn't count its visits`);
 	if (!title || !picture?.startsWith(`${HOME}share/`)) wrong.push(`${page} has no picture for where it is shared`);
 	else shared.set(picture.slice(HOME.length), { title, path: told(html, "url").slice(HOME.length) });
 }
@@ -58,6 +62,7 @@ for (const page of pages) {
 	for (const [, tag, name, value] of html.matchAll(/<(\w+)\b[^>]*?\s(href|src)="([^"]*)"/g)) {
 		const to = new URL(value.replaceAll("&amp;", "&"), at);
 		if (!to.href.startsWith(HOME)) {
+			if (value === COUNTS) continue;
 			if (name === "src" || (tag === "link" && to.protocol !== "data:")) wrong.push(`${page} loads ${value}`);
 			else if (to.origin === at.origin) wrong.push(`${page} links out of the website: ${value}`);
 			continue;

@@ -330,7 +330,10 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 							onPress={() => {
 								if (movable(bar))
 									setMoving(moving?.bar.move.flight === bar.move.flight ? null : { lane: lane.key, bar, starts: bar.move.starts, ends: bar.move.ends });
-								else send({ type: "block_action", ...(bar.open as { action_id: string; value: unknown }) });
+								else {
+									const { action_id, value } = bar.open as { action_id: string; value: unknown };
+									send({ type: "block_action", action_id, value });
+								}
 							}}
 							onDrop={(by) => movable(bar) && drop(lane.key, bar, by)}
 						/>

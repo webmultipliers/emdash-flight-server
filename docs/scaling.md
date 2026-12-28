@@ -116,9 +116,10 @@ Use an account on the $5 plan. The free plan stops at 100,000 requests a day for
    | Domain | `load-test.example` |
    | Pages, topics and words its flights can be for | `/a/* A pages` and `topic:b B`, each on a line of its own |
 
-4. For the run with emails, upload one picture of 600 by 100 pixels to the media library.
-5. Under **Server**, **Connections**, **Let a program work here**, make a key that can **Read, sell, book and manage placements**, for every site, with 100,000 calls a day.
-6. For Cloudflare's own numbers, make a token at Cloudflare that may read **Account Analytics**, and look up the ID of the database whose name ends in `flight-db` with `npx cf d1 list`.
+4. Under **Server**, **What counts**, let **Hosting companies** count, if the computer that runs the test is in a data center.
+5. For the run with emails, upload one picture of 600 by 100 pixels to the media library.
+6. Under **Server**, **Connections**, **Let a program work here**, make a key that can **Read, sell, book and manage placements**, for every site, with 100,000 calls a day.
+7. For Cloudflare's own numbers, make a token at Cloudflare that may read **Account Analytics**, and look up the ID of the database whose name ends in `flight-db` with `npx cf d1 list`.
 
 `pnpm load` refuses a deployed server with any website that doesn't end in `.example`, so it can't be pointed at a real one by mistake.
 

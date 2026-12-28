@@ -78,6 +78,8 @@ async function pool(jobs, workers, work) {
 
 await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "America/New_York", timing: true });
 const siteId = (await list("/sites")).find((row) => row.open.label.endsWith(` ${site}`)).open.value.id;
+// GitHub runs this at a hosting company, whose views count only where the operator says so.
+await submit(`counting:${siteId}`, { hosting: "count" });
 for (const key of ["exact", "crowded"]) await submit("save:placements:new", { site_id: siteId, key, name: key, selector: "", position: "" });
 const placements = await list("/placements");
 const [exact, crowded] = ["exact", "crowded"].map((key) => placements.find((row) => row.site === site && row.open.label.endsWith(` ${key}`)).open.value.id);

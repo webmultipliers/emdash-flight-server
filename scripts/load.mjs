@@ -122,10 +122,11 @@ async function making() {
 		assert.ok((await fetch(`${SERVER}/_emdash/api/media`, { method: "POST", headers, body: form })).ok, "The picture wasn't taken.");
 	}
 	const [, id] = new RegExp(`"${site}"[^]*?"api-delete"[^{}]*"value":"?(\\d+)`).exec(keys) ?? [];
-	return { key, site, done: () => (id ? screen({ type: "block_action", action_id: "api-delete", value: id }) : undefined) };
+	const counts = (its) => submit(`counting:${its}`, { hosting: "count" });
+	return { key, site, counts, done: () => (id ? screen({ type: "block_action", action_id: "api-delete", value: id }) : undefined) };
 }
 
-const { key, site, done } = isHere && !given.site ? await making() : { key: process.env.FLIGHT_KEY, site: given.site };
+const { key, site, counts, done } = isHere && !given.site ? await making() : { key: process.env.FLIGHT_KEY, site: given.site };
 
 /** One call to the API. A server that wants a pause gets it, as an operator's own program would. */
 async function call(name, sent = {}) {
@@ -158,6 +159,8 @@ async function checked() {
 	return { id: its.id, siteKey: fields.key, origin: `https://${its.domains[0]}` };
 }
 const { id: siteId, siteKey, origin } = await checked();
+// This can run at a hosting company, whose views count only where the operator says so.
+await counts?.(siteId);
 
 /** Do some jobs, a few at a time. */
 async function pool(jobs, workers, work) {

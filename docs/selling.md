@@ -7,7 +7,7 @@ For a sponsor you agreed with some other way, [book the ad yourself](admin.md#bo
 ## Open the page
 
 1. Under **Inventory**, **Packages**, add what you offer: which places for an ad, for how many days, at what price. The admin calls such a place a placement. With more than one website, a package can have places [on several, or on all of them](network.md#sell-a-package-for-several-websites). It can be [in your emails too](email-ads.md#sell-both-in-one-package).
-2. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
+2. Under **Inventory**, **Web**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
 3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen.
 
 On the same screen you can choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
@@ -218,7 +218,7 @@ Whoever has the link can read the price. **Replace its link** or **Turn its link
 
 Some sponsors can't pay without a document for their finance department. An insertion order is that document: one booking on one page. It has both businesses, the places, the share, the days, the price, when to pay and your terms. If you wrote [what each line costs](payments.md#what-each-line-costs), it says that too.
 
-1. Write how to pay and how to cancel in the terms under **Inventory**, **Sites**, if you haven't. Everyone who accepts a document accepts those.
+1. Write how to pay and how to cancel in the terms under **Inventory**, **Web**, if you haven't. Everyone who accepts a document accepts those.
 2. Open the order. It needs a price, or to be complimentary, and a flight or a mention.
 3. Under **For the sponsor**, open **Ask the sponsor to accept one**. Write both businesses as the document should name them, such as name, address and tax number. The next order starts with what you wrote here.
 4. Press **Ask for their acceptance**, and send the sponsor the **order link**.
@@ -326,7 +326,7 @@ A placement that takes only pictures needs a picture of your own that says so. I
 
 A website can have a page that says who sponsors it, how a sponsor's message is labeled and what is counted. It is off until you turn it on.
 
-1. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page that names its sponsors** and save. Its address is then under **For sponsors**, such as `https://sponsors.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
+1. Under **Inventory**, **Web**, open your website. Under **Settings**, **Selling**, turn on **Page that names its sponsors** and save. Its address is then under **For sponsors**, such as `https://sponsors.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
 2. For each sponsor who agrees to be named, open them under **Sales**, **Sponsors**, turn on **Name them to readers** and save.
 
 The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. The page says that there can be sponsors it doesn't name.

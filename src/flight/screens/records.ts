@@ -75,6 +75,7 @@ import {
 } from "../store.ts";
 import { ROLES } from "../sending.ts";
 import { accountTable } from "./accounts.ts";
+import { PAGES } from "../places.ts";
 import { agreeing } from "./agreements.ts";
 import { crediting, makingUp, using } from "./credits.ts";
 import { sayWorn } from "../worn.ts";
@@ -170,7 +171,7 @@ export function list(
 ): Block[] {
 	const needs = NEEDS[view] ?? [];
 	const missing = needs.find((one) => (one === "sponsors" || one === "orders" || one === "creatives" ? all.has[one] : all[one].length) === 0);
-	const title: Block = { type: "header", text: view === "codes" ? "Discounts" : capital(view) };
+	const title: Block = { type: "header", text: PAGES.find((page) => page.view === view)?.label ?? capital(view) };
 	const add: Block = missing
 		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
 		: {

@@ -83,7 +83,7 @@ Click on your page, as with Ghost, or use one of these ways:
 
 A sponsor may want only the readers of one subject. If your posts have tags, you can sell one.
 
-1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Settings**, **Ads on the site**, **Pages, topics and words**, add a line with `tag:` and the tag's slug, then a name: `tag:recipes Recipes`.
+1. In the ad server, open **Inventory**, **Web**, then your website. Under **Settings**, **Ads on the site**, **Pages, topics and words**, add a line with `tag:` and the tag's slug, then a name: `tag:recipes Recipes`.
 2. Open the sponsor's flight, their ad in its place, under **Delivery**, **Flights**, then **Pages, readers and hours**, and tick it.
 
 The ad then shows only on posts with that tag. **Testing**, **Ads** shows why an ad wins or loses on a page.

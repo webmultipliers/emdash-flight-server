@@ -69,7 +69,7 @@ It slows a flood down and doesn't end one. Whoever is blocked can go on after 10
 One server can have several addresses, and each website can have its own: sponsors of one see `sponsors.one.com`, and sponsors of the other `sponsors.two.com`.
 
 1. In Cloudflare, add each address to your Worker, as [above](#add-it). Each has to be under a domain in the same Cloudflare account.
-2. In the admin, under **Inventory**, **Sites**, open a website. Under **Settings**, **Selling**, write its address under **Address of its own** and save. The admin says whether that address leads to this server. **Check that it leads here**, under **For sponsors**, asks again.
+2. In the admin, under **Inventory**, **Web**, open a website. Under **Settings**, **Selling**, write its address under **Address of its own** and save. The admin says whether that address leads to this server. **Check that it leads here**, under **For sponsors**, asks again.
 
 What it changes:
 

@@ -59,8 +59,8 @@ export const PAGES: MenuPage[] = [
 		{ view: "trial", label: "Bookings", icon: "calendar" },
 	]),
 	...folder("Inventory", [
-		{ view: "sites", label: "Sites", icon: "globe" },
-		{ view: "emails", label: "Emails", icon: "envelope" },
+		{ view: "sites", label: "Web", icon: "globe" },
+		{ view: "emails", label: "Email", icon: "envelope" },
 		{ view: "placements", label: "Placements", icon: "grid" },
 		{ view: "availability", label: "Availability", icon: "calendar" },
 		{ view: "packages", label: "Packages", icon: "tag" },

@@ -6,7 +6,7 @@ It is always a picture with a link, because that is the only thing an email stil
 
 ## Set it up
 
-1. In the admin, open **Inventory**, **Emails** and add your email. Choose the website it is [sold with](#with-your-website-or-on-its-own), or nothing.
+1. In the admin, open **Inventory**, **Email** and add your email. Choose the website it is [sold with](#with-your-website-or-on-its-own), or nothing.
 2. On its screen, add a placement: that is a place for an ad in it. Give it the one size of picture it takes, such as 600 × 200. An email can have several.
 3. Add the ad, called a creative, of the kind **Banner**, with a picture of that size or twice as large, and [book it](admin.md#book-an-ad-yourself) into this placement like into any other. Only banners show in an email. The kind called **Image ad** has words beside its picture, and doesn't. Keep the file under about 200 KB.
 4. On the email's screen, open **Setup** and choose the service you send with. Paste the tag of each placement where its ad should be.

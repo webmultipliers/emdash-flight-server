@@ -32,6 +32,14 @@ test("each folder's pages are together, every name is one word, and a folder and
 	for (const { label } of PAGES) assert.ok(!folders.includes(label) && !label.includes(" "), label);
 });
 
+test("each channel is a page of the inventory by its own name", () => {
+	const inventory = PAGES.filter(({ group }) => group === "Inventory").map(({ view, label }) => [view, label]);
+	assert.deepEqual(inventory.slice(0, 2), [
+		["sites", "Web"],
+		["emails", "Email"],
+	]);
+});
+
 test("a menu Flight made before is replaced, and one someone arranged stays", () => {
 	const theirs = "/plugins/flight/backup";
 	const first = menuFor({ role: ADMINISTRATOR });

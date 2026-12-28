@@ -109,6 +109,7 @@ New here? Start with **[From nothing to a sold ad](docs/start.md)**. The guides 
 | Give it an address of your own, before or after setup | [Your own domain](docs/own-domain.md) |
 | Keep a copy, or move to a new server | [Backups](docs/backup.md) |
 | Get later versions, go back, or change your copy | [Updating](docs/updating.md) |
+| Change how it scales, for more readers than one database can take | [How Flight scales](docs/scaling.md) |
 | See what each version changed | [Changelog](CHANGELOG.md) |
 
 ## Contributing and security

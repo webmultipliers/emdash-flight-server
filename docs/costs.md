@@ -43,11 +43,13 @@ When the Overview says that your server uses more than you expected, it is mostl
 - **An ad that says “Advertise here”**, or any other ad for [what nobody bought](selling.md#when-nobody-bought-a-place), costs what a sold one does. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this is most of what the server uses.
 - **The script on pages without a slot.** Each such page is still a request, so put it only on pages that show ads. Browsers keep it for five minutes.
 - **A page left open in view** asks again every five minutes.
-- **A flight with a goal** writes two rows more for each showing, so that many readers at once don’t take it past its goal. It reads two to seven rows more at each request.
+- **A flight with a goal** writes two rows more for each showing, so that many readers at once don’t take it far past its goal. It reads two to seven rows more at each request.
 
 ## How busy a website can be
 
-With 25 new readers a second, which is 2.2 million ads a day, half of them had their ad within 25 milliseconds. At 100 a second the server no longer keeps up.
+On one computer, with 25 new readers a second, half of them had their ad within 25 milliseconds. That many all day long would be 2.2 million ads. At 100 a second, that computer no longer kept up.
+
+These are readers who arrive, not readers who are there: 25 new ones a second who stay for two minutes are 3,000 people on your website at once.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/speed-dark.png">
@@ -65,7 +67,7 @@ On one computer with a few cores, on December 23, 2026, with `pnpm load` against
 | 50 | 108 ms | 161 ms | 4.3 million ads |
 | 100 | 1 second | 1.3 seconds | 8.6 million ads: more than it keeps up with |
 
-The time to reach Cloudflare comes on top. There, many copies of the Worker run at once, and the one database is what they wait for.
+It says how the program behaves, not how fast Cloudflare is. There, many copies of the Worker run at once, the one database is what they wait for, and the time to reach both comes on top. [How Flight scales](scaling.md#tier-0-measure-on-cloudflare-available) says how to measure your own server.
 
 </details>
 
@@ -76,6 +78,44 @@ They keep a flood of requests from running up your bill or your counts.
 - One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. A page that asks for several ads at once counts as that many. Counting has the same limits.
 - An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.
 - How often a placement is asked for an ad is counted up to five times that in a day, so 100,000 times. After that ads still show, and nothing more is written for the question. **Reports** says so where it happened, because the numbers there are then too low.
+
+## If your website gets busy
+
+On a small website, direct sponsorships cost little or nothing to run. On a busy one, what you pay follows your readers and not your sponsors, and the first limit you meet is mostly a burst: many people opening a page or an email in the same minute.
+
+**Why a burst matters.** Every page asks your server for its ads, the server looks at what is booked at that moment, and the page says later what was seen. Nothing is kept from one reader to the next. That is why an ad you pause is gone at the next question, and also why every reader needs a moment of the one database. An ad already on someone's screen stays until the page asks again, after five minutes at most.
+
+### What to do first
+
+1. **Take the $5 plan before you need it**, with [a spending limit](#set-a-spending-limit) and a budget alert. When a day of the free plan is used up, ads stop until midnight UTC.
+2. **Put the script only on pages that show ads.**
+3. **Decide what an unsold slot is worth.** Your own ad there costs what a sold one does. A slot that closes writes a third as much.
+4. **Look at the day's limit.** An ad counts 20,000 times a day in one placement, and what comes after that is shown and not counted. Raise it on the site's screen before a busy day, up to 10 million. A higher limit also lets a flood count and cost more, so don't raise it further than your readers go. Where a placement was asked for more often than is written down, **Reports** says that its numbers are too low.
+5. **Keep heavy work away from your busiest hours**: reports of a whole year, imports and backups use the database your ads wait for.
+6. **Give websites that have nothing to do with each other a server each.** Each then has its own database, and one's rush doesn't slow the other. Keep [a network](network.md) on one server if you sell across it.
+
+### Where the price changes
+
+| When | What runs out | Then |
+| --- | --- | --- |
+| About 30,000 ads a day | Rows written, on the free plan. Requests follow at 33,000 | No ads until midnight UTC, or the $5 plan |
+| About 3.3 million ads a month | Requests, on the $5 plan | $0.90 for another million ads |
+| About 15 million ads a month | Rows written, on the $5 plan | $4.20 for another million ads, because each writes a little over three rows |
+
+### What it will not do quietly
+
+It never shows a paused ad from a hidden copy, never makes up a count, and never lets a flood write without an end. When the database doesn't answer in three seconds, the slot closes and your page goes on without the ad.
+
+### When to get help
+
+Ask a developer, or [open an issue](https://github.com/webmultipliers/emdash-flight-server/issues), when readers wait although you did all of this, mostly for one of these:
+
+- many new readers in every second, for hours
+- an email that a large list opens within minutes
+- pages with many ads
+- an admin or reports that are slow while readers come
+
+[How Flight scales](scaling.md) has what can be changed then, step by step, and which of the steps need a version of your own.
 
 ## What an ad in an email uses
 
@@ -186,4 +226,5 @@ The requests are the script, the question and the count, and the ad’s files. A
 ## What next
 
 - [From nothing to a sold ad](start.md) starts on the free plan.
+- [How Flight scales](scaling.md) is for whoever changes the code for more readers than one database can take.
 - [Compared with others](compare.md) has what three other ways to do this cost.

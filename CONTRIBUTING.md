@@ -47,7 +47,7 @@ pnpm typecheck
 Two more need `pnpm dev` running in another terminal:
 
 - `pnpm proof`, if you changed how ads are chosen or counted. It counts 1,000 showings, pauses an order during traffic and times decisions. Every pull request runs it too.
-- `pnpm load`, if you changed what a request for an ad does. It measures how many readers a server keeps up with.
+- `pnpm load`, if you changed what a request for an ad does. It measures how many readers a server keeps up with. `--placements`, `--flights` and `--rates` change what it asks. It can also [measure a deployed server](docs/scaling.md#tier-0-measure-on-cloudflare-available).
 
 And for the pull request itself:
 

@@ -40,6 +40,7 @@ const ABOUT: Record<string, string> = {
 	importing: "Bring your bookings from a spreadsheet, Google Ad Manager, Revive Adserver or Paved, and look at everything before you import it.",
 	payments: "Let sponsors pay you directly by card through your own Stripe account, or by invoice. No commission is taken.",
 	readme: "Install a free, self-hosted ad server for direct sponsorships in your own Cloudflare account.",
+	scaling: "What one ad asks of a self-hosted ad server on Cloudflare, what was measured, and the steps that let it serve more readers.",
 	selling: "Sell sponsorships on your website: packages with prices, a page where sponsors ask for a week, proposals and a media kit.",
 	tour: "One sponsorship in eleven screens of the admin, from the first pitch to the day the sponsor books again.",
 };
@@ -70,6 +71,7 @@ const SEARCHED: Record<string, string> = {
 	payments: "Take sponsorship payments with Stripe",
 	privacy: "What the ad server keeps about readers and sponsors",
 	readme: "Install a self-hosted ad server on Cloudflare",
+	scaling: "How a self-hosted ad server on Cloudflare scales",
 	selling: "Set up sponsorship packages, prices and a media kit",
 	start: "Sell your first ad on your own website",
 	tour: "One sponsorship in eleven screens",
@@ -186,7 +188,7 @@ const GROUPS: [string, string[]][] = [
 	["Put ads on your website", ["ads", "wordpress", "ghost-and-emdash", "implementation", "client", "email-ads"]],
 	["Look after your readers", ["consent", "privacy"]],
 	["Connect other programs", ["importing", "connections", "api", "ai"]],
-	["Run your server", ["admin", "own-domain", "backup", "updating", "changelog"]],
+	["Run your server", ["admin", "own-domain", "backup", "updating", "scaling", "changelog"]],
 ];
 export const groups = GROUPS.map(([title, names], at) => ({
 	title,

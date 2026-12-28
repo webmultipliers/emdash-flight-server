@@ -13,6 +13,7 @@ Each claim made in public, on the website, in the README or on GitHub. "Explaine
 | An approved ad runs, paid or not | `docs/payments.md` | `tests/pay.test.ts` | Unless you chose that it waits for its payment. A running ad never stops over money |
 | $0 for about 30,000 ads a day, $5 for 3.3 million a month | `docs/costs.md` | Measured, as `docs/costs.md` says | Cloudflare can change its prices |
 | $0.90 for another million | `docs/costs.md` | The same | Only up to about 15 million a month. After that it is about $4.20 |
+| It kept up with 25 to 50 new readers a second | `docs/costs.md` | `pnpm load`, five flights and one ad for each reader | On one computer. It says nothing about Cloudflare, and new readers a second aren't readers at once |
 | Works in newsletters | `docs/email-ads.md` | `tests/mail.test.ts` | Pictures only |
 | Works on any website | `docs/implementation.md` | One script, which needs nothing of a CMS |  |
 | One server runs a network of websites | `docs/network.md` | `tests/network.test.ts`, and `tests/own.test.ts`, `tests/staff.test.ts` and `tests/books.test.ts` have servers with several sites | All of them use one Stripe account |

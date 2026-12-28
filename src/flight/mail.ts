@@ -49,7 +49,7 @@ export const KEPT = 5;
 const EMAIL_KEPT = 30;
 /** How long counts wait in memory, in milliseconds, so that a burst is one statement for each ad. */
 export const WAIT = 1500;
-/** The most statements one trip to write them has, and how many trips a write makes at most: the free plan gives a request 50. */
+/** The most statements one trip to write them has, and how many trips a write makes at most, so that no request goes on for long. */
 const MOST_STATEMENTS = 20;
 const MOST_TRIPS = 2;
 /** The most readers one statement marks. */

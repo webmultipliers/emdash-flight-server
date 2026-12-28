@@ -113,13 +113,14 @@ test("every kind of ad and every place without a slot can be seen, each with an 
 });
 
 for (const name of ["index", "gallery"])
-	test(`the page ${name} may load only its own files`, () => {
+	test(`the page ${name} may load only its own files, and the script that counts visits`, () => {
 		const page = readFileSync(new URL(`../playground/${name}.html`, import.meta.url), "utf8");
 		const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(page)?.[1] ?? "";
-		for (const rule of ["default-src 'none'", "connect-src 'none'", "form-action 'none'", "img-src data:"]) assert.ok(policy.includes(rule), rule);
-		assert.doesNotMatch(policy, /https?:|\*/);
+		for (const rule of ["default-src 'none'", "connect-src https://cdn.usefathom.com;", "form-action 'none'", "img-src data: https://cdn.usefathom.com;"])
+			assert.ok(policy.includes(rule), rule);
+		assert.doesNotMatch(policy.replaceAll("https://cdn.usefathom.com", ""), /https?:|\*/);
 		// The canonical address only names the page. A browser never loads it.
-		const loads = page.replace(/<link rel="canonical"[^>]*>/, "");
+		const loads = page.replace(/<link rel="canonical"[^>]*>/, "").replace('src="https://cdn.usefathom.com/script.js"', "");
 		for (const [, address] of loads.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) assert.match(address, /^(?:\.\/|data:)/);
 	});
 

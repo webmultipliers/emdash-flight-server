@@ -360,7 +360,7 @@ function ads({ all, stood }: Now): string {
 			<li><strong>What you show instead.</strong> When no paid flight splits it, the placement’s own steps have what is left, in your order: house ads, an affiliate’s ad, another company’s tag or a thank-you to sponsors. The first that has something shows. If none has, whoever was sold a share has it too. A house ad that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>
 		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
 		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
-		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Ad inspector")}
+		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test ads")}
 		<h2>Did a booking get what it was sold?</h2><p>For days that are over, Reports compares the part each booking was sold with the part it got, and says why they differ. An order’s own screen has the same, and can give its sponsor <a href="/guide/docs/payments#credit-for-a-sponsor">credit</a> for what is missing.</p>${open("reports", "Open Reports")}`;
 }
 
@@ -397,7 +397,7 @@ function sponsors({ all, stood, now }: Now): string {
 		<dl class="topics"><div><dt>The booking page</dt><dd>For the sponsor. It says where the booking stands, shows the ad and its results, and has your payment link. They approve their ad there, ask for a change in up to three versions, and write to you under it. A change waits for you and never goes live by itself. Until the ad shows, a list says what it still needs, and the order’s screen has the same one.</dd></div>
 			<div><dt>The results page</dt><dd>To pass on. It has the numbers and the ad, and no price or button.</dd></div></dl>
 		<p>Neither shows a tier, a problem or another sponsor, and a share only where you turn that on for the order. You can replace a link or turn it off on the order’s screen.</p>
-		<p>Someone who comes back often, or an agency with several sponsors, can sign in instead and see all of their bookings in one place. An administrator gives them an account under Sales, Sponsor accounts. <a href="/guide/docs/bookings#let-a-sponsor-or-an-agency-sign-in">How accounts work</a></p>`;
+		<p>Someone who comes back often, or an agency with several sponsors, can sign in instead and see all of their bookings in one place. An administrator gives them an account under Sales, Accounts. <a href="/guide/docs/bookings#let-a-sponsor-or-an-agency-sign-in">How accounts work</a></p>`;
 }
 
 /** Everything about one sponsor, for whoever looks after them. */
@@ -514,7 +514,7 @@ function counting({ all, did }: Now): string {
 			<div><dt>Seen</dt><dd>At least half of it was in view for one second.</dd></div><div><dt>Clicks</dt><dd>Its link was used.</dd></div>
 			<div><dt>Time in view</dt><dd>How long an ad stayed in view on average once it was seen, up to 10 seconds each. Only for a site where you turned on <strong>Count how long ads stay in view</strong>.</dd></div></dl>
 		<h2>What was left out in the last ${LATELY} days</h2><p>${esc(leftOut(all.refused))}</p>
-		<p>No ad stops counting because it had many views. Once an hour the server compares each placement with its own last two weeks. Views that come out of proportion from one place, and go another way than your readers’ do, are flagged under Reports, Flagged views. They count until you take them out there. ${to("traffic", "Traffic quality")} has the choices: hosting companies, browsers a program runs, blocks and limits. <a href="/guide/docs/costs#traffic-quality">What each choice does</a></p>
+		<p>No ad stops counting because it had many views. Once an hour the server compares each placement with its own last two weeks. Views that come out of proportion from one place, and go another way than your readers’ do, are flagged under Reports, Flagged views. They count until you take them out there. ${to("traffic", "Traffic")} has the choices: hosting companies, browsers a program runs, blocks and limits. <a href="/guide/docs/traffic">What each choice does</a></p>
 		<h2>Your readers</h2><p>The script sets no cookie, and stores nothing on their device but what a reader pressed: the sponsors they asked not to see, and, until they close the tab, the ads they closed. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
 		<p>${(() => {
 			const asking = all.sites.filter((one) => one.why).map((one) => esc(one.name));
@@ -554,7 +554,7 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 				stay: "It stays on this version until you choose another.",
 			}[MODE]
 		} ${to("version", "Update, go back or stay")}, <a href="/guide/docs/updating">How updates work</a></p>
-		<h2 id="backup">Backup</h2><p>Everything can be downloaded as one file, and an empty server made from it. ${to("backup", "Backup and import")}, <a href="/guide/docs/backup">how to restore one</a></p>
+		<h2 id="backup">Backup</h2><p>Everything can be downloaded as one file, and an empty server made from it. ${to("backup", "Backup")}, <a href="/guide/docs/backup">how to restore one</a></p>
 		<h2 id="cost">What it costs</h2><p>It runs in your own Cloudflare account, and Cloudflare bills you by use. The Overview says how much of your plan it used, and administrators are emailed before a limit. <a href="/guide/docs/costs">What that comes to</a></p>`;
 }
 

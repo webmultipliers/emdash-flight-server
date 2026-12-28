@@ -28,6 +28,10 @@ The tools are named `flight__<name>` and act as the administrator who connected 
 
 `deals` for what waits on the operator, `requests` for who asked, `waiting_list` for days that came free, `emails` for what isn't sent yet, `server` for jobs that stopped. Put it in one list, the oldest first, and say what each needs.
 
+## Are these real readers?
+
+`set_aside` lists the views that were flagged, with where they came from, how many came and how many are usual. Tell the operator what stands out and let them decide: it takes them out of the counts and the sponsors' results, or says that they were readers. `traffic_quality` has the rules, for every website or one. Look first, and change one only when the operator names it. Before you suggest a limit, look in `report` for the busiest days: a limit leaves out readers too.
+
 ## Sell some days
 
 1. `inventory`, then `availability` for the days in question.

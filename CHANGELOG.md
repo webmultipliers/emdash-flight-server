@@ -18,37 +18,44 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 ## 0.105.0
 
-**The admin’s menu has new names and a new order.** Every address stays the same, so what you bookmarked still opens, and pages you hid or moved stay that way.
+**The admin’s menu has one-word names and a new order.** Every address stays the same, so what you bookmarked still opens, and pages you hid or moved stay that way.
 
 - **[A new page, Finances](docs/admin.md#finances).** What orders are worth, what each month earned, your invoices, shares for other people and the files for your accounting program were tabs under **Reports**, behind the ad results. **Reports** now has the ad results only, and opens faster.
-- **Packages** and **Discount codes** are under **Inventory**, with the websites and places you sell.
+- **Two new folders.** [**Testing**](docs/admin.md#testing) has the two pages that try something without a reader seeing it, and [**AI**](docs/admin.md#ai) has what lets an AI app in and what it asked for.
 - **Server** is now called **Admin**, and what was changed is there too.
-- These pages have clearer names:
+- These pages moved or have a shorter or clearer name:
 
 | Before | Now |
 | --- | --- |
-| Accounts | Sponsor accounts |
-| Test a request | Ad inspector |
-| Try a change | Booking simulator |
-| Activity | Change history |
-| People | Team |
-| Connections | Integrations |
-| AI | AI apps |
-| AI requests | AI activity |
-| Backup | Backup and import |
-| Version | Updates |
+| Test a request | **Testing**, Ads |
+| Try a change | **Testing**, Bookings |
+| AI | **AI**, Apps |
+| AI requests | **AI**, Activity |
+| Packages, Discount codes | **Inventory**, Packages and Discounts |
+| Activity | **Admin**, History |
+| Traffic quality | **Admin**, Traffic |
+| People | **Admin**, Team |
+| Connections | **Admin**, Integrations |
+| Version | **Admin**, Updates |
 
-- People who aren’t administrators no longer have **Traffic quality** and **AI activity** in their menu, which they couldn’t open.
+- People who aren’t administrators no longer have **Traffic** and the pages under **AI** in their menu, which they couldn’t open.
+
+## 0.104.1
+
+**Traffic quality has a guide of its own.**
+
+- [The new guide](docs/traffic.md) says what never counts, how views that look odd are found and flagged, what to do about them, and which choices you have, with pictures. It was a part of Costs and limits before. The other guides and your server's own lead there.
+- In **Reports**, the list under **Flagged views** fits on a laptop's screen: the button **They’re readers** was cut off at its edge.
 
 ## 0.104.0
 
 **The daily limit on counts is gone, and you choose what counts.** Flight tells readers from programs by where they come from and what they do, and no longer by how many came.
 
 - If an AI app works on your server, open **Plugins** and turn **Agent access** off and on again once this version runs: it has two new tools, `set_aside` and `traffic_quality`. Ads, the admin and the API go on without it.
-- **[A new page, Traffic quality](docs/costs.md#traffic-quality), under Server.** It has whose views count, whom to block (addresses, networks, countries and browsers), networks that always count, limits by the day and the hour, how soon a click counts, and what becomes of flagged views. One set is for every website, and each can have its own. No limit is set until you set one.
+- **[A new page, Traffic quality](docs/traffic.md), under Server.** It has whose views count, whom to block (addresses, networks, countries and browsers), networks that always count, limits by the day and the hour, how soon a click counts, and what becomes of flagged views. One set is for every website, and each can have its own. No limit is set until you set one.
 - **Views from hosting companies don’t count any more**, such as Amazon and Google Cloud, where most programs that pretend to be readers run. Nor do browsers that say a program runs them. Both still see ads, and **Reports** says how many were left out. So your numbers can be a little lower than before, and a few readers with a VPN aren’t counted. The new page lets either of them count again.
 - **A reader’s view counts, however many came before it.** Until now an ad stopped counting at 20,000 views a day in a placement, unless you raised that on the site’s screen. That field is gone. Tracked links, ads in emails, answers to polls and the results of your own ads have no such limit any more either.
-- **[What doesn’t look like your readers is flagged](docs/costs.md#telling-readers-from-programs).** Once an hour the server compares each placement with its own last two weeks: which networks its readers came from, how soon their views were counted, and whether the ad was seen and clicked. Views are flagged only when one network, or the hosting companies together, brought far more than its part **and** they went another way than your readers’ do.
+- **[What doesn’t look like your readers is flagged](docs/traffic.md#what-looks-odd-is-flagged).** Once an hour the server compares each placement with its own last two weeks: which networks its readers came from, how soon their views were counted, and whether the ad was seen and clicked. Views are flagged only when one network, or the hosting companies together, brought far more than its part **and** they went another way than your readers’ do.
 - **A flood from everywhere at once is told too**: far more views than ever, which all do the same thing. Readers of a popular article each do something else, so they aren’t flagged.
 - **Flagged views count until you decide**, unless you choose otherwise on the new page. You get one email, and **Reports** lists each hour under **Flagged views**, with where they came from, how many came and how many are usual. **Take out** takes them out of the counts and your sponsors’ results. **They’re readers** keeps them, and the placement knows such readers from then on. What a sponsor sees says how many were left out.
 - A new placement is compared with the busiest one of the same website until it has a week behind it.

@@ -2,7 +2,7 @@
 
 Your sponsors' orders, what they paid and every count are on your own Flight server, and nowhere else. One press puts all of it in a file that you keep. Nothing does it for you, so download one now and then, and before anything big, such as an update or a move.
 
-Only an administrator can do it, in the admin under **Admin**, **Backup and import**. In the file is every site, sponsor, order, ad, payment, request and count, the change log, the private links, the HTML ads with their files, the films and recordings that ads play, and the pictures, also those sponsors sent with requests that wait. It is a .zip of plain JSON and pictures, so you can read it without this software.
+Only an administrator can do it, in the admin under **Admin**, **Backup**. In the file is every site, sponsor, order, ad, payment, request and count, the change log, the private links, the HTML ads with their files, the films and recordings that ads play, and the pictures, also those sponsors sent with requests that wait. It is a .zip of plain JSON and pictures, so you can read it without this software.
 
 **Keep the file to yourself.** It holds your sponsors' contact details, and the addresses of their private pages open without a password.
 
@@ -27,7 +27,7 @@ A backup has your records. It doesn't have who can sign in, or any secret. You s
 A backup can only become a server that has nothing in it, so it never writes over anything.
 
 1. Set up a new server, as [the guide](start.md#1-make-your-server) says, with the same version as the backup or a newer one. Make your sign-in, and add nothing.
-2. Open **Admin**, **Backup and import**, then **Choose a backup**. Pick the file and press **Restore it**. It is all of the records or none: if something goes wrong, try again.
+2. Open **Admin**, **Backup**, then **Choose a backup**. Pick the file and press **Restore it**. It is all of the records or none: if something goes wrong, try again.
 3. Look at Orders and Reports. Then add what [isn't in the file](#what-isnt-in-it) again.
 4. If the address is a new one, copy each site's script to your website again. Until then your website still asks the old server. Sponsors' private links have the new address too, so send them again, unless you move your domain to the new server.
 5. Turn the old server off only when the new one counts. While both run, the old one keeps counts the new one won't have.
@@ -44,7 +44,7 @@ Two servers in one Cloudflare account need [different names](../README.md#if-som
 
 ## Limits
 
-A new server takes a file of up to 50 MB, of which up to 20 MB are records, because Cloudflare gives it little memory and records need more of it than pictures. A year of ads is usually a few MB, and pictures are most of the rest. The Backup and import screen says how big the last file was that you downloaded, or before the first one, what the pictures and files come to. It warns you when a file is too big to make a server from. Such a file is still whole, and any program opens it.
+A new server takes a file of up to 50 MB, of which up to 20 MB are records, because Cloudflare gives it little memory and records need more of it than pictures. A year of ads is usually a few MB, and pictures are most of the rest. The Backup screen says how big the last file was that you downloaded, or before the first one, what the pictures and files come to. It warns you when a file is too big to make a server from. Such a file is still whole, and any program opens it.
 
 If yours is too big, delete pictures no ad uses from the media library and download it again. If it is still too large, [open an issue](https://github.com/webmultipliers/emdash-flight-server/issues).
 

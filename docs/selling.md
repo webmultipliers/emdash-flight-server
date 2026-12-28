@@ -95,7 +95,7 @@ If the days are taken again before you wrote, the task goes away by itself. An a
 
 ### Try a change before you sell it
 
-Before you sell one more booking, you can see what it would have done to the others. **Booking simulator**, under **Delivery**, takes a day of the last 30 that is over, with the bookings you had then, and splits it again with one change:
+Before you sell one more booking, you can see what it would have done to the others. **Testing**, **Bookings** takes a day of the last 30 that is over, with the bookings you had then, and splits it again with one change:
 
 - a new booking, with a share of the views or a part of what is left, or
 - another share for one you have, or the day without it. One that is still to come is tried as if it ran that day.
@@ -157,7 +157,7 @@ The price and its steps are kept with the request, on the sponsor's private page
 
 A code gives a partner a better price without a package of their own.
 
-1. Under **Inventory**, **Discount codes**, press **Add a discount code**.
+1. Under **Inventory**, **Discounts**, press **Add a discount code**.
 2. Choose the site, and write the code as a sponsor types it, such as `SPRING10`: 4 to 24 letters, digits and dashes. Capitals and spaces don't matter. **Who it is for** is a note that only you see.
 3. Say what it takes off: a percentage, or an amount. An amount works for packages in the same currency.
 4. Tick packages if it isn't for all of them, and set a last day or a number of times if it should stop by itself.
@@ -307,7 +307,7 @@ Until you change it, a placement shows house ads and then nothing.
 - **Another company's tag changes something for your readers.** That company learns the IP address and browser of whoever gets it. So it is off until you choose it in a placement, and the placement's screen says what it means, with words for your privacy policy. It waits until your site's consent tool says that the reader let the company in, and never loads for a browser that sends Global Privacy Control. [Consent](consent.md) says how that works.
 - **One press turns such tags off everywhere:** **Turn off other companies' tags everywhere**, on the Placements screen while any placement has one. Only an administrator can.
 
-**Ad inspector**, under **Delivery**, shows each step, which one fills the rest, and why the others don't.
+**Testing**, **Ads** shows each step, which one fills the rest, and why the others don't.
 
 **Reports**, **Placements** then says for the days you choose how often each placement was asked for an ad, and how that splits: sold, your own ads, another company's tags, a thank-you, or nothing. Below it, sold ads and your own are side by side with how often they were served, seen and clicked. Ads that were traded or given free count as sold, and have a row of their own.
 
@@ -315,7 +315,7 @@ Until you change it, a placement shows house ads and then nothing.
 
 A place nobody bought is seen by the readers most likely to buy it. Once the page is open and has a package, each placement, under **Inventory**, **Placements**, has a button under **When nothing is sold**: **Show “Advertise here”**. It puts an ad there with your website's name, a line of words and a link to the page.
 
-- **It fills only what nobody bought.** It is a house ad, so every sponsor keeps the part they were sold. A sponsor who bought 40% and had all of the views until now has their 40% from then on, and this ad the rest. **Ad inspector**, under **Delivery**, shows who gets what.
+- **It fills only what nobody bought.** It is a house ad, so every sponsor keeps the part they were sold. A sponsor who bought 40% and had all of the views until now has their 40% from then on, and this ad the rest. **Testing**, **Ads** shows who gets what.
 - **The words are yours.** Press **Open it** and change them like any ad's.
 - **It has no last day.** To stop it, open its flight and turn it off.
 - **When you turn the page for sponsors off**, the ad stops by itself, and the Overview says why. It is back when the page is.

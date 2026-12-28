@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PAGES } from "../src/flight/places.ts";
+import { PAGES, type View } from "../src/flight/places.ts";
 import { done, draw, field, find, has, press, type, until, window, shown } from "./screen.ts";
 import { two } from "./two.ts";
 import { storage } from "./helpers.ts";
@@ -45,6 +45,9 @@ const says = (box: HTMLElement, ...some: string[]) => {
 	for (const one of some) assert.ok(words(box).includes(one), `“${one}” isn't in ${words(box).slice(0, 700)}`);
 };
 
+/** The titles of the pages whose name in the menu needs its folder. */
+const TITLES: Partial<Record<View, string>> = { test: "Test ads", trial: "Test bookings", ai: "AI apps", asked: "AI activity" };
+
 for (const as of ["ada", "sam"] as const)
 	test(`every page in the menu is drawn, for ${as === "ada" ? "an administrator" : "someone who sells for one website"}`, async () => {
 		const its = await open("/overview", { as });
@@ -55,7 +58,7 @@ for (const as of ["ada", "sam"] as const)
 			await until(() => box.querySelector(".flight-page:not([aria-busy])"), view);
 			assert.ok(!words(box).includes("That didn’t work"), `${view}: ${words(box)}`);
 			assert.ok(!/undefined|\[object |NaN|Invalid Date/.test(words(box)), `${view}: ${words(box)}`);
-			if (as === "ada") says(box, label);
+			if (as === "ada") says(box, TITLES[view] ?? label);
 			else assert.ok(!words(box).includes("SECRET"), view);
 			await close();
 		}

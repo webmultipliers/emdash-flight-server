@@ -175,7 +175,7 @@ export interface Details {
 	stripe?: PayAccount | null;
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
-	/** On the Backup and import screen: how big a backup is. */
+	/** On the Backup screen: how big a backup is. */
 	size?: Size;
 	/** On the Overview and a flight's screen: what readers reported lately. */
 	reported?: Reported[];
@@ -195,7 +195,7 @@ export interface Details {
 	followed?: Map<string, Followed>;
 	/** On a sponsor's screen: what they asked for. */
 	asked?: SponsorRequest[];
-	/** On the Change history screen. */
+	/** On the History screen. */
 	activity?: Activity;
 	/** On the screen of what AI apps asked for. */
 	requests?: AskedPage;
@@ -210,7 +210,7 @@ export interface Details {
 	many?: Many;
 	/** On the Overview, until the first ad was served. */
 	guide?: Guide;
-	/** On the Sponsor accounts screen, and for administrators on a sponsor's: who can sign in. */
+	/** On the Accounts screen, and for administrators on a sponsor's: who can sign in. */
 	accounts?: Listed[];
 	/** The link that was just made for one of them. */
 	invite?: string;
@@ -219,9 +219,9 @@ export interface Details {
 	/** On the Integrations screen. */
 	connections?: Connection[];
 	keys?: Keys;
-	/** On Traffic quality. */
+	/** On the Traffic screen. */
 	traffic?: Traffic;
-	/** On the Backup and import screen: a file from another ad server, and what came from earlier ones. */
+	/** On the Backup screen: a file from another ad server, and what came from earlier ones. */
 	imports?: Importing;
 }
 

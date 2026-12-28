@@ -1,4 +1,4 @@
-/** The AI activity screen: what each AI app asked this server for, and what came of it. */
+/** The Activity screen, under AI: what each AI app asked this server for, and what came of it. */
 
 import type { Block } from "@emdash-cms/blocks/server";
 
@@ -81,7 +81,7 @@ export function askedFor(page: AskedPage | undefined, id?: Place["id"]): Block[]
 		{ type: "header", text: "AI activity" },
 		{
 			type: "context",
-			text: `Everything an AI app asked for, also what it only read. Contact details, letters, files and secrets are left out. Each is kept for ${KEPT_FOR} days. What was changed is under Change history.`,
+			text: `Everything an AI app asked for, also what it only read. Contact details, letters, files and secrets are left out. Each is kept for ${KEPT_FOR} days. What was changed is under History.`,
 		},
 		{
 			type: "form",

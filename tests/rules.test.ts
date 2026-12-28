@@ -6,9 +6,25 @@ import { test } from "node:test";
 import { count } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
 import { type Hour, overLimits, WAYS, without } from "../src/flight/crowd.ts";
-import { barred, changed, DEFAULTS, dropRules, isListed, readRules, type Rules, rulesOf, saveRules, type Sender } from "../src/flight/rules.ts";
+import {
+	barred,
+	changed,
+	DEFAULTS,
+	dropRules,
+	FATES,
+	FLAGGED,
+	inWords,
+	isListed,
+	readRules,
+	type Rules,
+	rulesOf,
+	saveRules,
+	type Sender,
+	SURE,
+} from "../src/flight/rules.ts";
 import { screen } from "../src/flight/screens.ts";
 import type { Values } from "../src/flight/store.ts";
+import { TOOLS } from "../src/flight/tools.ts";
 import { add, ACTOR, everything, NOW, setUp } from "./helpers.ts";
 
 const ORIGIN = "https://shop.example";
@@ -215,4 +231,60 @@ test("the page has everyone's rules, and one for each website once there are mor
 	assert.match(await page(site), /rules of its own.*"traffic:1"/);
 	assert.match(await page(site), /traffic-drop/);
 	assert.doesNotMatch(await page(site + 1), /traffic-drop/);
+});
+
+test("a form shows what is kept: numbers as they were typed, a switch as it is, and room for a long list", async () => {
+	const { db } = await setUp();
+	await saveRules(db, 0, { networks: "64500", addresses: "1.1.1.1, 1.1.1.2, 1.1.1.3, 1.1.1.4, 1.1.1.5, 1.1.1.6", day_most: 9000, emails: "false" }, ACTOR, NOW);
+	const page = async (address: string) =>
+		screen(
+			{ view: "traffic", given: {} },
+			await everything(db),
+			{ changes: [], days: [], images: [], traffic: { rules: await rulesOf(db), counted: 0, refused: [], address } },
+			"https://flight.example",
+			NOW,
+		);
+	const all: Record<string, { initial_value: unknown; multiline?: boolean }> = {};
+	JSON.stringify(await page("203.0.113.7"), (_, value) => {
+		if (value?.action_id && value.type) all[value.action_id] = value;
+		return value;
+	});
+	const values = (...names: string[]) => names.map((name) => all[name].initial_value);
+	assert.deepEqual(values("networks", "trusted", "day_most", "placement_hour", "judging", "emails"), ["AS64500", "", "9000", "", true, false]);
+	assert.deepEqual([all.addresses.multiline, all.networks.multiline], [true, false]);
+	// An address of the old kind, and one that is cut short, are said as they are.
+	for (const address of ["203.0.113.7", "::ffff:203.0.113.7", "2001:db8::1"])
+		assert.ok(JSON.stringify(await page(address)).includes(`You are at ${address})`), address);
+});
+
+test("the log says each choice in words", () => {
+	const rules: Rules = { ...DEFAULTS, countries: ["NL"], networks: [64500], agents: ["ExampleMonitor"], day_most: 10_000 };
+	const names = ["sure", "flagged", "hosting", "countries", "networks", "agents", "trusted", "judging", "day_most", "network_hour"] as const;
+	assert.deepEqual(
+		names.map((name) => inWords(rules, name)),
+		[SURE.very.name, FLAGGED.wait, FATES.out, "Netherlands", "AS64500", "ExampleMonitor", "none", "on", "10,000", "no limit"],
+	);
+	assert.equal(inWords({ ...rules, judging: false }, "judging"), "off");
+});
+
+test("a tool says the rules and what was left out, changes only what it is given, and takes a website's own away", async () => {
+	const { db, site, sqlite, shows, send } = await ruled({ hosting: "none" });
+	const run = TOOLS.traffic_quality.run.bind(null, { db, actor: { ...ACTOR, via: "mcp" }, now: NOW } as never) as (input: object) => Promise<{
+		result?: string;
+		every_website: Rules;
+		own_rules: Record<string, Rules>;
+		last_30_days: { counted: number; left_out: { reason: string; refused: number }[] };
+	}>;
+	await send((await shows()).token, ["served"]);
+	await send((await shows()).token, ["served"], { automated: true });
+	const first = await run({ do: "look" });
+	assert.deepEqual([first.result, first.every_website, first.own_rules], [undefined, { ...DEFAULTS, hosting: "none" }, {}]);
+	assert.deepEqual([first.last_30_days.counted, first.last_30_days.left_out.map((one) => [one.reason, one.refused])], [1, [["automated", 1]]]);
+	await assert.rejects(run({ do: "save" }), /Say what to change/);
+	const own = await run({ do: "save", site_id: site, addresses: ["203.0.113.0/24"], day_most: 500 });
+	assert.ok(own.result);
+	assert.deepEqual(own.own_rules[site], { ...DEFAULTS, hosting: "none", addresses: ["203.0.113.0/24"], day_most: 500 });
+	assert.deepEqual(own.every_website, first.every_website);
+	assert.equal(sqlite.prepare("SELECT via FROM changes ORDER BY id DESC LIMIT 1").get()?.via, "mcp");
+	assert.deepEqual((await run({ do: "use_common", site_id: site })).own_rules, {});
 });

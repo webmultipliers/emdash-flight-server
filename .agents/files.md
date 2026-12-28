@@ -54,8 +54,8 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/topics.ts`        | The tags a page has for search engines, as topics, as the script reads them too. Pure          |
 | `src/flight/languages.ts`     | The languages of pages, as they are typed. Pure                                                 |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
-| `src/flight/inspect.ts`       | The ad inspector: why each flight wins or loses, by the rules a real one runs                     |
-| `src/flight/trial.ts`         | The booking simulator: how a day that is over would have been split with another booking or share, by asking the audit twice. It only reads |
+| `src/flight/inspect.ts`       | A test of a request: why each flight wins or loses, by the rules a real one runs                     |
+| `src/flight/trial.ts`         | A test of a booking: how a day that is over would have been split with another booking or share, by asking the audit twice. It only reads |
 | `src/flight/drawn.ts`         | What was decided for a flight with a goal and isn't served yet, for some minutes, so that a rush doesn't pass the goal |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
 | `src/flight/crowd.ts`         | Whether an hour of a placement looks like its own readers, by where they came from and what they did. Pure |

@@ -156,7 +156,7 @@ Without a tool that says it, they become empty. The choice goes from the page st
 
 ## See what would happen
 
-**Ad inspector**, under **Delivery**, has **What the reader said about other companies' code** under **The reader and the slot**, where it matters. It shows which ads are left out for a reader who said no.
+**Testing**, **Ads** has **What the reader said about other companies' code** under **The reader and the slot**, where it matters. It shows which ads are left out for a reader who said no.
 
 ## What next
 

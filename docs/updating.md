@@ -7,7 +7,7 @@ In the admin, **Admin**, **Updates** shows what your server runs, what is newer 
 1. Your repository merges the new version with any changes you made yourself, and runs the checks. If they fail, your server stays as it is.
 2. Cloudflare deploys it, and the databases bring themselves up to date.
 
-If an AI app works with your server and [what changed](../CHANGELOG.md) says that its tools did, switch **Agent access** for Flight off and on again, under **Admin**, **AI apps**, **Turn the tools on**. Do it once the new version runs.
+If an AI app works with your server and [what changed](../CHANGELOG.md) says that its tools did, switch **Agent access** for Flight off and on again, under **AI**, **Apps**, **Turn the tools on**. Do it once the new version runs.
 
 ## Choosing a version
 

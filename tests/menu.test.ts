@@ -26,10 +26,10 @@ test("the installed EmDash can be given Flight's order", () => {
 	assert.equal(arranged("const NAV_GROUP_LABELS = {};"), null);
 });
 
-test("each folder's pages are together, and a folder and a page never share a name", () => {
+test("each folder's pages are together, every name is one word, and a folder and a page never share one", () => {
 	const folders = PAGES.map(({ group }) => group ?? "").filter((group, at, all) => group !== all[at - 1] && group !== "");
-	assert.deepEqual(folders, ["Sales", "Delivery", "Inventory", "Admin"]);
-	for (const { label } of PAGES) assert.ok(!folders.includes(label), label);
+	assert.deepEqual(folders, ["Sales", "Delivery", "Testing", "Inventory", "AI", "Admin"]);
+	for (const { label } of PAGES) assert.ok(!folders.includes(label) && !label.includes(" "), label);
 });
 
 test("a menu Flight made before is replaced, and one someone arranged stays", () => {

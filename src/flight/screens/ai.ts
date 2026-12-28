@@ -1,4 +1,4 @@
-/** The AI apps screen: how an app that speaks MCP is let in. */
+/** The Apps screen, under AI: how an app that speaks MCP is let in. */
 
 import type { Block } from "@emdash-cms/blocks/server";
 

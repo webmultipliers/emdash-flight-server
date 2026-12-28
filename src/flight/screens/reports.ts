@@ -96,7 +96,7 @@ function flagged(aside: Aside[]): Block[] {
 				{ key: "placement", label: "Placement" },
 				{ key: "from", label: "Where from" },
 				{ key: "came", label: "Came", format: "number" },
-				{ key: "usual", label: "Usual, about", format: "number" },
+				{ key: "usual", label: "Usual", format: "number" },
 				...extra([
 					{ key: "served", label: "Flagged", format: "number" },
 					{ key: "seen", label: "Of those, seen", format: "number" },

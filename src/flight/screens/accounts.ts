@@ -1,4 +1,4 @@
-/** The Sponsor accounts screen: who can sign in for which sponsors, and the links they make their passkeys with. */
+/** The Accounts screen: who can sign in for which sponsors, and the links they make their passkeys with. */
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
@@ -95,7 +95,7 @@ export function accounts(id: number | "new" | undefined, all: Records, some: Lis
 			adding,
 		];
 	return [
-		{ type: "header", text: "Sponsor accounts" },
+		{ type: "header", text: "Accounts" },
 		{ type: "actions", elements: [go("Add an account", { view: "accounts", id: "new" }, "primary")] },
 		{
 			type: "section",

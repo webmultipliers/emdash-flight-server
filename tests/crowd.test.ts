@@ -177,3 +177,14 @@ test("a flood that nobody noticed doesn't hide the next one", () => {
 	assert.equal(lesson(usual, most), usual);
 	assert.equal(lesson(usual, 0), usual);
 });
+
+test("a program on one network in the hour of a flood is told with it, once", () => {
+	const { hourOf, before } = placement(11, 40);
+	const program = (network: number, many: number) => ({ network, many, way: () => PROGRAM });
+	const hour = hourOf(6, { more: [program(9001, 400), ...Array.from({ length: 400 }, (_, at) => program(5000 + at, 3))] });
+	const [flood, ...others] = judge(hour, before, isHost);
+	const all = [...hour.values()].flat().reduce((so, many) => so + many, 0);
+	assert.deepEqual([flood.networks, flood.came, others], [[], all, []]);
+	assert.ok((flood.aside.get(9001) ?? []).reduce((so, many) => so + many, 0) >= 390, "the one network's are in it too");
+	assert.ok(flood.usual < 200, `${flood.usual} are usual`);
+});

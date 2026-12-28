@@ -64,6 +64,7 @@ You paste one script into your website. When a reader comes to a place for an ad
 ### Check and run
 
 - **Did they get what they bought?** [Each booking is checked](docs/bookings.md#did-they-get-what-they-bought), with the reasons and a suggested credit when it fell short.
+- **Numbers both sides can trust.** Known bots don't count, and [views that look fake are flagged](docs/traffic.md) for you to decide.
 - **Broken pictures and links** are found every day, and [you get an email](docs/emails.md).
 - **[Your own AI can run it](docs/ai.md).** Ask Claude, ChatGPT or another app why an ad isn't showing, or for a draft booking.
 - **[Jobs for your team](docs/admin.md#letting-others-in)**, with a log of who changed what.
@@ -86,6 +87,7 @@ New here? Start with **[From nothing to a sold ad](docs/start.md)**. The guides 
 | **Sell** | |
 | Let sponsors ask by themselves | [Selling to sponsors](docs/selling.md) |
 | Take a booking from its request to its results | [Running a booking](docs/bookings.md) |
+| Keep bots and fake views out of the numbers | [Traffic quality](docs/traffic.md) |
 | Take payments | [Payments with Stripe](docs/payments.md) |
 | Send invoices, share what you earn, and keep your books | [Invoices, shares and your books](docs/accounting.md) |
 | Be emailed, and email sponsors | [Emails](docs/emails.md) |

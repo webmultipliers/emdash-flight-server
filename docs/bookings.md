@@ -120,7 +120,7 @@ Neither shows another sponsor, and neither shows a share unless you turn that on
 
 The two private links are enough for most sponsors. Someone who comes back often, or an agency with several sponsors, can have an **account** instead: one sign-in that shows every booking, ad and result of the sponsors you link to it. You decide who gets one. It never opens the admin.
 
-1. Under **Sales**, **Sponsor accounts**, press **Add an account**. Give it a name, choose the first sponsor and what they can do for them:
+1. Under **Sales**, **Accounts**, press **Add an account**. Give it a name, choose the first sponsor and what they can do for them:
    - **Everything on the booking’s page**: approve ads, pay, ask for changes and all else that the booking page has.
    - **Results only**: the numbers and the ad.
 2. Link more sponsors on the account's screen, each with its own choice.

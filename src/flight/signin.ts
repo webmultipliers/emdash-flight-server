@@ -258,7 +258,7 @@ export async function make(db: D1Database, url: URL, by: Maker, response: unknow
 				db,
 				{
 					subject: `Another passkey for ${name}`,
-					text: `${name} added a passkey to their account on your ad server. If that wasn’t them, open Sales, Sponsor accounts, and turn the account off.`,
+					text: `${name} added a passkey to their account on your ad server. If that wasn’t them, open Sales, Accounts, and turn the account off.`,
 				},
 				now,
 			),
@@ -278,7 +278,7 @@ export async function make(db: D1Database, url: URL, by: Maker, response: unknow
 			db,
 			{
 				subject: `${name} can sign in now`,
-				text: `Someone used the link you made for ${name} on your ad server and made a passkey. If that wasn’t them, open Sales, Sponsor accounts, and turn the account off.`,
+				text: `Someone used the link you made for ${name} on your ad server and made a passkey. If that wasn’t them, open Sales, Accounts, and turn the account off.`,
 			},
 			now,
 		),

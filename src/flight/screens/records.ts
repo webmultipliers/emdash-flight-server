@@ -153,7 +153,7 @@ export function list(
 ): Block[] {
 	const needs = NEEDS[view] ?? [];
 	const missing = needs.find((one) => (one === "sponsors" || one === "orders" || one === "creatives" ? all.has[one] : all[one].length) === 0);
-	const title: Block = { type: "header", text: view === "codes" ? "Discount codes" : capital(view) };
+	const title: Block = { type: "header", text: view === "codes" ? "Discounts" : capital(view) };
 	const add: Block = missing
 		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
 		: {
@@ -1880,7 +1880,7 @@ function tabbed(
 						blocks: [
 							heading(
 								all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`,
-								go("Open the ad inspector", { view: "test", given: { placement: String(id) } }),
+								go("Test its ads", { view: "test", given: { placement: String(id) } }),
 							),
 							flights((flight) => flight.placement_id === id, false),
 							...weight(one, all),

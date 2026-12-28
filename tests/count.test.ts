@@ -42,6 +42,29 @@ test("repeats and events out of order count once", async () => {
 	assert.deepEqual(refused(), { repeat: 2 });
 });
 
+test("a view that is told in steps adds each once, for the flight and for each of the ads that take turns in it", async () => {
+	const { db, sqlite, send, totals, shows } = await counting();
+	const creative = Number(sqlite.prepare("SELECT creative_id AS id FROM flights").get()?.id);
+	const sponsor = Number(sqlite.prepare("SELECT sponsor_id AS id FROM creatives").get()?.id);
+	const steps = async (token?: string) => {
+		for (const events of [["served"], ["served", "seen"], ["served", "seen", "click"], ["served", "seen", "click"]]) await send(events, 3, { token });
+	};
+	await steps();
+	assert.deepEqual(totals(), { served: 1, seen: 1, clicks: 1 });
+	const other = await add(db, "creatives", { sponsor_id: String(sponsor), sponsored: "N", desc: "Another.", ctatext: "Go", url: "https://n.example/" });
+	sqlite.prepare("UPDATE flights SET creative_id = ?").run(other);
+	await steps(((await shows()) as { token: string }).token);
+	assert.deepEqual(totals(), { served: 2, seen: 2, clicks: 2 });
+	assert.notEqual(other, creative);
+	assert.deepEqual(
+		sqlite
+			.prepare("SELECT creative_id, served, seen, clicks FROM ad_totals")
+			.all()
+			.map((one) => ({ ...one })),
+		[{ creative_id: other, served: 1, seen: 1, clicks: 1 }],
+	);
+});
+
 test("time in view counts once, with the showing's seen, and only where the site counts it", async () => {
 	const { db, sqlite, shows, site } = await setUp();
 	const timed = () => ({ ...(sqlite.prepare("SELECT SUM(seen) AS seen, SUM(seconds) AS seconds, SUM(timed) AS timed FROM totals").get() as object) });

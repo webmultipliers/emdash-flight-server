@@ -51,7 +51,7 @@ export function wordsOf(html: string): string {
 		.trim();
 }
 
-/** The file that waits, what it would become, and what is still asked about it: what the Backup and import screen shows. */
+/** The file that waits, what it would become, and what is still asked about it: what the Backup screen shows. */
 async function theImport({ db, now }: Desk) {
 	const all = await importing(db, now);
 	const { waiting: one, finished } = all;

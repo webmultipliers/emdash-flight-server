@@ -112,7 +112,7 @@ async function make() {
 	const told: Record<Surface, Told> = {
 		...pages,
 		overview: { path: "/_emdash/admin/plugins/flight/overview", html: drawn("Overview", screens.overview) },
-		test: { path: "/_emdash/admin/plugins/flight/test", html: drawn("Ad inspector", screens.test) },
+		test: { path: "/_emdash/admin/plugins/flight/test", html: drawn("Test ads", screens.test) },
 	};
 	const made = {} as Record<Surface, string>;
 	for (const name of Object.keys(says) as Surface[]) {

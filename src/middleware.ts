@@ -197,7 +197,7 @@ function refusal(request: Request, url: URL, most: number): Response | null {
 	return Number(request.headers.get("Content-Length") ?? Infinity) > most ? say(413, "That file is too large.") : null;
 }
 
-/** Keep what a file from another ad server says. The Backup and import screen shows it. */
+/** Keep what a file from another ad server says. The Backup screen shows it. */
 async function reading(request: Request, url: URL, user: { email: string }): Promise<Response> {
 	if (request.method === "GET") return page(importPage());
 	const refused = refusal(request, url, MOST_IMPORT);

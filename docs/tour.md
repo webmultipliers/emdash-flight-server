@@ -52,11 +52,11 @@ An order is what was agreed: who, which days, what price. Its flights put the ad
 
 The order's other tabs hold the money, the sponsor's links and every change. More in [Running a booking](bookings.md#did-they-get-what-they-bought).
 
-## 7. Ad inspector
+## 7. Test ads
 
 Why did a reader get this ad and not another? The owner can ask for an ad as a page would, without anything being counted. Here a reader on a phone opens an article: Copper Kettle shows 30% of the time, the mill 25%, and the website's own ad has the 45% nobody bought.
 
-![Ad inspector: three flights could show in the article, with 45%, 30% and 25% of the time](tour/tour-test.png)
+![Test ads: three flights could show in the article, with 45%, 30% and 25% of the time](tour/tour-test.png)
 
 More in [When it doesn't show](admin.md#if-it-doesnt-show).
 

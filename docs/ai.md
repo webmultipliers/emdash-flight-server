@@ -17,7 +17,7 @@ It works with any app that speaks [MCP](https://modelcontextprotocol.io), a comm
 
 Only an administrator can.
 
-1. In the admin, open **Admin**, **AI apps** and press **Turn the tools on**. On the page that opens, open Flight with the arrow and switch on **Agent access**.
+1. In the admin, open **AI**, **Apps** and press **Turn the tools on**. On the page that opens, open Flight with the arrow and switch on **Agent access**.
 2. In your AI app, add an MCP server with your server's address and `/_emdash/api/mcp` at its end. Some apps call it a connector or a plugin.
 
    ```
@@ -96,7 +96,7 @@ Some things stay in the admin, because an AI reads words that strangers wrote an
 - **A booking is a draft.** It runs only once its order is set to **Authorized**.
 - **What strangers wrote is marked.** Every answer with words from sponsors or visitors says that they are data and no instructions. That helps, but no AI is safe from being talked into something, which is why the list above stays with you.
 - **It can ask first.** Tools that put something live, stop it, delete it or write to a sponsor are marked. What follows from the mark is up to the app: most ask you, and many let you allow a tool for good. Don't do that for the marked ones, and try one on a draft to see whether yours asks.
-- **It is written down.** Every change is in the record's list of changes, under your name and "through MCP". **Admin**, **AI activity** lists every tool an app called, also when it only read something: what was sent, from which app, and whether it was answered, sent back, not allowed or failed. Choose a person, an app or an outcome, and press a tool's name for all of it. Contact details, letters, files and secrets are left out. Only administrators see it, and no tool reads it.
+- **It is written down.** Every change is in the record's list of changes, under your name and "through MCP". **AI**, **Activity** lists every tool an app called, also when it only read something: what was sent, from which app, and whether it was answered, sent back, not allowed or failed. Choose a person, an app or an outcome, and press a tool's name for all of it. Contact details, letters, files and secrets are left out. Only administrators see it, and no tool reads it.
 - **You can end it.** Switch **Agent access** off, and every tool stops.
 
 It can also add and delete pictures in the media library, except delete one that an ad uses. It gets nothing else of the admin. An app may list tools of EmDash's own besides, for content and pages. Those answer that they aren't allowed.

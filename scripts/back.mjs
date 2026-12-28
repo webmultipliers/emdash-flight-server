@@ -159,6 +159,7 @@ async function fill({ get, db, sqlite }) {
 	await add("codes", { site_id: site, code: "BREAD", percent: "10" }).catch(() => {});
 	await add("prospects", { site_id: site, name: "Maybe" });
 
+	sqlite.exec(`INSERT INTO traffic_rules (site_id, rules) VALUES (0, '{"hosting":"count"}')`);
 	for (const back of [12, 5, 1, 0]) {
 		const now = NOW - back * DAY;
 		await visits(decide, db, 150, now, async (answer, one) => {
@@ -178,7 +179,6 @@ async function fill({ get, db, sqlite }) {
 			27 + 3 * ((ago % 4) + (ago % 3)),
 			JSON.stringify([701, 702, 703].map((network) => [network, 4, 5 + (ago % 4), 3, 4 + (ago % 3)])),
 		);
-	sqlite.exec(`INSERT INTO traffic_rules (site_id, rules) VALUES (0, '{"hosting":"count"}')`);
 	await visits(decide, db, 100, hour * 3600 + 60, async (answer) => {
 		const { token } = answer.placements[0];
 		if (token) await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, hour * 3600 + 65, false, 16509);

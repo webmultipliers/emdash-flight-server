@@ -30,7 +30,7 @@ async function open(
 		const other = await before(input);
 		if (other) return other;
 		const user = { id: as, role: as === "ada" ? 50 : 20, email: `${as}@example.com` };
-		const data = await route.handler({ input, user, request: { url: "https://ads.example/_emdash/api" } });
+		const data = await route.handler({ input, user, request: new Request("https://ads.example/_emdash/api") });
 		return Response.json({ success: true, data });
 	}) as unknown as typeof fetch;
 	localStorage.clear();

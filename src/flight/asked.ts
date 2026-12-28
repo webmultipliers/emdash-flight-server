@@ -46,7 +46,7 @@ export const KEPT = split(`
 	rate rises early_percent early_days pictures packages wide touched listed tags ad_due shares turns goal reach device how from_page
 	site_id package_id sponsor_id order_id creative_id placement_id template_id
 	campaign reports whole post coupon coupon_ends stretches counts_to after silent companies film captions
-	hosting automated blocked networks agents trusted day_most placement_hour network_hour click_after judging sure flagged emails
+	hosting automated blocked networks agents trusted sure flagged
 	plan program payments dates balances income credits received taxed item covers
 `);
 

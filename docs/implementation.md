@@ -114,7 +114,7 @@ The mill may also want mornings only, or readers in its own region. A flight can
 
 A flight never shows where one of its limits can't be known, such as a city Cloudflare can't name. The script asks the browser for the first three only while a flight on your website is for some. Everything is used to choose the ad and kept nowhere: [what the server keeps](privacy.md#your-readers).
 
-**Test a request** sets each of them and says which one kept a flight from showing.
+**Ad inspector** sets each of them and says which one kept a flight from showing.
 
 ## JavaScript
 
@@ -364,7 +364,7 @@ The server asks these six questions about every booking, in this order, and can 
   <img src="graphics/choosing.png" alt="Six questions each booked ad is asked in this order: does it run today, is it for this visit, can it be beside the others, did the reader let its companies in, is today’s part of its goal open, did the reader hide its sponsor. Then one draw among those left: here 40%, 25% and 35%." width="720">
 </picture>
 
-**Test a request** in the admin asks as a page would. Give it a placement, an address, targeting, a device and a width, and it lists every flight in that placement with the reason it wins or loses. It counts nothing.
+**Ad inspector** in the admin asks as a page would. Give it a placement, an address, targeting, a device and a width, and it lists every flight in that placement with the reason it wins or loses. It counts nothing.
 
 ### What is counted, and what isn't
 
@@ -378,12 +378,12 @@ UTM tags tell a sponsor's own statistics where a visitor came from. They come fr
 
 ### When a slot stays empty
 
-If Test a request shows an ad and the page doesn't, check these:
+If Ad inspector shows an ad and the page doesn't, check these:
 
 - **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the browser's console says that the server refused it.
 - **The script's age.** Browsers keep it for up to five minutes, so a new placement can take that long to appear.
-- **What the reader said.** A site that waits for a yes asks for nothing until its consent tool says so. In Test a request, choose what the reader said.
-- **Who else is on the page.** Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. In Test a request, choose whose ad the page shows already.
+- **What the reader said.** A site that waits for a yes asks for nothing until its consent tool says so. In Ad inspector, choose what the reader said.
+- **Who else is on the page.** Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. In Ad inspector, choose whose ad the page shows already.
 - **The size.** A banner, or an HTML ad with a size, needs a slot at least as wide as it is, and a placement that takes that size.
 - **An ad blocker.** Try a window without one.
 

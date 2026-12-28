@@ -634,7 +634,7 @@ test("a version taken back by hand stays away, whatever brought it", async () =>
 		const it = await living({ "updates.json": `{ "automatic": ${automatic} }\n` });
 		try {
 			it.release("1.2.0", 0);
-			// As the Version screen's button brings it, on a branch of its own that is deleted, and then reverted on GitHub.
+			// As the Updates screen's button brings it, on a branch of its own that is deleted, and then reverted on GitHub.
 			const merge = await inside(join(it.root, "copy"), () => {
 				const update = prepare({ source: join(it.root, "template"), keepWorkflows: true, to: "1.2.0" });
 				assert.ok(update);
@@ -654,13 +654,13 @@ test("a version taken back by hand stays away, whatever brought it", async () =>
 	}
 });
 
-test("what the Version screen asks for is read back from the title, and nothing else is", () => {
+test("what the Updates screen asks for is read back from the title, and nothing else is", () => {
 	for (const ask of [{ run: "0.40.1" }, { mode: "stay" }, { mode: "offer" }, { mode: "automatic" }] as Ask[]) assert.deepEqual(askedIn(titleFor(ask)), ask);
 	for (const title of ["Flight: run version 1.0.0; rm -rf", "Flight: run version v1", "Flight: run version 1.0.0\nmore", "run version 1.0.0", "Flight:", ""])
 		assert.equal(askedIn(title), null, title);
 });
 
-test("the Version screen has a button for each version, and says what one lacks", () => {
+test("the Updates screen has a button for each version, and says what one lacks", () => {
 	const past = [
 		{ version: "1.2.0", text: "- **Going back:** Songs don't play in an older version.\n- New." },
 		{ version: "1.1.0", text: "- **Security:** A [hole](x) is closed." },
@@ -750,7 +750,7 @@ test("an issue puts a copy on a version, forward and back, with its own changes"
 			answers["GET /collaborators/stranger/permission"] = [200, { permission: "read" }];
 			assert.match(await ask("Flight: run version 1.1.0", "stranger"), /nothing was done/);
 			assert.ok(asked.every((one) => one.method === "GET"));
-			assert.match(await ask("Flight: run version 1.1"), /isn't one the Version screen writes/);
+			assert.match(await ask("Flight: run version 1.1"), /isn't one the Updates screen writes/);
 
 			// Nothing is merged unless its checks passed.
 			answers[runs] = [200, { workflow_runs: [{ conclusion: "failure", html_url: "run" }] }];

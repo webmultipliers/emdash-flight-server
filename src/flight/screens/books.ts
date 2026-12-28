@@ -1,4 +1,4 @@
-/** Files for the operator's accounting program, on the Reports screen, for administrators. */
+/** Files for the operator's accounting program, on the Finances screen, for administrators. */
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
@@ -55,7 +55,7 @@ export function accounting(
 		{
 			type: "context",
 			text: books
-				? `Files in the columns ${program} asks for, for each month that is over. ${books.payments === "journal" ? "A journal adds up to the numbers above. A payment you write down late changes the file of the month it came in." : `A journal holds what was earned and the credit that was used. Payments are what you record in ${program}.`}`
+				? `Files in the columns ${program} asks for, for each month that is over. ${books.payments === "journal" ? "A journal adds up to the numbers under Earned by month. A payment you write down late changes the file of the month it came in." : `A journal holds what was earned and the credit that was used. Payments are what you record in ${program}.`}`
 				: "Name your accounts once, and each month that is over gets a file for QuickBooks Online or Xero.",
 		},
 		...(books && rows.length === 0 ? [{ type: "context", text: "No month is over yet." } as Block] : []),

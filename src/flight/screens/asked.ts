@@ -1,4 +1,4 @@
-/** The AI requests screen: what each AI app asked this server for, and what came of it. */
+/** The AI activity screen: what each AI app asked this server for, and what came of it. */
 
 import type { Block } from "@emdash-cms/blocks/server";
 
@@ -60,7 +60,7 @@ function opened(one: AskedLine): Block[] {
 	];
 	return [
 		{ type: "header", text: nameOf(one.tool) },
-		{ type: "actions", elements: [go("All AI requests", { view: "asked" })] },
+		{ type: "actions", elements: [go("All AI activity", { view: "asked" })] },
 		{ type: "fields", fields: about.map(([label, value]) => ({ label, value })) },
 		{ type: "section", block_id: "heading-What was sent", text: "What was sent" },
 		sent.length > 0
@@ -78,10 +78,10 @@ export function askedFor(page: AskedPage | undefined, id?: Place["id"]): Block[]
 	const { before, ...given } = asked;
 	const names = (some: string[]) => some.map((each) => ({ value: each, label: each }));
 	return [
-		{ type: "header", text: "AI requests" },
+		{ type: "header", text: "AI activity" },
 		{
 			type: "context",
-			text: `Everything an AI app asked for, also what it only read. Contact details, letters, files and secrets are left out. Each is kept for ${KEPT_FOR} days. What was changed is under Activity.`,
+			text: `Everything an AI app asked for, also what it only read. Contact details, letters, files and secrets are left out. Each is kept for ${KEPT_FOR} days. What was changed is under Change history.`,
 		},
 		{
 			type: "form",

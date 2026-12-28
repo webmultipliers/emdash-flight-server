@@ -1,4 +1,4 @@
-/** The Version screen: what this server runs, what is newer, going back, and what happens when a new one comes out. */
+/** The Updates screen: what this server runs, what is newer, going back, and what happens when a new one comes out. */
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
@@ -155,7 +155,7 @@ export function version({
 
 	const since = ran[0]?.version === is ? ` since ${day(ran[0].at)}` : "";
 	return [
-		{ type: "header", text: "Version" },
+		{ type: "header", text: "Updates" },
 		{
 			type: "section",
 			text: `This server has run ${is}${since}. ${news[0] ? `The newest is ${news[0].version}.` : "It knows of no newer version. It looks once a day."}`,

@@ -46,17 +46,17 @@ More in [The admin](admin.md).
 
 ## 6. The order
 
-An order is what was agreed: who, which days, what price. Its flights put the ad in a place. At the bottom, the server checks what the sponsor got. The mill was sold 25% of the views in the article and got 22.1%, because on one day its order was paused by mistake.
+An order is what was agreed: who, which days, what price. Its flights put the ad in a place. At the bottom, the server checks what the sponsor got. The mill was sold 25% of the views in the article and got 21.9%, because on one day its order was paused by mistake.
 
 ![The order of Millbrook Flour: authorized, $350, nothing owed, one live flight, and "Less than sold" because its order was paused for a day](tour/tour-order.png)
 
 The order's other tabs hold the money, the sponsor's links and every change. More in [Running a booking](bookings.md#did-they-get-what-they-bought).
 
-## 7. Test a request
+## 7. Ad inspector
 
 Why did a reader get this ad and not another? The owner can ask for an ad as a page would, without anything being counted. Here a reader on a phone opens an article: Copper Kettle shows 30% of the time, the mill 25%, and the website's own ad has the 45% nobody bought.
 
-![Test a request: three flights could show in the article, with 45%, 30% and 25% of the time](tour/tour-test.png)
+![Ad inspector: three flights could show in the article, with 45%, 30% and 25% of the time](tour/tour-test.png)
 
 More in [When it doesn't show](admin.md#if-it-doesnt-show).
 
@@ -78,7 +78,7 @@ More in [What the sponsor sees](bookings.md#what-the-sponsor-sees).
 
 ## 10. Credit, and the renewal
 
-For the day that was lost, the order's screen suggested $26.32: the part of the price for the views the mill didn't get. The owner gave it as credit for the mill's next order, with a reason the mill reads on its page.
+For the day that was lost, the owner gave the mill $26.32 as credit for its next order, with a reason the mill reads on its page. The order's screen suggests an amount: the part of the price for the views the mill didn't get.
 
 That next order is one form on the same screen: **Renew it, or make up for a problem** makes a draft for the two weeks after these, which holds its days until someone authorizes it. With the credit used on it, $323.68 is left to pay.
 
@@ -88,9 +88,9 @@ More in [Credit for a sponsor](payments.md#credit-for-a-sponsor) and [Let a spon
 
 ## 11. Reports
 
-At the end of the month, the owner sees how much of each place was sold, how much went to the website's own ads, and what the month earned. A sponsor's results come out as a file, and a closed month as a journal for QuickBooks or Xero.
+At the end of the month, the owner sees how much of each place was sold and how much went to the website's own ads. A sponsor's results come out as a file. **Finances** says what the month earned, and has it as a journal for QuickBooks or Xero once it is over.
 
-![Reports: 40,688 served, a chart of each day, and for each placement how much was sold and how much went to house ads](tour/tour-reports.png)
+![Reports: 37,864 served, a chart of each day, and for each placement how much was sold and how much went to house ads](tour/tour-reports.png)
 
 More in [Invoices, shares and your books](accounting.md) and [Backups](backup.md).
 

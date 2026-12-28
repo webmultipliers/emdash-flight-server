@@ -1,4 +1,4 @@
-/** The Backup screen: everything in one file, and a new server made from one. */
+/** The Backup and import screen: everything in one file, and a new server made from one. */
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
@@ -75,7 +75,7 @@ function sized({ files, last }: Size, zone: string): Block {
 export function backups(all: Records, server: string, imports: Importing = { finished: [] }, size?: Size): Block[] {
 	return [
 		...waiting(imports),
-		{ type: "header", text: "Backup" },
+		{ type: "header", text: "Backup and import" },
 		{
 			type: "section",
 			text: "One file with every record, every count and every picture, in formats anything can read. Download one now and then, and before anything big.",

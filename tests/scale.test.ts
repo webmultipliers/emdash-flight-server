@@ -117,7 +117,7 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 		[running, attention],
 		"the Overview counts what the views of Flights hold",
 	);
-	for (const view of ["overview", "deals", "availability", "test", "reports", "activity"]) {
+	for (const view of ["overview", "deals", "availability", "test", "reports", "finances", "activity"]) {
 		const began = performance.now();
 		const drawn = await visit(view);
 		assert.ok(drawn.length < 400_000, `${view} is ${drawn.length} long`);

@@ -47,13 +47,17 @@ test("each answer says which screen it is, also when a record is gone", async ()
 	assert.equal((await press("go:sponsors", { view: "sponsors", id: "many", given: { ids: String(sponsor) } })).at, undefined);
 });
 
-test("a share is given on the Reports screen, and shows what holds now", async () => {
+test("a share is given on the Finances screen, and shows what holds now", async () => {
 	const { open, submit, placement } = await admin();
-	assert.match((await open("reports")).says, /What other people are due/);
+	assert.match((await open("finances")).says, /What other people are due/);
 	const given = await submit("share", { payee: "", name: "Ana", of: `placement:${placement}`, percent: "40", starts: "2027-01-01" });
 	assert.equal(given.toast?.type, "success", given.toast?.message);
-	const { says } = await open("reports");
+	const { says } = await open("finances");
 	assert.ok(says.includes("Ana") && says.includes("40%"));
+	assert.ok(says.includes("For your accounting program") && !(await open("reports")).says.includes("Ana"));
+	const chosen = await submit("finances", { sponsor: "1", from: "2027-01-01", to: "2027-01-31" });
+	assert.equal(chosen.at?.view, "finances");
+	assert.ok(!JSON.stringify(chosen).includes("For your accounting program"), "the files are of every sponsor");
 });
 
 test("a political order says what its notice lacks until it is complete", async () => {

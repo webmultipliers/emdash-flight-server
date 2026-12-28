@@ -482,7 +482,7 @@ const SAYS: Record<Why, string> = {
 	hidden: "Readers had asked their browser not to show this sponsor",
 	own: "Another flight of its order showed there",
 	spare: "Nobody else took the rest",
-	unknown: "Nothing that was kept says why. Test a request to see what happens now",
+	unknown: "Nothing that was kept says why. The ad inspector shows what happens now",
 };
 /** The same for the sponsor, who never learns who else there was. */
 const TELLS: Record<Why, string> = asWords({

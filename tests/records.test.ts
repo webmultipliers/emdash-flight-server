@@ -447,6 +447,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "backup" ||
 			view === "requests" ||
 			view === "reports" ||
+			view === "finances" ||
 			view === "activity" ||
 			view === "test" ||
 			view === "trial" ||
@@ -466,6 +467,7 @@ test("every list, form and record can be drawn", async () => {
 				// The Overview has the guide's own form until an ad was served. Traffic quality has its forms in tabs (tests/rules.test.ts).
 				view === "overview" ||
 					view === "reports" ||
+					view === "finances" ||
 					view === "activity" ||
 					view === "asked" ||
 					view === "test" ||

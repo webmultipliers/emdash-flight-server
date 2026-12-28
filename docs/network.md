@@ -23,7 +23,7 @@ Card payments from all of them go to the one Stripe account you connect.
 
 ## Sell a package for several websites
 
-Under **Sales**, **Packages**, add one. **Where it runs** has the choice:
+Under **Inventory**, **Packages**, add one. **Where it runs** has the choice:
 
 - **Placements you choose**: tick places on one website or on several.
 - **The entire network**, for text ads, image ads or banners: every place that takes that kind of ad, on every website.

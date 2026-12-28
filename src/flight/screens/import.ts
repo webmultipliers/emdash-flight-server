@@ -1,4 +1,4 @@
-/** The parts of the Backup screen that bring records from another ad server or a spreadsheet: what a file would become, and what came from earlier ones. */
+/** The parts of the Backup and import screen that bring records from another ad server or a spreadsheet: what a file would become, and what came from earlier ones. */
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 

@@ -1,4 +1,4 @@
-/** The People screen: what each person who isn't an administrator can do, and where. */
+/** The Team screen: what each person who isn't an administrator can do, and where. */
 
 import type { Block } from "@emdash-cms/blocks/server";
 
@@ -23,7 +23,7 @@ export function staff(all: Records, { people, log }: Staff, server: string): Blo
 	const others = people.filter((one) => !one.administrator);
 	const administrators = people.filter((one) => one.administrator).map((one) => one.email);
 	return [
-		{ type: "header", text: "People" },
+		{ type: "header", text: "Team" },
 		{
 			type: "section",
 			text: "Let someone sell or look things up without giving them the server. Invite them under Users as a Contributor, so that they can upload pictures. Then choose here what they can do. Until you do, they see nothing.",

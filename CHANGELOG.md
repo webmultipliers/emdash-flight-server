@@ -16,6 +16,30 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.105.0
+
+**The admin’s menu has new names and a new order.** Every address stays the same, so what you bookmarked still opens, and pages you hid or moved stay that way.
+
+- **[A new page, Finances](docs/admin.md#finances).** What orders are worth, what each month earned, your invoices, shares for other people and the files for your accounting program were tabs under **Reports**, behind the ad results. **Reports** now has the ad results only, and opens faster.
+- **Packages** and **Discount codes** are under **Inventory**, with the websites and places you sell.
+- **Server** is now called **Admin**, and what was changed is there too.
+- These pages have clearer names:
+
+| Before | Now |
+| --- | --- |
+| Accounts | Sponsor accounts |
+| Test a request | Ad inspector |
+| Try a change | Booking simulator |
+| Activity | Change history |
+| People | Team |
+| Connections | Integrations |
+| AI | AI apps |
+| AI requests | AI activity |
+| Backup | Backup and import |
+| Version | Updates |
+
+- People who aren’t administrators no longer have **Traffic quality** and **AI activity** in their menu, which they couldn’t open.
+
 ## 0.104.0
 
 **The daily limit on counts is gone, and you choose what counts.** Flight tells readers from programs by where they come from and what they do, and no longer by how many came.

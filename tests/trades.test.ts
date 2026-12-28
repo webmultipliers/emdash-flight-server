@@ -88,7 +88,7 @@ test("the report lists what was received, and says where nobody stated a value",
 		total: { served: 0, seen: 0, clicks: 0, seconds: 0, timed: 0 },
 	};
 	const drawn = JSON.stringify(
-		screen({ view: "reports" }, await everything(db), { changes: [], days: [], report: shown } as never, "https://ads.example", NOW),
+		screen({ view: "finances" }, await everything(db), { changes: [], days: [], report: shown } as never, "https://ads.example", NOW),
 	);
 	assert.ok(drawn.includes("Two mentions") && drawn.includes("No value stated") && drawn.includes("never added together"));
 });

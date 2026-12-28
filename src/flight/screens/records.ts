@@ -440,7 +440,7 @@ function paying(
 	const dispute = ["open", "lost"].find((one) => disputes.includes(one));
 	// Where the sponsor pays, or why they can't.
 	const where = !stripe
-		? "Sponsors can pay from their private page once Stripe is connected, under Connections."
+		? "Sponsors can pay from their private page once Stripe is connected, under Integrations."
 		: order.pay_url
 			? "The sponsor’s page shows this order’s own payment link, so they don’t pay with Stripe. Take the link away to use Stripe."
 			: owed === 0
@@ -1880,7 +1880,7 @@ function tabbed(
 						blocks: [
 							heading(
 								all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`,
-								go("Test a request", { view: "test", given: { placement: String(id) } }),
+								go("Open the ad inspector", { view: "test", given: { placement: String(id) } }),
 							),
 							flights((flight) => flight.placement_id === id, false),
 							...weight(one, all),

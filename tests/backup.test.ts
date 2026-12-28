@@ -87,7 +87,7 @@ test("a server made from a backup says what to look for in Stripe, and what fail
 	);
 	assert.equal((await restore(next, shelf.library, shelf.bucket, file, made + 9 * 86400)).pictures, 1);
 	const kept = (key: string) => fresh.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value;
-	assert.match(String(fresh.prepare("SELECT text FROM alerts").get()?.text), /Connect Stripe again under Connections/);
+	assert.match(String(fresh.prepare("SELECT text FROM alerts").get()?.text), /Connect Stripe again under Integrations/);
 	assert.deepEqual([kept("looked-live"), kept("looked-test")], [String(made), String(made)]);
 	assert.notEqual(kept("repairs"), "[]");
 	fresh.exec("INSERT INTO meta (key, value) VALUES ('mended', '1')");

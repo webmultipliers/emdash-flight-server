@@ -20,7 +20,16 @@ const { createPlugin } = await import("../src/flight/plugin.ts");
 const { handleFlight } = await import("../src/flight/router.ts");
 
 /** How many waits each may have. To raise one is a choice: a new part of a screen goes beside the others, in its atOnce(). */
-const MOST: Record<string, number> = { overview: 7, reports: 11, "an order": 10, "a flight": 11, "an ad": 8, "a sponsor": 5, "an order’s page": 8 };
+const MOST: Record<string, number> = {
+	overview: 7,
+	reports: 11,
+	finances: 11,
+	"an order": 10,
+	"a flight": 11,
+	"an ad": 8,
+	"a sponsor": 5,
+	"an order’s page": 8,
+};
 
 /** A database whose answers come together, once nobody asks anything more, and how often that was. */
 function turns(real: D1Database) {
@@ -72,6 +81,7 @@ test("a screen doesn't wait for one answer before it asks the next question", as
 	const all: Record<string, () => Promise<unknown>> = {
 		overview: visit("overview"),
 		reports: visit("reports"),
+		finances: visit("finances"),
 		"an order": visit("orders", world.order),
 		"a flight": visit("flights", world.flight),
 		"an ad": visit("creatives", world.creative),

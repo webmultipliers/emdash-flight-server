@@ -1,4 +1,4 @@
-/** The AI screen: how an app that speaks MCP is let in. */
+/** The AI apps screen: how an app that speaks MCP is let in. */
 
 import type { Block } from "@emdash-cms/blocks/server";
 
@@ -7,7 +7,7 @@ import { go } from "./shared.ts";
 /** How an AI app is let in: EmDash keeps a plugin's tools off until an administrator approves them. */
 export function connecting(server: string): Block[] {
 	return [
-		{ type: "header", text: "AI" },
+		{ type: "header", text: "AI apps" },
 		{
 			type: "section",
 			text: "Your AI can run this ad server with you: find out why an ad isn’t showing, book one, pause a sponsor, or write up last month’s results. Any app that speaks MCP can connect, such as Claude, ChatGPT, Codex or Cursor.",

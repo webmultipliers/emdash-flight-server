@@ -96,7 +96,7 @@ function unsold(tested: Tested, all: Records): Block {
 
 /** Ask as a page would, and see what each flight answered. */
 export function testing(all: Records, stood: Stood[], tested: Tested | null | undefined): Block[] {
-	const heading: Block = { type: "header", text: "Test a request" };
+	const heading: Block = { type: "header", text: "Ad inspector" };
 	if (!tested)
 		return [
 			heading,

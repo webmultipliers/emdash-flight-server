@@ -3,106 +3,23 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { CLICKS_NOTE } from "../clicks.ts";
-import { inView, fromHosts, leftOut, money as worth, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum, trades } from "../report.ts";
-import { type Earned, MONTHS } from "../earned.ts";
+import { inView, fromHosts, leftOut, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum } from "../report.ts";
 import { type Aside, fromWhere } from "../judged.ts";
-import { invoiceTable, type Listing } from "./invoices.ts";
-import { priceIn } from "../orders.ts";
-import type { Bookish } from "../books.ts";
-import type { Sharing } from "../shares.ts";
 import type { Records } from "../store.ts";
 import type { Audited } from "../audit.ts";
-import { brief, inMonth } from "../time.ts";
+import { brief } from "../time.ts";
 import { audits } from "./audit.ts";
-import { accounting } from "./books.ts";
 import { cameOf } from "./outcomes.ts";
 import type { Outcome } from "../outcomes.ts";
-import { splitting } from "./shares.ts";
 import { about } from "../past.ts";
 import { ENOUGH, ONE_IN, sayPart } from "../traffic.ts";
-import { chart, counts, extra, heading, open, opens, RATED, stats, table } from "./shared.ts";
+import { chart, counts, extra, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
 function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) => By) {
 	const groups = new Map<string, Row[]>();
 	for (const row of rows) groups.set(JSON.stringify(by(row)), [...(groups.get(JSON.stringify(by(row))) ?? []), row]);
 	return [...groups.values()].map((group) => ({ ...by(group[0]), ...sum(group) })).sort((a, b) => b.served - a.served);
-}
-
-/** What was earned in each month, beside the money that came in, and what changed afterwards. */
-function byMonth({ months, open: still, corrections }: Earned, all: Records): Block[] {
-	const said = (units: number, currency: string) => (units === 0 ? "" : priceIn(units, currency));
-	const apart = months.filter((one) => one.apart !== 0);
-	return [
-		{
-			type: "context",
-			text: `The ${MONTHS} months up to the last day above. Each price is spread evenly over its order’s days, whatever day it was paid. What each line costs is spread over that line’s own. Only you see this.`,
-		},
-		table(
-			[
-				{ key: "month", label: "Month" },
-				{ key: "earned", label: "Earned", format: "number" },
-				{ key: "changed", label: "Of that, corrections", format: "number" },
-				{ key: "came", label: "Money that came in", format: "number" },
-				{ key: "back", label: "Given back", format: "number" },
-				{ key: "credit", label: "Credit used", format: "number" },
-			],
-			months.map((one) => ({
-				month: `${inMonth(one.month)}${one.month === still ? " (still open)" : ""}`,
-				earned: priceIn(one.own + one.changed, one.currency),
-				changed: said(one.changed, one.currency),
-				came: said(one.came, one.currency),
-				back: said(-one.back, one.currency),
-				credit: said(one.credit, one.currency),
-				by: { month: one.month, earned: one.own + one.changed, changed: one.changed, came: one.came, back: -one.back, credit: one.credit },
-			})),
-			"No paid order ran in these months.",
-		),
-		{
-			type: "context",
-			text: "A month is closed when it is over, and what was earned in it never changes after that. If one of its orders changes later, the difference is a correction in the month that is open then. Money is told by the day it came in. Credit is no money, and the orders that used it are earned in full.",
-		},
-		...(apart.length > 0
-			? [
-					{
-						type: "context",
-						text: `Money that came in, less what was given back, also has what sponsors paid for changes that aren’t made: ${apart.map((one) => `${priceIn(one.apart, one.currency)} in ${inMonth(one.month)}`).join(", ")}. It counts for no order until its change is made.`,
-					} as Block,
-				]
-			: []),
-		...(corrections.length > 0
-			? [
-					heading("Corrections"),
-					table(
-						[
-							opens("Order"),
-							{ key: "sponsor", label: "Sponsor" },
-							{ key: "month", label: "Counted in" },
-							{ key: "of", label: "About" },
-							{ key: "amount", label: "Amount", format: "number" },
-							{ key: "why", label: "What changed", long: true },
-						],
-						corrections.slice(0, 200).map((one) => ({
-							open:
-								all.orders.some((each) => each.id === one.order_id) || one.sponsor
-									? open("orders", one.order_id, all.orders.find((each) => each.id === one.order_id)?.name || "Order")
-									: `Order #${one.order_id}`,
-							sponsor: one.sponsor,
-							month: inMonth(one.month),
-							of: inMonth(one.of),
-							amount: priceIn(one.amount, one.currency),
-							why: one.why,
-							by: { month: one.month, of: one.of, amount: one.amount },
-						})),
-						"",
-					),
-				]
-			: []),
-		{
-			type: "context",
-			text: "An order without a price or a last day isn’t in it, because its price can’t be spread. One that was cancelled earned the days before that, up to what came in for it.",
-		},
-	];
 }
 
 /** What became of every time a placement was asked for an ad, and what sold ads and the site's own did, for every sponsor. */
@@ -275,39 +192,32 @@ function abouts(pages: Report["pages"]): Block[] {
 	];
 }
 
-/** Results for some days, a file for the sponsor, and what the orders are worth. */
-export function reports(
-	all: Records,
-	shown: Report,
-	delivery: { all: Audited[]; more: boolean } | undefined,
-	server: string,
-	month?: Earned,
-	papers?: Listing,
-	shared?: Sharing & { given: Record<string, string>; books?: Bookish },
-	came: Outcome[] = [],
-): Block[] {
+/** Which sponsor and which days a screen is about. */
+export const choosing = (all: Records, { sponsor, from, to }: Pick<Report, "sponsor" | "from" | "to">, action: "report" | "finances"): Block => ({
+	type: "form",
+	block_id: `${action}-${sponsor}-${from}-${to}`,
+	fields: [
+		{
+			type: "select",
+			action_id: "sponsor",
+			label: "Sponsor",
+			options: [{ value: "0", label: "Every sponsor" }, ...all.sponsors.map((one) => ({ value: String(one.id), label: one.name }))],
+			initial_value: String(sponsor),
+		},
+		{ type: "date_input", action_id: "from", label: "First day", initial_value: from },
+		{ type: "date_input", action_id: "to", label: "Last day", initial_value: to },
+	],
+	submit: { label: "Show", action_id: action },
+});
+
+/** Results for some days, and a file for the sponsor. */
+export function reports(all: Records, shown: Report, delivery: { all: Audited[]; more: boolean } | undefined, server: string, came: Outcome[] = []): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
-	const traded = trades(all, shown);
 	const byDay = grouped(rows, (row) => ({ day: row.day })).sort((a, b) => b.day.localeCompare(a.day));
 	return [
 		{ type: "header", text: "Reports" },
-		{
-			type: "form",
-			block_id: `report-${sponsor}-${from}-${to}`,
-			fields: [
-				{
-					type: "select",
-					action_id: "sponsor",
-					label: "Sponsor",
-					options: [{ value: "0", label: "Every sponsor" }, ...all.sponsors.map((one) => ({ value: String(one.id), label: one.name }))],
-					initial_value: String(sponsor),
-				},
-				{ type: "date_input", action_id: "from", label: "First day", initial_value: from },
-				{ type: "date_input", action_id: "to", label: "Last day", initial_value: to },
-			],
-			submit: { label: "Show", action_id: "report" },
-		},
+		choosing(all, shown, "report"),
 		stats([
 			{ label: "Served", value: totals.served },
 			{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served - totals.loads) },
@@ -389,61 +299,6 @@ export function reports(
 							},
 						]
 					: []),
-				{
-					label: "Money",
-					blocks: [
-						{
-							type: "context",
-							text: "Orders that run on these days. Cash, trades and what you gave free are never added together: a value you stated is no money. An order that is paid and traded in parts is on the line of each. Only you see this.",
-						},
-						table(
-							[
-								{ key: "what", label: "What it is" },
-								{ key: "orders", label: "Orders", format: "number" },
-								{ key: "part", label: "Part for these days" },
-								{ key: "amount", label: "Their full amounts" },
-								{ key: "paid", label: "Paid so far" },
-								{ key: "received", label: "What you got is worth" },
-							],
-							worth(all, shown).map((one) => ({ ...one })),
-							"No orders on these days.",
-						),
-						...(traded.length > 0
-							? [
-									heading("What you got for your trades"),
-									table(
-										[
-											opens("Order"),
-											{ key: "sponsor", label: "Sponsor" },
-											{ key: "trade", label: "What you got", long: true },
-											{ key: "worth", label: "It is worth" },
-											{ key: "value", label: "Yours would have cost" },
-										],
-										traded.map(({ order: one, amount }) => ({
-											open: open("orders", one.id, one.name || "Order"),
-											sponsor: all.sponsors.find((each) => each.id === one.sponsor_id)?.name ?? "",
-											trade: one.trade || "Not said",
-											worth: one.trade_value === null ? "No value stated" : priceIn(one.trade_value, one.currency),
-											value: amount === null ? "No value stated" : priceIn(amount, one.currency),
-										})),
-										"",
-									),
-								]
-							: []),
-						{
-							type: "context",
-							text: "The part for these days spreads each price evenly over its order’s days, so months add up. An order without a last day has no part. What you got for a trade is in full, so an order that runs into the next report is in both.",
-						},
-					],
-				},
-				{
-					label: "Earned by month",
-					blocks: month
-						? [...byMonth(month, all), ...(shared?.books && sponsor === 0 ? accounting(shared.books, month, all.sites, server, shared.given) : [])]
-						: [],
-				},
-				{ label: "Invoices", blocks: papers ? invoiceTable(papers) : [] },
-				...(month && shared ? [{ label: "Shares", blocks: splitting(month, shared, all, shared.given) }] : []),
 			],
 		},
 		...(shown.more

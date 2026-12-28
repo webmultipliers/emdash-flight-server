@@ -31,6 +31,7 @@ const VIEWS = [
 	"test",
 	"trial",
 	"reports",
+	"finances",
 	"activity",
 	"templates",
 	"backup",

@@ -72,7 +72,7 @@ export async function lookAtTools(db: D1Database, library: D1Database, emdash: T
 			db,
 			{
 				subject: "Your AI app can’t use your ad server until you allow it again",
-				text: `Version ${version} changed what an AI app can do here, so all of its tools are off until an administrator has allowed them again. Ads, the admin and the API go on without it.\n\n${server ? `Open ${server}${ALLOW}, open` : "In the admin, open Server, AI and press Turn the tools on. There, open"} Flight with the arrow, and switch Agent access off and on.`,
+				text: `Version ${version} changed what an AI app can do here, so all of its tools are off until an administrator has allowed them again. Ads, the admin and the API go on without it.\n\n${server ? `Open ${server}${ALLOW}, open` : "In the admin, open Admin, AI apps and press Turn the tools on. There, open"} Flight with the arrow, and switch Agent access off and on.`,
 			},
 			now,
 			{ sql: "?4 <> ''", values: [before] },

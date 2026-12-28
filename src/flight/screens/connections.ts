@@ -1,4 +1,4 @@
-/** The Connections screen: the Stripe account sponsors pay to, other tools that are told what happens here or read it, and the keys of programs that work here. */
+/** The Integrations screen: the Stripe account sponsors pay to, other tools that are told what happens here or read it, and the keys of programs that work here. */
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
@@ -337,7 +337,7 @@ function paying(stripe: PayAccount | null, version: number): Block[] {
 
 export function connections(all: Records, some: Connection[], stripe: PayAccount | null, keys: Keys, server: string): Block[] {
 	return [
-		{ type: "header", text: "Connections" },
+		{ type: "header", text: "Integrations" },
 		...paying(stripe, all.version),
 		heading("Other tools"),
 		{

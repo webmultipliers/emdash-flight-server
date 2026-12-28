@@ -1,4 +1,4 @@
-/** What the team did, and the notes they leave each other: the Activity screen, a record's notes, and what waits on the Overview. */
+/** What the team did, and the notes they leave each other: the Change history screen, a record's notes, and what waits on the Overview. */
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
@@ -41,8 +41,8 @@ export function calling(all: Records): (table: Noted, id: number) => string {
 
 /** What is changed where there is no record, and the page that shows it. */
 const PLACES: Record<string, [label: string, view: View]> = {
-	staff: ["People", "staff"],
-	account: ["Accounts", "accounts"],
+	staff: ["Team", "staff"],
+	account: ["Sponsor accounts", "accounts"],
 	waiting: ["Waiting list", "requests"],
 	template: ["Templates", "templates"],
 	server: ["The server", "connections"],
@@ -75,7 +75,7 @@ export function activity({ lines, older, people, asked }: Activity, all: Records
 	};
 	const given = { who: asked.who, kind: asked.kind };
 	return [
-		{ type: "header", text: "Activity" },
+		{ type: "header", text: "Change history" },
 		{
 			type: "form",
 			block_id: `activity-${asked.who}-${asked.kind}`,

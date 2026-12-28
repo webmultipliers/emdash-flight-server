@@ -81,7 +81,7 @@ export const stopsOf = (facts: Facts): Stop[] => [
 	},
 	{
 		...{ key: "run", name: "Run", title: "A reader comes, and one ad is picked", surface: "test", tall: true },
-		shows: `“Test a request” in the admin of ${facts.site}, in the middle of the week`,
+		shows: `The ad inspector in the admin of ${facts.site}, in the middle of the week`,
 		what: "Several sponsors bought this spot. When a page opens, the server picks one of them by what each bought. Here the website’s owner looks up who can show on a recipe page.",
 		means: "You don’t switch ads by hand. The page and the hour decide, not who the reader is, and what nobody bought goes to your own ad.",
 		deeper: {

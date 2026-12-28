@@ -32,7 +32,7 @@ const built = (typeof __FLIGHT_REPOSITORY__ === "string" && __FLIGHT_REPOSITORY_
 export const REPOSITORY = built === UPSTREAM ? "" : built;
 /** Whether this is the template's own server, which runs whatever is merged there. */
 export const IS_TEMPLATE = built === UPSTREAM;
-/** Whether the repository has the workflow that answers the Version screen's buttons. An update can't bring it to a copy made before it. */
+/** Whether the repository has the workflow that answers the Updates screen's buttons. An update can't bring it to a copy made before it. */
 export const ASKS: boolean = typeof __FLIGHT_ASKS__ === "boolean" && __FLIGHT_ASKS__;
 
 /** A version this server ran, and when it was first seen running, in seconds. */
@@ -83,7 +83,7 @@ export const marked = (notes: Notes[], marker: Marker): string[] =>
 			.map((line) => line.replace(/^- \*\*[^*]*\*\*\s*/, "")),
 	);
 
-/** What the Version screen asks for, as the title of an issue. scripts/version.mjs reads it. */
+/** What the Updates screen asks for, as the title of an issue. scripts/version.mjs reads it. */
 export type Ask = { run: string } | { mode: Mode };
 const TITLES: Record<Mode, string> = {
 	offer: "Flight: offer me new versions",
@@ -164,7 +164,7 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 				db,
 				{
 					subject: `Your ad server was updated to ${version}`,
-					text: `It ran ${before[0].version} before. What changed: https://github.com/${UPSTREAM}/releases/tag/v${version}\n\nIf something is wrong, you can go back under Server, Version in the admin.`,
+					text: `It ran ${before[0].version} before. What changed: https://github.com/${UPSTREAM}/releases/tag/v${version}\n\nIf something is wrong, you can go back under Admin, Updates in the admin.`,
 				},
 				now,
 			),

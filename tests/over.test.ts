@@ -53,7 +53,7 @@ test("beside flights whose order is over, the others run as they did, and one th
 	assert.deepEqual(await drawn(), new Set(running));
 	assert.ok(running.includes(flightOf(await ask(first.token))));
 
-	// Test a request still finds the one that is over, to say so.
+	// The ad inspector still finds the one that is over, to say so.
 	const site = { ...(await db.prepare("SELECT * FROM sites").first<Site>()), time_zone: "UTC" } as Site;
 	const all = await booked(db, site, "top", "2027-01-10", AT);
 	assert.deepEqual(

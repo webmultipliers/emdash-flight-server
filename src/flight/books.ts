@@ -1,6 +1,6 @@
 /**
  * Files for the operator's accounting program: each closed month as a journal
- * that adds up to what the Reports screen says, and its invoices. Flight keeps
+ * that adds up to what the Finances screen says, and its invoices. Flight keeps
  * no books. The names of the accounts are the operator's own, typed once.
  *
  * What a sponsor pays before their ad ran is owed to them until it has. So
@@ -280,8 +280,8 @@ export function invoiceFile(all: Billed[], books: Books, currency: string): stri
 export async function booksFile(db: D1Database, asked: URLSearchParams, now: number): Promise<{ name: string; text: string } | string> {
 	const [month, currency, kind] = ["month", "currency", "file"].map((name) => asked.get(name) ?? "");
 	const books = await booksOf(db);
-	if (!books) return "Name your accounts first, on the Reports screen.";
-	if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !/^[A-Z]{3}$/.test(currency)) return "Choose a month on the Reports screen.";
+	if (!books) return "Name your accounts first, on the Finances screen.";
+	if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !/^[A-Z]{3}$/.test(currency)) return "Choose a month on the Finances screen.";
 	if (month >= openMonth(now)) return `${inMonth(month)} isn’t over yet. Its files are there once it is.`;
 	const key = asked.get("site") ?? "";
 	const site = key ? await db.prepare("SELECT id, name, key FROM sites WHERE key = ?").bind(key).first<Pick<Site, "id" | "name" | "key">>() : undefined;
@@ -302,7 +302,7 @@ export interface Papers {
 	taxed: number;
 }
 
-/** What the Reports screen shows about it. */
+/** What the Finances screen shows about it. */
 export interface Bookish {
 	books: Books | null;
 	papers: Papers[];

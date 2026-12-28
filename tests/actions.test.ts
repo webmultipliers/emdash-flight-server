@@ -9,7 +9,7 @@ import { TOOLS } from "../src/flight/tools.ts";
 /** Each action of the admin, by its name in plugin.ts, under the tool that does it. */
 const DONE_BY: Record<string, string> = {
 	book: "book",
-	report: "report",
+	report: "report finances",
 	activity: "activity",
 	test: "test_request",
 	trial: "try_change",

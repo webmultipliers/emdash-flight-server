@@ -15,7 +15,7 @@
  * What was proposed is merged before anything newer is, so that releases that
  * come every day don't take each other's turn.
  * With "stay": true nothing is proposed. scripts/version.mjs does what the
- * admin's Version screen asks for.
+ * admin's Updates screen asks for.
  *
  * With "address": "https://…" the workflow also asks the server there each day
  * whether it answers, and which version it runs (lookIn()).

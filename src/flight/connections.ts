@@ -26,7 +26,7 @@ export interface Connection {
 	/** Whether it is told ("send") or reads ("read"). */
 	kind: Kind;
 	name: string;
-	/** Where messages go. Such an address can be a key itself, so only the Connections screen shows it. */
+	/** Where messages go. Such an address can be a key itself, so only the Integrations screen shows it. */
 	url: string;
 	/** What messages are signed with, or the key in the address to read. */
 	secret: string;
@@ -295,7 +295,7 @@ async function failed(db: D1Database, one: Connection, why: string, now: number)
 						db,
 						{
 							subject: `“${one.name}” no longer hears from your ad server`,
-							text: `Your ad server tried to tell “${one.name}” about a change for about two days. ${why}\n\nNothing is lost. Open Connections in the admin, correct it and turn it on again. It is then told everything it missed.`,
+							text: `Your ad server tried to tell “${one.name}” about a change for about two days. ${why}\n\nNothing is lost. Open Integrations in the admin, correct it and turn it on again. It is then told everything it missed.`,
 						},
 						now,
 					),

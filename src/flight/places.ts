@@ -13,6 +13,7 @@ export type View =
 	| "availability"
 	| "requests"
 	| "reports"
+	| "finances"
 	| "activity"
 	| "test"
 	| "trial"
@@ -44,9 +45,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "deals", label: "Deals", icon: "list" },
 		{ view: "prospects", label: "Prospects", icon: "user-plus" },
 		{ view: "sponsors", label: "Sponsors", icon: "users" },
-		{ view: "accounts", label: "Accounts", icon: "key" },
-		{ view: "packages", label: "Packages", icon: "tag" },
-		{ view: "codes", label: "Discount codes", icon: "tag" },
+		{ view: "accounts", label: "Sponsor accounts", icon: "key" },
 		{ view: "letters", label: "Emails", icon: "envelope" },
 		{ view: "templates", label: "Templates", icon: "copy" },
 	]),
@@ -54,24 +53,27 @@ export const PAGES: MenuPage[] = [
 		{ view: "orders", label: "Orders", icon: "megaphone" },
 		{ view: "flights", label: "Flights", icon: "paper-plane-tilt" },
 		{ view: "creatives", label: "Creatives", icon: "image" },
-		{ view: "test", label: "Test a request", icon: "search" },
-		{ view: "trial", label: "Try a change", icon: "flask" },
+		{ view: "test", label: "Ad inspector", icon: "search" },
+		{ view: "trial", label: "Booking simulator", icon: "flask" },
 	]),
 	...folder("Inventory", [
 		{ view: "sites", label: "Sites", icon: "globe" },
 		{ view: "placements", label: "Placements", icon: "grid" },
 		{ view: "availability", label: "Availability", icon: "calendar" },
+		{ view: "packages", label: "Packages", icon: "tag" },
+		{ view: "codes", label: "Discount codes", icon: "tag" },
 	]),
 	{ view: "reports", label: "Reports", icon: "chart" },
-	{ view: "activity", label: "Activity", icon: "clock" },
-	...folder("Server", [
-		{ view: "staff", label: "People", icon: "user-gear" },
+	{ view: "finances", label: "Finances", icon: "bank" },
+	...folder("Admin", [
+		{ view: "staff", label: "Team", icon: "user-gear" },
+		{ view: "activity", label: "Change history", icon: "clock" },
 		{ view: "traffic", label: "Traffic quality", icon: "shield" },
-		{ view: "connections", label: "Connections", icon: "link" },
-		{ view: "ai", label: "AI", icon: "robot" },
-		{ view: "asked", label: "AI requests", icon: "list" },
-		{ view: "backup", label: "Backup", icon: "download" },
-		{ view: "version", label: "Version", icon: "git-branch" },
+		{ view: "connections", label: "Integrations", icon: "link" },
+		{ view: "ai", label: "AI apps", icon: "robot" },
+		{ view: "asked", label: "AI activity", icon: "list" },
+		{ view: "backup", label: "Backup and import", icon: "download" },
+		{ view: "version", label: "Updates", icon: "git-branch" },
 	]),
 ];
 

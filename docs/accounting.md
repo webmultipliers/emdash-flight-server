@@ -11,7 +11,7 @@ Some sponsors can't pay without an invoice, because their own bookkeeper asks fo
 1. On your site's screen, under **Settings**, **Invoices**, write your business as it should be named, with its address and any tax number, and how to pay you. Numbers start with your site's key, such as `BLOG-`, or what you choose. If you sent invoices before, set the next number, so that they go on from there.
 2. On the sponsor's form, write their business under **Invoices to**. Without it, an invoice has only their name.
 3. On the order, under **Money**, open **Write an invoice**. It is for the whole price, or for the next part of an order [paid in parts](payments.md#paid-in-parts).
-4. Send them the link, or open it and print it or save it as a PDF. The sponsor's private page has it too, and a site with [emails to sponsors](emails.md) on emails it. Later, **Reports**, **Invoices** lists those of the days you choose.
+4. Send them the link, or open it and print it or save it as a PDF. The sponsor's private page has it too, and a site with [emails to sponsors](emails.md) on emails it. Later, **Finances**, **Invoices** lists those of the days you choose.
 
 ### What to know about them
 
@@ -30,7 +30,7 @@ You type how much of the price is tax, and its name. It is a part of the price, 
 
 If someone else gets a part of what you earn, such as a writer or whoever sold the package, the server works out how much. You pay them yourself. Only administrators see this.
 
-Under **Reports**, **Shares**, open **Give or change a share**: who, of which placement or package, how many percent, and from which day on.
+Under **Finances**, **Shares**, open **Give or change a share**: who, of which placement or package, how many percent, and from which day on.
 
 ### How a share is worked out
 
@@ -46,7 +46,7 @@ A request from before version 0.54.0 doesn't know its package, so its order goes
 
 ## Files for QuickBooks Online and Xero
 
-Nobody wants to type a month of payments twice. Each month that is over has a file for your accounting program, under **Reports**, **Earned by month**, at the end. Only administrators can download it.
+Nobody wants to type a month of payments twice. Each month that is over has a file for your accounting program, under **Finances**, **Accounting**. Only administrators can download it.
 
 These files follow the columns each program asks for. Import one small month first, and look at it before you go on. If something doesn't fit, [tell us](https://github.com/webmultipliers/emdash-flight-server/issues).
 

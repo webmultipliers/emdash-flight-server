@@ -28,7 +28,7 @@ test("the installed EmDash can be given Flight's order", () => {
 
 test("each folder's pages are together, and a folder and a page never share a name", () => {
 	const folders = PAGES.map(({ group }) => group ?? "").filter((group, at, all) => group !== all[at - 1] && group !== "");
-	assert.deepEqual(folders, ["Sales", "Delivery", "Inventory", "Server"]);
+	assert.deepEqual(folders, ["Sales", "Delivery", "Inventory", "Admin"]);
 	for (const { label } of PAGES) assert.ok(!folders.includes(label), label);
 });
 
@@ -39,6 +39,14 @@ test("a menu Flight made before is replaced, and one someone arranged stays", ()
 	assert.ok(first?.nav.hidden.includes("/users") && !first.nav.hidden.includes(theirs));
 	assert.ok(menuFor({ role: 20 })?.nav.hidden.includes(theirs));
 	assert.equal(menuFor({ role: ADMINISTRATOR, data: { adminLayout: first } }), null);
+
+	// Someone with a job and a menu from before a page was added loses the ones they can't open, and nothing else.
+	const mine = { version: 1, nav: { order: ["/plugins/flight/reports"], hidden: ["/plugins/flight/codes", theirs] }, editor: { order: [], hidden: [] } };
+	const now = menuFor({ role: 20, data: { adminLayout: mine } });
+	assert.deepEqual([now?.nav.order, now?.nav.hidden?.slice(0, 2)], [mine.nav.order, mine.nav.hidden]);
+	for (const page of ["traffic", "asked", "version"]) assert.ok(now?.nav.hidden?.includes(`/plugins/flight/${page}`), page);
+	for (const page of ["reports", "finances", "activity"]) assert.ok(!now?.nav.hidden?.includes(`/plugins/flight/${page}`), page);
+	assert.equal(menuFor({ role: 20, data: { adminLayout: now } }), null);
 
 	const editor = { order: [], hidden: [] };
 	const before = { version: 1, nav: { order: ["/", "/plugins/flight/overview"], hidden: ["/content-types", "/plugins/flight/codes"] }, editor };

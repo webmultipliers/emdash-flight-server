@@ -101,7 +101,7 @@ Only when both are so, far beyond anything that placement ever had, are views fl
 
 ### Traffic quality
 
-**Server**, **Traffic quality** has the choices about all of this. They hold for every website, and each website can have its own in their place. What you change goes for new views, within a minute. What was counted stays as it is.
+**Admin**, **Traffic quality** has the choices about all of this. They hold for every website, and each website can have its own in their place. What you change goes for new views, within a minute. What was counted stays as it is.
 
 | Tab | What you choose |
 | --- | --- |

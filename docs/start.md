@@ -79,7 +79,7 @@ You can press **Hide these steps** at any point. **Show the first steps**, at th
 
 A package is what a sponsor buys: a part of the views, for some days, at a price. The Overview goes on with three more steps, until something is sold.
 
-1. Press **Make a package**. Say what sponsors get, for how many days, and its price. The price is yours to choose: the server can suggest one only after 30 days of visits. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
+1. Press **Make a package**. Say what sponsors get, for how many days, and its price. With more than one website, it can be [for several of them](network.md#sell-a-package-for-several-websites). The price is yours to choose: the server can suggest one only after 30 days of visits. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
 2. Press **Open the page**. From then on anyone can see your packages, their prices and which days are free. The server's own address becomes a media kit, where sponsors can try an ad first.
 3. Copy the page's address and link to it from your website. **See it as a sponsor does** opens it. If you like, press **Show “Advertise here”**: an ad that leads readers to the page, [wherever nobody bought the place](selling.md#advertise-here).
 

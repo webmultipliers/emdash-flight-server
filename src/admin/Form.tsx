@@ -6,11 +6,24 @@ import { type KeyboardEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { grouped, said, sayWhat } from "./form.ts";
+import { Places } from "./Places.tsx";
+import type { Bound, Pick } from "./places.ts";
 import type { Send } from "./Table.tsx";
 
 type Values = Record<string, unknown>;
 /** A field as Flight's screens send it: the group it stands in, and what a toggle explains. */
-type Field = FormField & { group?: string; folds?: boolean; description?: string };
+type Field = FormField & {
+	group?: string;
+	folds?: boolean;
+	description?: string;
+	/** Placements to pick, and the field for the entire network that is chosen in the same place. */
+	places?: Pick[];
+	bound?: Bound;
+	/** The choices of a select under headings, by their values. */
+	groups?: { label: string; options: string[] }[];
+	/** Drawn by the field of this name. */
+	within?: string;
+};
 
 /** Kinds of input where Enter sends the form. */
 const SENDS = ["text", "number", "email", "url", "password", "search", "tel", "date"];
@@ -24,7 +37,19 @@ const shows = (field: Field, values: Values): boolean => {
 	return true;
 };
 
-function One({ field, set, send }: { field: Field; set: (value: unknown) => void; send: Send }) {
+function One({
+	field,
+	set,
+	send,
+	values,
+	put,
+}: {
+	field: Field;
+	set: (value: unknown) => void;
+	send: Send;
+	values: Values;
+	put: (field: string, value: unknown) => void;
+}) {
 	const { label, hint } = said(field.label, field.description);
 	const description = hint || undefined;
 	switch (field.type) {
@@ -82,14 +107,34 @@ function One({ field, set, send }: { field: Field; set: (value: unknown) => void
 					onValueChange={(value) => set(value)}
 					items={field.options}
 				>
-					{field.options.map((one) => (
-						<Select.Option key={one.value} value={one.value}>
-							{one.label}
-						</Select.Option>
-					))}
+					{field.groups
+						? field.groups.map((group) => (
+								<Select.Group key={group.label}>
+									<Select.GroupLabel>{group.label}</Select.GroupLabel>
+									{choices(
+										field.options
+											.filter((one) => group.options.includes(one.value))
+											.map((one) => ({ ...one, label: one.label.replace(`${group.label}: `, "") })),
+									)}
+								</Select.Group>
+							))
+						: choices(field.options)}
 				</Select>
 			);
 		case "checkbox":
+			if (field.places)
+				return (
+					<Places
+						label={label}
+						description={description}
+						options={field.places}
+						bound={field.bound}
+						picked={(values[field.action_id] as string[] | undefined) ?? []}
+						network={field.bound && values[field.bound.field]}
+						set={set}
+						setNetwork={(value) => field.bound && put(field.bound.field, value)}
+					/>
+				);
 			return <Boxes field={field} label={label} description={description} set={set} />;
 		case "toggle":
 			return <Toggle field={field} label={label} description={description} set={set} />;
@@ -97,6 +142,13 @@ function One({ field, set, send }: { field: Field; set: (value: unknown) => void
 	// What Kumo's fields don't cover here, such as a key that is never shown again, EmDash draws.
 	return <>{renderElement(field, send, (_, value) => set(value))}</>;
 }
+
+const choices = (options: { value: string; label: string }[]) =>
+	options.map((one) => (
+		<Select.Option key={one.value} value={one.value}>
+			{one.label}
+		</Select.Option>
+	));
 
 type Drawn<T> = { field: T; label: string; description?: string; set: (value: unknown) => void };
 
@@ -180,7 +232,8 @@ export function Form({ block, send, main }: { block: FormBlock; send: Send; main
 
 	// A few choices over what a screen shows, such as a report's days, stand in one row with their button.
 	const row = !main && all.length <= 4 && !all.some(wide);
-	const groups = grouped(all.filter((one) => shows(one, values)));
+	const put = (field: string, value: unknown) => setValues((old) => ({ ...old, [field]: value }));
+	const groups = grouped(all.filter((one) => !one.within && shows(one, values)));
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset in a fieldset reads its name twice, and the parts below are fieldsets.
 		<div
@@ -195,7 +248,7 @@ export function Form({ block, send, main }: { block: FormBlock; send: Send; main
 			{groups.map((group, at) => {
 				const fields = group.fields.map((field) => (
 					<div key={field.action_id} className="flight-field" data-wide={wide(field) || undefined} data-kind={field.type}>
-						<One field={field} send={send} set={(value) => setValues((old) => ({ ...old, [field.action_id]: value }))} />
+						<One field={field} send={send} set={(value) => put(field.action_id, value)} values={values} put={put} />
 					</div>
 				));
 				if (group.title && group.fields.some((one) => one.folds)) {

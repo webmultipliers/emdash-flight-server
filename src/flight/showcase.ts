@@ -14,7 +14,7 @@ import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
 import { ready } from "./schema.ts";
 import { speaking } from "./speaking.ts";
-import { type Actor, type Order, Problem, type Records, siteOf } from "./store.ts";
+import { type Actor, type Order, Problem, type Records, sayOn, siteOf, spotIn } from "./store.ts";
 import { addDays, dayIn, span, written } from "./time.ts";
 import { t } from "./words.ts";
 
@@ -68,12 +68,12 @@ export function writeShown(order: Order, all: Records, audited: Audited[], serve
 			if (daysOn(one.weekdays, day, day) > 0) booked.add(day);
 	}
 	return {
-		site: siteOf(order, all)?.name ?? "",
+		site: sayOn(order, all),
 		days: span(order.starts, order.ends),
 		ran: served.length,
 		of: new Set([...booked, ...served]).size,
 		spots: audited.map((one) => ({
-			spot: all.placements.find((each) => each.id === one.placement)?.name ?? t`A spot`,
+			spot: spotIn(one.placement, all) ?? t`A spot`,
 			sold: saySold(one),
 			part: sayDue(one),
 			got: sayGot(one),

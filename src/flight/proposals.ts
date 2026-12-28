@@ -13,14 +13,15 @@ import { lapsed, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { pagesFor, sayShare } from "./past.ts";
 import { isRising, quote, sayQuote } from "./pricing.ts";
+import { isWide, sayNames, sayWhere, sitesOn } from "./reach.ts";
 import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import { speak, speaking } from "./speaking.ts";
-import { shopOf } from "./sponsor.ts";
+import { shopOf, sitesFrom } from "./sponsor.ts";
 import { esc, page, paragraphs, say } from "./shell.ts";
-import { type Actor, lately, type Order, type Package, Problem, type Records, sayLately, siteOf, type Values } from "./store.ts";
+import { type Actor, lately, type Order, type Package, Problem, type Records, sayLately, sayOn, siteOf, type Values } from "./store.ts";
 import { addDays, dayIn, isDay, span, written } from "./time.ts";
 import { t, told } from "./words.ts";
 
@@ -83,7 +84,7 @@ export const stateOf = (one: Pick<Proposal, "key" | "ends">, today: string): "Op
 export const isOffered = (order: Order, all: Pick<Records, "flights" | "mentions">): boolean =>
 	order.status === "draft" && order.kind !== "house" && Object.values(soldIn(order, all)).some((some) => some.length > 0);
 
-type Offer = Pick<Words, "lines" | "price" | "steps" | "past" | "holds"> & { site: Site; warns: string };
+type Offer = Pick<Words, "lines" | "price" | "steps" | "past" | "holds"> & { site: Site; named: string; warns: string };
 
 /** What a package comes to from some first day on. */
 async function fromPackage(db: D1Database, one: Package, site: Site, given: Record<string, string>, past: boolean, now: number): Promise<Offer> {
@@ -102,20 +103,24 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 	const total = own ?? priced?.total ?? null;
 	const placed = one.placements === "" ? "" : addDays(starts, one.days - 1);
 	const ids = parts(one.placements);
-	const did = past && placed ? await lately(db, today, site.id, pagesFor([{ pages: pages.join(), choose: 0 }])) : new Map();
+	const did = past && placed ? await lately(db, today, isWide(one, spots) ? 0 : site.id, pagesFor([{ pages: pages.join(), choose: 0 }])) : new Map();
 	const { formats, sizes } = kindsOf(one, spots);
+	const sites = sitesFrom(site, spots);
 	const free = open(one, pages).some((each) => each.starts <= starts && starts <= each.ends);
 	return {
 		site,
+		named: isWide(one, spots) ? sayNames(sitesOn(ids.map(Number), spots, sites).map((each) => each.name)) : site.name,
 		lines: [
 			[t`Package`, one.name],
 			[t`What it is`, one.about],
 			[
 				t`Where`,
-				spots
-					.filter((spot) => ids.includes(String(spot.id)))
-					.map((spot) => spot.name)
-					.join(", "),
+				[
+					sayWhere(ids, spots, sites, site.id).replaceAll("; ", "\n"),
+					one.network ? t`This is the entire network today. Websites that are added while your ad runs are included` : "",
+				]
+					.filter(Boolean)
+					.join("\n"),
 			],
 			[t`Pages`, placed && (pages.map((key) => site.pages.find((each) => each.key === key)?.name ?? key).join(", ") || t`Every page`)],
 			[t`Share`, placed && part(one.voice, one.whole === 1)],
@@ -155,6 +160,7 @@ async function fromOrder(db: D1Database, order: Order, all: Records, past: boole
 	const did = past && flights.length > 0 ? await lately(db, today) : new Map();
 	return {
 		site,
+		named: sayOn(order, all),
 		lines: orderLines(order, all),
 		price: orderPrice(order),
 		steps: [],
@@ -197,11 +203,11 @@ export async function propose(db: D1Database, view: Source, id: number, values: 
 		if (!one || !site) throw new Problem("That package is gone.");
 		return fromPackage(db, one, site, { starts: text("starts"), page: text("page"), price: text("price") }, past, now);
 	};
-	const { site, warns, lines, ...rest } = await speaking(its, offer);
+	const { site, named, warns, lines, ...rest } = await speaking(its, offer);
 	const today = dayIn(now, site.time_zone);
 	const ends = text("ends");
 	if (!isDay(ends) || ends < today || ends > addDays(today, AHEAD)) throw new Problem("Choose until when it holds, from today to a year from now.");
-	const words: Words = { site: site.name, note, lines: lines.filter(([, said]) => said !== ""), ...rest, reply_to: site.reply_to, terms: site.terms };
+	const words: Words = { site: named, note, lines: lines.filter(([, said]) => said !== ""), ...rest, reply_to: site.reply_to, terms: site.terms };
 	await db.batch([
 		db
 			.prepare(`INSERT INTO proposals (site_id, ${COLUMN[view]}, key, sponsor, price, ends, words, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)

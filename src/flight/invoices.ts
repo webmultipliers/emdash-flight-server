@@ -23,7 +23,7 @@ import { within } from "./scope.ts";
 import { PAPER, type Site, type SiteRow, toSite } from "./sites.ts";
 import { speak, speaking } from "./speaking.ts";
 import { esc, page, say } from "./shell.ts";
-import { type Actor, type Order, Outdated, Problem, siteOf, type Values } from "./store.ts";
+import { type Actor, type Order, Outdated, Problem, sayOn, siteOf, type Values } from "./store.ts";
 import { dayIn, isDay, span, written } from "./time.ts";
 import { t } from "./words.ts";
 
@@ -233,8 +233,8 @@ export async function writeInvoice(db: D1Database, id: number, values: Values, a
 		(): Words => ({
 			from: site.business,
 			to: sponsor.billing || sponsor.name,
-			site: site.name,
-			about: t`Advertising on ${site.name}, ${span(order.starts, order.ends)}${amount < (order.amount ?? 0) ? t`: ${priceIn(amount, order.currency)} of ${priceIn(order.amount ?? 0, order.currency)}` : ""}`,
+			site: sayOn(order, all),
+			about: t`Advertising on ${sayOn(order, all)}, ${span(order.starts, order.ends)}${amount < (order.amount ?? 0) ? t`: ${priceIn(amount, order.currency)} of ${priceIn(order.amount ?? 0, order.currency)}` : ""}`,
 			// All of them on every invoice, with the tax in their prices: payments aren't tied to a line.
 			lines: orderLines(order, all, { taxed: tax > 0 ? t` with tax` : "" }).filter(([name]) => ![t`Dates`, t`Payment`, t`Renewing`].includes(name)),
 			tax: tax > 0 ? short(values, "tax_label", "the name of the tax") || site.tax_label || t`Tax` : "",

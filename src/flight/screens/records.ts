@@ -44,6 +44,8 @@ import { ENOUGH, inAll, sayPart } from "../traffic.ts";
 import { isTopic } from "../topics.ts";
 import { type AdDid, percent, rates, sayMail } from "../report.ts";
 import { REPORTED_DAYS, sayReported } from "../reports.ts";
+import type { Joining } from "../network.ts";
+import { soldOn } from "../reach.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
@@ -672,6 +674,56 @@ function unsold(one: Placement, stood: Stood[]): Block[] {
 		),
 	];
 }
+
+/** What an order's flights got on each website, where they are on several. */
+function bySite(order: Order, all: Records): Block[] {
+	const its = all.flights.filter((one) => one.order_id === order.id);
+	const on = [...Map.groupBy(its, (one) => all.placements.find((each) => each.id === one.placement_id)?.site_id ?? 0)];
+	if (on.length < 2) return [];
+	const total = (some: Flight[], what: "served" | "seen" | "clicks") => some.reduce((so, one) => so + one[what], 0);
+	return [
+		heading("By website"),
+		table(
+			[
+				{ key: "site", label: "Website" },
+				{ key: "flights", label: "Flights", format: "number" },
+				{ key: "served", label: "Served", format: "number" },
+				{ key: "seen", label: "Seen", format: "number" },
+				{ key: "clicks", label: "Clicks", format: "number" },
+			],
+			on.map(([id, some]) => ({
+				site: all.sites.find((one) => one.id === id)?.name ?? "One you don’t work on",
+				flights: some.length,
+				...{ served: total(some, "served"), seen: total(some, "seen"), clicks: total(some, "clicks") },
+			})),
+			"",
+		),
+	];
+}
+
+/** Where an order for the entire network goes next, and where it can't. */
+const spreading = (left: Joining[], all: Records): Block[] => [
+	heading("Your entire network"),
+	{
+		type: "context",
+		text: "A placement that joins your network while this order runs gets its ads too, within the hour. The sponsor pays nothing more for it. To keep the order out of one, turn that flight off or delete it.",
+	},
+	...(left.length > 0
+		? [
+				table(
+					[
+						{ key: "placement", label: "Not there yet" },
+						{ key: "why", label: "Why", long: true },
+					],
+					left.map(({ placement, why }) => ({
+						placement: named(all).placement(placement),
+						why: why || "It joined just now.",
+					})),
+					"",
+				),
+			]
+		: []),
+];
 
 /** What a placement did lately, beside the usual one of its site, and what the packages with it sell of that. */
 function lateness(one: Placement, all: Records, did: Map<number, Lately>, day: string): Block[] {
@@ -1732,6 +1784,8 @@ function tabbed(
 								today,
 								details.clicked,
 							),
+							...bySite(order, all),
+							...(details.joining ? spreading(details.joining, all) : []),
 							...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
 							...cameHere(details.came ?? [], "What came of the clicks"),
 							...renewing(order, all, given, day),
@@ -1904,11 +1958,7 @@ function tabbed(
 						label: "For sponsors",
 						blocks: [
 							heading("Packages", go("Add a package", { view: "packages", id: "new" })),
-							packageTable(
-								all.packages.filter((each) => each.site_id === id),
-								all,
-								today,
-							),
+							packageTable(soldOn(all, id), all, today),
 							{
 								type: "section",
 								text:
@@ -2092,7 +2142,7 @@ export function record(
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const missing = creative?.format === "html" && details.code ? codeNotes(details.code.html) : [];
-	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, day) : [];
+	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, day, all.sites) : [];
 
 	const put = isArchivable(view)
 		? { view, on: (all[view] as { id: number; archived: number }[]).some((one) => one.id === id && one.archived === 1) }

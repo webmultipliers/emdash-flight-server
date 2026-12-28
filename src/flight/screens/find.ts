@@ -5,7 +5,7 @@ import type { Finds } from "../load.ts";
 import { STATUSES } from "../orders.ts";
 import type { Place } from "../screens.ts";
 import { ONE, type Records, type Table } from "../store.ts";
-import { named, when } from "./shared.ts";
+import { named, packageOn, when } from "./shared.ts";
 
 /** One line of what was found, and where it leads. */
 export interface Found {
@@ -43,7 +43,7 @@ export function finding(all: Records, ids: Record<Finds, number[]>): Found[] {
 		...its("creatives", all.creatives, (one) => [`#${one.id} ${name.creative(one)}`, facts("Creative", name.sponsor(one.sponsor_id))]),
 		...its("requests", all.requests, (one) => [`#${one.id} ${one.sponsored}`, facts("Request", one.package)]),
 		...its("prospects", all.prospects, (one) => [one.name, "Prospect"]),
-		...its("packages", all.packages, (one) => [one.name, facts("Package", site(one.site_id))]),
+		...its("packages", all.packages, (one) => [one.name, facts("Package", packageOn(one, all))]),
 		...its("placements", all.placements, (one) => [one.name, facts("Placement", site(one.site_id))]),
 		...its("sites", all.sites, (one) => [one.name, "Site"]),
 		...its("codes", all.codes, (one) => [one.code, facts("Discount code", site(one.site_id))]),

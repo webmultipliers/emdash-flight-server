@@ -13,7 +13,7 @@ import { ready } from "./schema.ts";
 import { where } from "./screens/shared.ts";
 import { speak } from "./speaking.ts";
 import { esc, page, say } from "./shell.ts";
-import { type Order, type Records, siteOf } from "./store.ts";
+import { type Order, type Records, sayOn, siteOf, spotIn } from "./store.ts";
 import { TOTAL } from "./sums.ts";
 import { span } from "./time.ts";
 import { locale, t, told } from "./words.ts";
@@ -49,10 +49,7 @@ export function noticeLines(order: Order, all: Records, did: Reached): NoticeLin
 	const sponsor = all.sponsors.find((one) => one.id === order.sponsor_id)?.name ?? "";
 	const flights = all.flights.filter((one) => one.order_id === order.id);
 	const aimed = flights.some(isAimed);
-	const spots = flights.map((one) => {
-		const spot = all.placements.find((each) => each.id === one.placement_id);
-		return `${spot?.name ?? t`A place`}: ${where(one, all, true)}`;
-	});
+	const spots = flights.map((one) => `${spotIn(one.placement_id, all) ?? t`A place`}: ${where(one, all, true)}`);
 	const line = (key: string, name: string, says: string, link?: string): NoticeLine => ({ key, name, says, ...(link && { link }) });
 	return [
 		line("sponsor", t`Sponsor`, [its.sponsor || sponsor, its.address, its.email].filter(Boolean).join(", ")),
@@ -110,13 +107,14 @@ export async function noticePage(request: Request, db: D1Database, key: string, 
 		const order = all?.orders[0];
 		if (!found || !all || !order) return say(404, t`There is no notice here`, t`Check that you have the whole link. The notice may have been taken down.`);
 		const site = siteOf(order, all);
+		const on = sayOn(order, all);
 		await speak(site);
 		const lines = noticeLines(order, all, found);
 		const gaps = gapsIn(order);
 		if (json)
 			return Response.json(
 				{
-					publisher: site?.name ?? "",
+					publisher: on,
 					complete: gaps.length === 0,
 					starts: order.starts,
 					ends: order.ends,
@@ -127,10 +125,10 @@ export async function noticePage(request: Request, db: D1Database, key: string, 
 		return page(
 			200,
 			t`Transparency notice of a political ad`,
-			`<header><p class="hint">${esc(site?.name ?? "")}</p><h1>${t`Transparency notice`}</h1><p>${t`This is about a political advertisement on ${esc(site?.name ?? t`this website`)}: who is behind it, what was paid for it and who gets to see it.`}</p></header>
+			`<header><p class="hint">${esc(on)}</p><h1>${t`Transparency notice`}</h1><p>${t`This is about a political advertisement on ${esc(on || t`this website`)}: who is behind it, what was paid for it and who gets to see it.`}</p></header>
 			${gaps.length > 0 ? `<p class="box">${t`Something is missing in this notice, so the ad doesn’t show.`}</p>` : ""}
 			<dl>${lines.map(({ name, says, link }) => `<dt>${esc(name)}</dt><dd>${link ? `<a href="${esc(link)}">${esc(says)}</a>` : esc(says).replaceAll("\n", "<br>")}</dd>`).join("")}</dl>
-			<p class="hint" style="margin-top:2em">${t`${esc(site?.name ?? t`The website`)} wrote this with what the sponsor told them. <a href="/notice/${esc(key)}.json">The same for programs, as JSON</a>`}</p>`,
+			<p class="hint" style="margin-top:2em">${t`${esc(on || t`The website`)} wrote this with what the sponsor told them. <a href="/notice/${esc(key)}.json">The same for programs, as JSON</a>`}</p>`,
 			site,
 		);
 	} catch (error) {

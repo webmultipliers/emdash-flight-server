@@ -54,6 +54,7 @@ import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
 import { enlist, touch } from "./prospects.ts";
 import { isSource, propose, proposalsFrom, proposalsOn, setProposal } from "./proposals.ts";
+import { joiningOf } from "./network.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
@@ -1103,6 +1104,8 @@ export function createPlugin() {
 					const owner = sponsor?.id ?? (one?.view === "orders" ? all.orders.find((each) => each.id === one.id)?.sponsor_id : undefined);
 					const credits = owner && !(await reaches(db, person, "sponsors", owner)) ? await creditsOf(db, owner) : undefined;
 					const amending = links && one ? await waitingOn(db, one.id, now, sites) : undefined;
+					const joining =
+						one?.view === "orders" && !sites && all.orders.some((each) => each.id === one.id && each.network) ? await joiningOf(db, one.id, now) : undefined;
 					const attempts = one?.view === "orders" ? await attemptsOf(db, one.id) : undefined;
 					const stripe = one?.view === "orders" || view === "connections" ? await payAccount(db) : undefined;
 					const did = ["placements", "packages", "sites", "overview"].includes(view)
@@ -1189,6 +1192,7 @@ export function createPlugin() {
 							written,
 							papers,
 							amending,
+							joining,
 							payments: paid,
 							credits,
 							attempts,

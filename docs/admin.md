@@ -38,7 +38,7 @@ Everything between a first word and a paid booking.
 - **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Accounts**: one [sign-in](bookings.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
-- **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
+- **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once, and be [on several websites or the entire network](network.md#sell-a-package-for-several-websites).
 - **Discount codes**: [words that take something off a price](selling.md#give-someone-a-discount-code), for a partner or a season.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
 - **Templates**: what the next package, ad, terms or email can [start from](#templates).
@@ -98,7 +98,7 @@ For a sponsor who called or wrote to you, or for an ad of your own.
 
 ### A text ad, in one go
 
-On the Overview, open **Book it all in one form**. Write the ad, tick its placements, choose its days and press **Book**. This makes the sponsor, the ad, the order and a flight in each placement. The order is **Authorized** right away, so the ad runs from its first day, today if you leave that as it is. The form lists only placements that take text ads.
+On the Overview, open **Book it all in one form**. Write the ad, tick its placements or choose **The entire network**, choose its days and press **Book**. This makes the sponsor, the ad, the order and a flight in each placement. The order is **Authorized** right away, so the ad runs from its first day, today if you leave that as it is. The form lists only placements that take text ads.
 
 ### Any other kind of ad, step by step
 
@@ -209,7 +209,7 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
 2. Back under **People**, choose their job and their sites.
 
-Until you choose a job, they see nothing. They never see anything of a site they don't work on. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, AI apps' access and People stay with administrators.
+Until you choose a job, they see nothing. They never see anything of a site they don't work on. An order that is on other sites too can only be changed by someone who works on all of them. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, AI apps' access and People stay with administrators.
 
 ## What next
 

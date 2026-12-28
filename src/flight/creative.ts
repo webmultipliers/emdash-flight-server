@@ -90,7 +90,7 @@ export function bannerSize({ img_width: width, img_height: height }: Pick<Ad, "i
 }
 
 /** The size of slot an ad needs, of the ones a placement has, or empty when it needs none. */
-export const slotSize = (ad: Ad, sizes: string[]): string =>
+export const slotSize = (ad: Pick<Ad, "format" | "img_width" | "img_height" | "size">, sizes: string[]): string =>
 	formatOf(ad.format).picture === "sized" ? bannerSize(ad, sizes) : ad.format === "html" && sizes.includes(ad.size ?? "") ? (ad.size ?? "") : "";
 
 /** Whether an ad goes only where there is room for its size. */

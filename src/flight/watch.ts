@@ -17,7 +17,7 @@ import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
 import { takeSight, type Unseen } from "./sight.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
-import { type Creative, type Flight, type Order, type Placement, type Records, type Mention, RUNNING, siteOf, type Sponsor, standing } from "./store.ts";
+import { type Creative, type Flight, type Order, type Placement, type Records, type Mention, RUNNING, sayOn, siteOf, type Sponsor, standing } from "./store.ts";
 import { addDays, dayIn, written } from "./time.ts";
 import { shopOf } from "./sponsor.ts";
 import { lookAgain, sitesWaiting } from "./waiting.ts";
@@ -209,12 +209,12 @@ async function problems(
 		if (until !== "" && today > until)
 			found.set(`kept:${order.id}:${order.ends}`, {
 				subject: `${sponsor(order)}’s time to renew first is over`,
-				text: `The days after order #${order.id} on ${site.name} were kept for them until ${until}, and they didn’t renew. Others can have those days now. It ends on ${order.ends}, and you can still renew it on its screen under Orders if the days are free.`,
+				text: `The days after order #${order.id} on ${sayOn(order, all)} were kept for them until ${until}, and they didn’t renew. Others can have those days now. It ends on ${order.ends}, and you can still renew it on its screen under Orders if the days are free.`,
 			});
 		if (!endsSoon(order, today)) continue;
 		found.set(`ending:${order.id}:${order.ends}`, {
 			subject: `${sponsor(order)}’s order ends on ${order.ends}`,
-			text: `Order #${order.id} on ${site.name} ends on ${order.ends}. If they want to go on, its screen under Orders renews it in one step.${until !== "" && canRenew(order, today) ? ` Ask them now: the days after it are kept for them until ${until}. Then others can have them, and you get one more email.` : ""}`,
+			text: `Order #${order.id} on ${sayOn(order, all)} ends on ${order.ends}. If they want to go on, its screen under Orders renews it in one step.${until !== "" && canRenew(order, today) ? ` Ask them now: the days after it are kept for them until ${until}. Then others can have them, and you get one more email.` : ""}`,
 		});
 	}
 	return { found, live };

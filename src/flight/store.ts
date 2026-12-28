@@ -45,10 +45,11 @@ import { movedIn, PRICES_MOVED } from "./moved.ts";
 import { newKey } from "./links.ts";
 import { noticeProblems, readNotice } from "./political.ts";
 import { AIMS, type Aims, CLOCKS, DATA, DEVICES, isPageKey, opens, parts, readHours, readPages, SOURCES, WEEKDAYS, writePages } from "./pages.ts";
+import { inNetwork, NETWORK_KINDS, networkOf, sayNames, soldOn } from "./reach.ts";
 import { readPlaces } from "./regions.ts";
 import { readLanguages } from "./languages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
-import { isShared, within } from "./scope.ts";
+import { isMadeFor, within } from "./scope.ts";
 import { nameKey } from "./same.ts";
 import { dated, type Part as PagePart, partsOn } from "./traffic.ts";
 import { NEW_KEY, ready } from "./schema.ts";
@@ -84,6 +85,9 @@ export type Table = "sites" | "placements" | "packages" | "codes" | "prospects" 
 
 /** Why a sponsor can't be booked by someone who can't see them. */
 export const ELSEWHERE = "A sponsor with that name belongs to a site you don’t work on. Ask an administrator to book this.";
+
+/** Why someone who works on some sites can't sell all of them. */
+export const ALL_SITES = "The entire network has sites you don’t work on. Ask an administrator to do this.";
 
 /** What one of each is called, in the change log and on the screens. */
 export const ONE: Record<Table, string> = {
@@ -122,18 +126,22 @@ export interface Placement {
 	consent: number;
 	/** Whether a film may begin by itself here, without sound. */
 	autoplay?: number;
+	/** Whether it is a part of the network, for what is sold on all of it (reach.ts). */
+	network: number;
 	enabled: number;
 }
 
-/** Something a site sells on its page for sponsors: some placements for some days, a post, or both. */
+/** Something sites sell on their pages for sponsors: some placements for some days, a post, or both. */
 export interface Package {
 	id: number;
-	/** The site of all of it. */
+	/** The site it is kept with: whose discount codes, waiting list and staff it has, and where its post or episode is out. Its placements can be on any. */
 	site_id: number;
 	name: string;
 	about: string;
-	/** Their IDs, comma-separated. */
+	/** Their IDs, comma-separated. For the entire network, the ones that are in it now (PACKAGES in reach.ts). */
 	placements: string;
+	/** The kind of ad it sells on the entire network, or empty where it has placements of its own. */
+	network: string;
 	/** The pages its flights are for, comma-separated. Empty is every page. */
 	pages: string;
 	/** Whether the sponsor picks one of those pages. */
@@ -262,6 +270,8 @@ export interface SponsorRequest {
 	/** The package's name, placements, days and price, as they were then. */
 	package: string;
 	placements: string;
+	/** Whether it is for the entire network, websites added later included. */
+	network: number;
 	pages: string;
 	voice: number;
 	whole: number;
@@ -449,6 +459,9 @@ export interface Order extends Labeled {
 	political: number;
 	notice: string;
 	notice_key: string;
+	/** Whether it is for the entire network, so that a placement that joins that gets it too, and the placements it was put in so far, comma-separated (network.ts). */
+	network: number;
+	placed: string;
 	/** Whether it is put away: out of the lists, and still in the reports. */
 	archived: number;
 }
@@ -475,6 +488,8 @@ export interface Flight extends Aims {
 	price: number | null;
 	/** Empty where it is paid as its order is, or "trade" or "free" for a line of a paid order that isn't (prices.ts). */
 	pays: string;
+	/** Whether its order got it by itself, because its placement joined the network (network.ts). It was no part of what was agreed. */
+	joined: number;
 	last_day: string;
 	last_served: number;
 	served: number;
@@ -550,6 +565,27 @@ export function siteOf(order: Order, all: Records): Site | undefined {
 	const mention = first(all.mentions);
 	const site = flight ? all.placements.find((one) => one.id === flight.placement_id)?.site_id : mention?.site_id;
 	return all.sites.find((one) => one.id === site);
+}
+
+/** Every site an order is on, the one it is kept with first. */
+export function sitesOf(order: Pick<Order, "id">, all: Pick<Records, "flights" | "mentions" | "placements" | "sites">): Site[] {
+	const its = <T extends { id: number; order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id);
+	const ids = [
+		...its(all.flights).map((one) => all.placements.find((each) => each.id === one.placement_id)?.site_id),
+		...its(all.mentions).map((one) => one.site_id),
+	];
+	return [...new Set(ids)].flatMap((id) => all.sites.find((one) => one.id === id) ?? []);
+}
+
+/** The same in words, for whoever reads about the order. */
+export const sayOn = (order: Pick<Order, "id">, all: Pick<Records, "flights" | "mentions" | "placements" | "sites">): string =>
+	sayNames(sitesOf(order, all).map((one) => one.name));
+
+/** What a placement of an order is called to its sponsor, with its website in front where the order is on several. All is of that one order. */
+export function spotIn(id: number, all: Pick<Records, "placements" | "sites">): string | undefined {
+	const its = all.placements.find((one) => one.id === id);
+	const site = all.sites.length > 1 ? all.sites.find((one) => one.id === its?.site_id)?.name : undefined;
+	return its && (site ? `${site}: ${its.name}` : its.name);
 }
 
 /** Where the links of an order's sponsor lead: its site's own address, or the main one when it is for several sites. */
@@ -897,6 +933,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 		});
 	if ("autoplay" in record) values.autoplay = Boolean(record.autoplay);
 	if ("consent" in record) values.consent = Boolean(record.consent);
+	if ("network" in record && typeof record.network === "number") values.network = Boolean(record.network);
+	if ("joined" in record) values.joined = Boolean(record.joined);
 	if ("listed" in record) values.listed = Boolean(record.listed);
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("changing" in record) values.changing = Boolean(record.changing);
@@ -1088,23 +1126,43 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			thanks: thankful(values),
 			consent: values.consent === false ? 0 : 1,
 			autoplay: values.autoplay === true && !isEmail(position) ? 1 : 0,
+			network: values.network === false ? 0 : 1,
 			enabled: on(values),
 		};
 	},
 	packages(values, all, old) {
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The package needs a name.");
-		const placements = several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one));
+		const network = text(values, "network");
+		if (network !== "" && !Object.hasOwn(NETWORK_KINDS(), network)) throw new Problem("Choose the kind of ad it sells on the entire network.");
+		// One for the network keeps the placements it has now, for whoever goes back to a version that knows no network.
+		const placements =
+			network === ""
+				? several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one))
+				: networkOf(network, all.placements, all.sites)
+						.map((one) => one.id)
+						.join(",");
 		const sites = new Set(all.placements.filter((one) => parts(placements).includes(String(one.id))).map((one) => one.site_id));
 		const post = text(values, "post");
 		if (post !== "" && !Object.hasOwn(POSTS, post)) throw new Problem("Choose a sponsored post, a podcast episode or neither.");
 		if (post !== "" && sites.size === 0)
 			sites.add(all.sites.length === 1 ? all.sites[0].id : chosen(all.sites, values, "site_id", "the site of its post or episode").id);
-		if (sites.size === 0) throw new Problem("Choose at least one placement, or a post.");
-		if (sites.size > 1) throw new Problem("Choose placements of one site. Another site needs a package of its own.");
+		if (sites.size === 0)
+			throw new Problem(
+				network === ""
+					? "Choose at least one placement, or a post."
+					: `No placement of the network takes ${inWords(network)}s yet. Add one first, or turn one on.`,
+			);
 		const days = Number(values.days);
 		if (!Number.isInteger(days) || days < 1 || days > 366) throw new Problem("The days must be a whole number from 1 to 366.");
-		const site = [...sites][0];
+		const wide = network !== "" || sites.size > 1;
+		// Its own site stays while it is one of them. Whoever makes one for several says which it is, or it is the first.
+		const wanted = [text(values, "site_id") ? Number(values.site_id) : 0, old?.site_id ?? 0].find((one) =>
+			network === "" ? sites.has(one) : all.sites.some((each) => each.id === one),
+		);
+		const site = wanted ?? [...sites][0];
+		if (wide && (text(values, "pages") !== "" || (Array.isArray(values.pages) && values.pages.length > 0) || values.choose === true))
+			throw new Problem("Pages are one website’s own, so a package for several websites is for every page. Leave its pages out, or make one for each website.");
 		const its = [...(all.sites.find((one) => one.id === site)?.pages ?? []).map((page) => page.key), ...parts(old?.pages ?? "")];
 		const pages = several(values, "pages", isPageKey);
 		const odd = parts(pages).find((key) => !its.includes(key));
@@ -1128,6 +1186,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			name,
 			about: text(values, "about"),
 			placements,
+			network,
 			pages,
 			choose: Number(choose),
 			voice: voice(values),
@@ -1180,7 +1239,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const website = text(values, "website");
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
 		const pack = Number(values.package_id) || 0;
-		if (pack !== 0 && !all.packages.some((one) => one.id === pack && one.site_id === site)) throw new Problem("Choose a package of the same site.");
+		if (pack !== 0 && !soldOn(all, site).some((one) => one.id === pack)) throw new Problem("Choose a package that is sold on the same site.");
 		const [starts, touched, next] = ["starts", "touched", "next"].map((one) => text(values, one));
 		if ([starts, touched, next].some((one) => one !== "" && !isDay(one))) throw new Problem("Write each day like 2027-03-01, or leave it empty.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
@@ -1347,6 +1406,17 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			...notice,
 			// Its address stays the same for as long as the order is there.
 			notice_key: old?.notice_key || (political ? newKey() : ""),
+			network: values.network === true ? 1 : 0,
+			// From the day someone says so on, it goes where the network grows. What was there before is theirs to add.
+			placed:
+				values.network !== true
+					? ""
+					: old?.network
+						? old.placed
+						: all.placements
+								.filter((one) => inNetwork(one) && all.sites.some((site) => site.id === one.site_id && site.enabled))
+								.map((one) => one.id)
+								.join(","),
 			...labeled(values),
 		};
 	},
@@ -1369,6 +1439,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			...linePrice(values, order, old),
 			...term(values),
 			enabled: on(values),
+			joined: values.joined === true ? 1 : 0,
 			...rules(values),
 		};
 	},
@@ -1592,7 +1663,12 @@ function difference(old: Row, row: Row): string {
 	return (
 		Object.keys(row)
 			// An image's size changes with the image, and what an ad needs consent for with its code.
-			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && !["needs", "film_size", "seconds", "notice_key", "name_key"].includes(name))
+			.filter(
+				(name) =>
+					row[name] !== old[name] &&
+					!name.startsWith("img_") &&
+					!["needs", "film_size", "seconds", "notice_key", "name_key", "placed", "joined"].includes(name),
+			)
 			.map((name) => {
 				// Somebody who never asked to be here is in no log.
 				if ("touched" in row) return `the ${{ contact: "contacts", pitch: "pitch" }[name] ?? LABELS[name] ?? name}`;
@@ -1634,6 +1710,16 @@ function difference(old: Row, row: Row): string {
 				if (name === "wide") return row.wide ? "also takes from posts and episodes" : "takes only from ad space where that has its own price";
 				if (name === "changing") return row.changing ? "sponsors can ask to change a booking" : "sponsors can no longer ask to change a booking";
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
+				if (name === "network" && "days" in old)
+					return row.network ? `the entire network, for ${inWords(String(row.network))}s` : "placements of its own in place of the entire network";
+				if (name === "network")
+					return "formats" in old
+						? row.network
+							? "a part of the network"
+							: "no longer a part of the network"
+						: row.network
+							? "also on placements that join the network"
+							: "no longer on placements that join the network";
 				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
 				if (name === "prepaid") return row.prepaid ? "goes live once it is paid" : "no longer goes live by being paid";
 				if (name === "deposit") return row.deposit ? "its first part is enough to go live" : "goes live only once all of it is paid";
@@ -1715,7 +1801,9 @@ async function saving(
 		all,
 		old,
 	);
-	if (id === null && actor.sites && isShared(table)) row.made_for = actor.sites[0];
+	if (id === null && actor.sites && isMadeFor(table)) row.made_for = actor.sites[0];
+	if (actor.sites && (table === "packages" || table === "orders") && row.network && !(old as { network?: unknown } | undefined)?.network)
+		throw new Problem(ALL_SITES);
 	if (id === null && table === "prospects") row.at = now;
 	if (table === "sites")
 		row.pages = JSON.stringify(dated(JSON.parse(String(row.pages)), (old as unknown as Site | undefined)?.pages ?? [], dayIn(now, String(row.time_zone))));
@@ -1928,7 +2016,7 @@ const USED: Record<Table, string[]> = {
 	placements: [
 		"flights WHERE placement_id = ?1",
 		"totals WHERE placement_id = ?1",
-		"packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+		"packages WHERE network = '' AND ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 		"shares WHERE record = 'placement' AND record_id = ?1",
 	],
 	// A request keeps what its package was.
@@ -2152,6 +2240,10 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 
 /** What a request can bring to a booking besides its ad: a post or an episode, and what each part costs. */
 export interface Extra {
+	/** The site it was asked for on. Its placements come first, so the booking is kept with it. */
+	site?: number;
+	/** Whether it is for the entire network, and goes on websites that are added later too. */
+	network?: boolean;
 	post?: { kind: string; site: number; name: string; day: string; link: string };
 	prices?: { ads: number; post: number } | null;
 }
@@ -2190,7 +2282,7 @@ export async function book(
 	also: D1PreparedStatement[] = [],
 	/** More sizes of its banner. Each becomes an ad of its own, in the flights whose placement takes it. */
 	sizes: { img: string; img_width: number; img_height: number }[] = [],
-	{ post, prices }: Extra = {},
+	{ post, prices, site = 0, network = values.network === true }: Extra = {},
 ): Promise<{ id: number; again: boolean }> {
 	const all = await load(db, { now, sites: actor.sites, ids: naming(values) });
 	const name = text(values, "booking");
@@ -2213,7 +2305,7 @@ export async function book(
 	}
 	const kind = text(values, "kind");
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
-	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
+	const ids = new Set(Array.isArray(values.placements) && values.network !== true ? values.placements.map(Number) : []);
 	const days = term(values);
 	const { starts } = days;
 	const { ends } = days;
@@ -2221,7 +2313,17 @@ export async function book(
 	const { amount, currency } = price(values);
 	const until = holdEnd(values);
 	const [part, sold, count, aimed, tier] = [share(values), voice(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
-	const placements = all.placements.filter((one) => ids.has(one.id));
+	if (network && actor.sites) throw new Problem(ALL_SITES);
+	// The whole network is every placement of it that has room for the ad. A request says which those were.
+	const room = creative ?? {
+		format: text(values, "format") || "text",
+		img_width: Number(values.img_width) || 0,
+		img_height: Number(values.img_height) || 0,
+		size: "",
+	};
+	if (network && ids.size === 0) for (const one of networkOf(room.format, all.placements, all.sites)) if (roomProblems(room, one).length === 0) ids.add(one.id);
+	if (network && ids.size === 0) throw new Problem(`No placement of the network has room for this ${inWords(room.format)}.`);
+	const placements = all.placements.filter((one) => ids.has(one.id)).sort((a, b) => Number(b.site_id === site) - Number(a.site_id === site));
 	if (placements.length < ids.size || (placements.length === 0 && !post)) throw new Problem("Choose at least one placement.");
 
 	const ad = { format: text(values, "format") || "text", img: text(values, "img") };
@@ -2271,7 +2373,7 @@ export async function book(
 					)),
 			db
 				.prepare(
-					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole, prepaid, renew_days) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole, prepaid, renew_days, network, placed) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				)
 				.bind(
 					sponsor,
@@ -2286,6 +2388,8 @@ export async function book(
 					values.whole === true ? 1 : 0,
 					values.prepaid === true ? 1 : 0,
 					renewDays(values),
+					network ? 1 : 0,
+					network ? placements.map((one) => one.id).join(",") : "",
 				),
 			...placements.map((placement, at) => {
 				const [first, ...rest] = adsFor(placement);
@@ -2468,8 +2572,11 @@ export interface Standing {
 export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
 
 /** What keeps one ad out of a placement. */
-function adProblems(creative: Creative, placement: Placement): string[] {
-	const problems = creativeProblems(creative);
+const adProblems = (creative: Creative, placement: Placement): string[] => [...creativeProblems(creative), ...roomProblems(creative, placement)];
+
+/** Why a placement has no room for a kind of ad, or for one of its size. */
+export function roomProblems(creative: Pick<Creative, "format" | "img_width" | "img_height" | "size">, placement: Placement): string[] {
+	const problems: string[] = [];
 	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${inWords(creative.format).replace(/s?$/, "s")}.`);
 	else if (creative.format === "banner" && creative.img_width && slotSize(creative, parts(placement.sizes)) === "")
 		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);

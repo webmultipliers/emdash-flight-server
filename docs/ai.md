@@ -72,7 +72,7 @@ Add your own rules at its end, such as who gets a discount and what your reports
 
 - **Read** what every screen says: records, reports, what is free, where each deal stands, what an ad still needs, what was changed and by whom, how the server is, and these guides.
 - **Find out why** an ad does or doesn't show, how a past day would have been split with another booking, and what is wrong with the script on a page.
-- **Sell.** Work out what a package costs, book it as a draft, answer requests and the waiting list, write proposals, ask for an order to be accepted, follow prospects, and renew.
+- **Sell.** Work out what a package costs, on one website or the entire network, book it as a draft, answer requests and the waiting list, write proposals, ask for an order to be accepted, follow prospects, and renew.
 - **Look after ads.** Change them, give an HTML ad its files, check their links, write to a sponsor under an ad, move a booking, and pause one order or a hundred.
 - **Keep the money.** Record payments, split a price into parts, give and use credit, write invoices and credit notes, and make the files for your accounting.
 - **Set up.** Add placements and packages, get the code for your website, make an "Advertise here" ad, keep templates, bring records from another ad server, and connect other tools.

@@ -21,6 +21,7 @@ import { KINDS, owing, priceIn, STATUSES } from "./orders.ts";
 import { parts } from "./pages.ts";
 import type { View } from "./places.ts";
 import { leftOut, NOTE, sum } from "./report.ts";
+import { soldOn } from "./reach.ts";
 import { packageProblems } from "./requests.ts";
 import { sells, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
@@ -469,7 +470,7 @@ function selling({ all, server, person, now }: Now): string {
 	return `<p>Sponsors can see what you offer and ask for it by themselves. This server’s own address is the media kit: whoever opens it without signing in sees your packages, what your placements did lately, and can try an ad in place. <a href="/media-kit">See it as a visitor</a></p>
 		${all.sites
 			.map((site) => {
-				const its = all.packages.filter((one) => one.site_id === site.id);
+				const its = soldOn(all, site.id);
 				const on = site.enabled && site.selling;
 				return `<section id="${esc(site.key)}">${named(site, all)}
 					<p>${on ? "Its media kit is open. Link to it from the website:" : `Its media kit is closed: visitors don’t see ${esc(site.name)} here at all. To open it, turn on <strong>Page for sponsors</strong> on the site’s screen.`}</p>
@@ -479,7 +480,7 @@ function selling({ all, server, person, now }: Now): string {
 							? "<p>It has no package yet. A package says what a sponsor gets, for how many days, at what price.</p>"
 							: `<ul>${its
 									.map((one) => {
-										const problems = packageProblems(one, all.placements, dayIn(now, site.time_zone));
+										const problems = packageProblems(one, all.placements, dayIn(now, site.time_zone), all.sites);
 										return `<li><strong>${to("packages", one.name, one.id)}</strong>, ${esc(asking(one))}. ${!one.enabled ? "It is off." : problems.length > 0 ? `<b>Sponsors can’t see it:</b> ${esc(problems.join(" "))}` : one.history ? "The kit says what its placements did lately." : "The kit doesn’t say what its placements did. You can turn that on in the package."}</li>`;
 									})
 									.join("")}</ul>`

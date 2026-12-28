@@ -9,12 +9,13 @@ import script from "./client/kit.js?raw";
 import { FORMATS, LIMITS, SHAPE } from "./creative.ts";
 import { parts } from "./pages.ts";
 import { MOST_PICTURE } from "./pictures.ts";
+import { isWide, sayWide } from "./reach.ts";
 import { NOTE } from "./report.ts";
 import { isPost, kindsOf, LEAST, saySizes } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { answering } from "./speaking.ts";
-import { asking, inviting, KINDS, pageNames, type Shop, shopOf, telling } from "./sponsor.ts";
+import { asking, capital, inviting, KINDS, pageNames, type Shop, shopOf, sitesFrom, telling } from "./sponsor.ts";
 import { esc, page, paragraphs } from "./shell.ts";
 import type { Person } from "./staff.ts";
 import { LATELY, type Package } from "./store.ts";
@@ -88,10 +89,11 @@ function kit(shop: Shop): string {
 		${knowing(shop)}`;
 }
 
-/** What the placements of the packages that say so did lately, together. */
-function numbers({ sold, did, today }: Shop): string {
+/** What the placements of the packages that say so did lately, together. A package that is on other websites too counts for what it has here. */
+function numbers({ site, spots, sold, did, today }: Shop): string {
 	const shown = sold.filter((one) => one.history);
-	const some = [...new Set(shown.flatMap((one) => parts(one.placements).map(Number)))].flatMap((id) => did.get(id) ?? []);
+	const here = new Set(spots.filter((one) => one.site_id === site.id).map((one) => one.id));
+	const some = [...new Set(shown.flatMap((one) => parts(one.placements).map(Number)))].filter((id) => here.has(id)).flatMap((id) => did.get(id) ?? []);
 	if (some.length === 0) return "";
 	const all = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0);
 	const days = Array.from({ length: LATELY }, (_, at) => addDays(today, at - LATELY + 1)).map((day) => ({
@@ -135,6 +137,7 @@ function trying({ site, spots, sold: all }: Shop): string {
 	const pictures = offered.some((format) => format !== "text");
 	const first = kinds.get(sold[0].id)?.formats[0] ?? "text";
 	const where = (one: Package) => {
+		if (isWide(one, spots)) return capital(sayWide(one, spots, sitesFrom(site, spots)));
 		const names = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
 		return names.length > 0 ? names.join(", ") : t`A post or an episode`;
 	};

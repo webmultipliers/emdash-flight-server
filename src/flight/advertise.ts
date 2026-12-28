@@ -5,6 +5,7 @@ import { stepsOf } from "./engine.ts";
 import { coded } from "./html.ts";
 import { load } from "./load.ts";
 import { parts } from "./pages.ts";
+import { soldOn } from "./reach.ts";
 import { packageProblems } from "./requests.ts";
 import { guided, testable } from "./screens/guide.ts";
 import { esc } from "./shell.ts";
@@ -17,9 +18,7 @@ export const offerFormat = (spot: Placement): "text" | "html" | "" => (["text", 
 
 /** Whether sponsors can buy something on a site's page. */
 export const isOpen = (site: Site, all: Records, today: string): boolean =>
-	site.enabled &&
-	site.selling &&
-	all.packages.some((one) => one.site_id === site.id && one.enabled && packageProblems(one, all.placements, today).length === 0);
+	site.enabled && site.selling && soldOn(all, site.id).some((one) => one.enabled && packageProblems(one, all.placements, today, all.sites).length === 0);
 
 /** The flight in a placement that already says so, unless it is over. */
 export const offering = <T extends Flight & { state: string }>(spot: Placement, site: Site, all: Records, stood: T[]): T | undefined =>

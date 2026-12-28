@@ -53,19 +53,22 @@ export async function renew(
 	);
 	// What makes up for something is free as a whole.
 	const pays = free ? "''" : "pays";
+	// Where the lines have no prices, what the network gained since is a part of the next price like the rest. Otherwise the lines still add up without it.
+	const priced = all.flights.some((one) => one.order_id === id && one.price !== null) || all.mentions.some((one) => one.order_id === id && one.price !== null);
+	const flown = free ? "''" : priced ? "pays" : "CASE joined WHEN 1 THEN '' ELSE pays END";
 	const moved = (column: string) => `CASE ${column} WHEN '' THEN '' ELSE date(${column}, ?2) END`;
 	try {
 		await db.batch([
 			db
 				.prepare(
-					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, trade, trade_value, campaign, reports, whole, prepaid, shares, renew_days, political, notice, notice_key, labels, facts, held_until, follows, package_id)
-					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, ${moved("ends")}, ${free ? "NULL" : "amount"}, currency, ${free ? "'', NULL" : "trade, trade_value"}, campaign, reports, whole, prepaid, shares, renew_days, political, notice, CASE political WHEN 1 THEN lower(hex(randomblob(16))) ELSE '' END, labels, facts, ?3, id, package_id FROM orders WHERE id = ?1`,
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, trade, trade_value, campaign, reports, whole, prepaid, shares, renew_days, political, notice, notice_key, labels, facts, held_until, follows, package_id, network, placed)
+					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, ${moved("ends")}, ${free ? "NULL" : "amount"}, currency, ${free ? "'', NULL" : "trade, trade_value"}, campaign, reports, whole, prepaid, shares, renew_days, political, notice, CASE political WHEN 1 THEN lower(hex(randomblob(16))) ELSE '' END, labels, facts, ?3, id, package_id, network, placed FROM orders WHERE id = ?1`,
 				)
 				.bind(id, later, until),
 			db
 				.prepare(
 					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, ${AIMS.join(", ")}, pays, price)
-					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, ${AIMS.join(", ")}, ${pays},
+					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, ${AIMS.join(", ")}, ${flown},
 					(SELECT value->>1 FROM json_each(?3) WHERE value->>0 = flights.id)
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)

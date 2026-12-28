@@ -52,6 +52,7 @@ type OrderRow = Order & {
 	website: string;
 	contact: string;
 	site: string | null;
+	sites: string | null;
 	time_zone: string | null;
 };
 
@@ -59,11 +60,15 @@ type OrderRow = Order & {
 const ASIDE = (pays: string): string =>
 	`(SELECT CASE WHEN o.kind = 'paid' AND COUNT(*) = COUNT(price) THEN SUM(price) END FROM (SELECT price FROM flights WHERE order_id = o.id AND pays = '${pays}' UNION ALL SELECT price FROM mentions WHERE order_id = o.id AND pays = '${pays}'))`;
 
+/** In SQL: every website an order is on, by name. */
+const SITES = `(SELECT GROUP_CONCAT(name, '; ') FROM (SELECT DISTINCT s.name FROM sites s WHERE s.id IN (
+	SELECT p.site_id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE f.order_id = o.id UNION SELECT site_id FROM mentions WHERE order_id = o.id) ORDER BY s.name))`;
+
 /** Orders as they are told, the oldest first. `which` is the end of a statement about orders, as o. */
 async function orders(db: D1Database, which: string, values: (string | number)[], people: boolean, now: number): Promise<Told[]> {
 	const { results } = await db
 		.prepare(
-			`SELECT o.*, s.name AS sponsor, s.website, s.contact, ${FOR_SITE("name")} AS site, ${FOR_SITE("time_zone")} AS time_zone, ${ASIDE("trade")} AS traded, ${ASIDE("free")} AS given_free
+			`SELECT o.*, s.name AS sponsor, s.website, s.contact, ${FOR_SITE("name")} AS site, ${SITES} AS sites, ${FOR_SITE("time_zone")} AS time_zone, ${ASIDE("trade")} AS traded, ${ASIDE("free")} AS given_free
 			FROM (${billed("")}) o JOIN sponsors s ON s.id = o.sponsor_id ${which}`,
 		)
 		.bind(...values)
@@ -100,6 +105,8 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 			traded: amount(one.traded, one.currency),
 			given_free: amount(one.given_free, one.currency),
 			tags: one.labels,
+			sites: one.sites ?? "",
+			entire_network: one.network ? "yes" : "no",
 			...(people && { fields: one.facts }),
 		};
 	});
@@ -320,6 +327,8 @@ const COLUMNS: Record<string, string[]> = {
 			"traded",
 			"given_free",
 			"tags",
+			"sites",
+			"entire_network",
 			"fields",
 		],
 	],

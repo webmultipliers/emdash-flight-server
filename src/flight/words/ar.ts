@@ -1212,4 +1212,14 @@ export default {
 	"In the last {0} days, the picture in emails was loaded {1} times. A load is not a reader, and it is what happened, not a promise.":
 		"في آخر {0} يومًا، حُمِّلت الصورة في الرسائل البريدية {1} مرة. التحميل ليس قارئًا، وهذا ما حدث وليس وعدًا.",
 	"Clicked {0} of the times its picture was loaded.": "نُقر عليه في {0} من مرات تحميل صورته.",
+	Network: "الشبكة",
+	"Also on websites that are added while it runs, at no extra cost": "أيضًا على المواقع التي تُضاف أثناء تشغيله، دون تكلفة إضافية",
+	"This is the entire network today. Websites that are added while your ad runs are included":
+		"هذه هي الشبكة كاملة اليوم. المواقع التي تُضاف أثناء تشغيل إعلانك مشمولة",
+	"{0} other websites": "{0} من المواقع الأخرى",
+	"Another website": "موقع آخر",
+	"the entire network, which is {0} for now": "الشبكة كاملة، وهي {0} حاليًا",
+	"the entire network of {0} websites: {1}": "الشبكة كاملة، وعدد مواقعها {0}: {1}",
+	"The entire network, with the websites that are added while your ad runs. Today it is ": "الشبكة كاملة، مع المواقع التي تُضاف أثناء تشغيل إعلانك. وهي اليوم ",
+	"{0} on {1}, {2}": "{0} على {1}، {2}",
 } satisfies Words;

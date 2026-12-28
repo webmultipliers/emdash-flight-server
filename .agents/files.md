@@ -164,6 +164,8 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/pictures.ts`      | The pictures sponsors send: reading one, keeping it private, and its way to the media library   |
 | `src/flight/shelf.ts`         | What a sponsor can use again: the pictures they keep, and the words of their ads that ran       |
 | `src/flight/client/cut.js`    | Cuts one picture into every size in the request form, before it is sent                         |
+| `src/flight/reach.ts`         | How far a package or a booking reaches: some placements, on one website or several, or the entire network, in code and in SQL, and how that is said. Pure |
+| `src/flight/network.ts`       | Orders for the entire network, as it grows: the job that puts their ads on what joins it |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/proposals.ts`     | Proposals: what is offered to one sponsor, written down once, its private link and its page        |
 | `src/flight/prospects.ts`     | Prospects: who the operator wants to pitch, following up, becoming a sponsor, and their end       |
@@ -199,6 +201,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
 | `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |
 | `src/admin/Form.tsx`          | Every form, made of Kumo's fields. `form.ts` holds its rules, pure                              |
+| `src/admin/Places.tsx`        | The field that picks websites and placements, or the entire network. `places.ts` holds its rules, pure |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/tour.mjs`            | Takes the pictures of `docs/tour.md`: types a made-up sponsor into an empty dev server, from prospect to renewal, and opens eleven of its screens. Run it again when one of them changes |
 | `scripts/graphics.mjs`        | Draws the charts and drawings of the README and the guides into `docs/graphics`, light and dark, from the server's own rules and the tables of `docs/costs.md`. Run it again when one of those changes, or when the words in a drawing aren't true any more |

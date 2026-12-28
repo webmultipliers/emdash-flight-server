@@ -28,6 +28,7 @@ import { attemptsOf } from "./pay.ts";
 import { parts } from "./pages.ts";
 import { priceIn } from "./orders.ts";
 import { ACCEPTED, MOST_PICTURE, type Picture } from "./pictures.ts";
+import { PACKAGES, toPackages } from "./reach.ts";
 import { pictureProblem } from "./requests.ts";
 import { onward } from "./sponsor.ts";
 import { esc, page, paragraphs, say } from "./shell.ts";
@@ -54,8 +55,8 @@ const sizesOf = (booked: Records): string[] => [...new Set(booked.placements.fla
 export async function changeable(db: D1Database, booked: Records | null, today: string): Promise<Package | null> {
 	const order = booked?.orders[0];
 	if (!order?.package_id) return null;
-	const { results } = await db.prepare("SELECT * FROM packages WHERE id = ?").bind(order.package_id).all<Package>();
-	return packOf(order, results, today) ?? null;
+	const { results } = await db.prepare(`${PACKAGES} WHERE k.id = ?`).bind(order.package_id).all();
+	return packOf(order, toPackages(results), today) ?? null;
 }
 
 const nothing = (): Response =>

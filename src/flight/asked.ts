@@ -41,7 +41,7 @@ export const KEPT = split(`
 	amount currency price pays trade trade_value payment parts deposit percent tax tax_label part
 	title desc ctatext sponsored alt img dark icon size sizes format formats url website source number label value code categories
 	who key domains time_zone enabled selling listing timing logo share_image color address waits ceiling goals utm
-	selector position height fill_1 fill_2 fill_3 autoplay thanks placements choose about more voice share tier seasons bundle history
+	selector position height fill_1 fill_2 fill_3 autoplay thanks placements network choose about more voice share tier seasons bundle history
 	stops holds tries try_page styled chase chase_tell invoice_first renew_days changing voice_least voice_most pause_most prepaid days post_price
 	rate rises early_percent early_days pictures packages wide touched listed tags ad_due shares turns goal reach device how from_page
 	site_id package_id sponsor_id order_id creative_id placement_id template_id

@@ -21,7 +21,7 @@ const SET: Record<string, string | number> = {
 	...{ order_id: 1, creative_id: 1, placement_id: 1, tier: "exclusive", share: 4, voice: 30, goal: 900, turns: 3, more: "[[2,1]]" },
 	...{ starts: "2027-01-02", ends: "2027-01-30", enabled: 1, pages: '["/blog/*"]', except_pages: '["/shop"]', devices: '["phone"]' },
 	...{ regions: "Texas, US", cities: "Austin, Texas, US", languages: "nl", sources: "search", data: "less", clock: "reader" },
-	...{ countries: '["US"]', weekdays: "[1,2,3]", hours: "9-17", price: 70000, pays: "trade" },
+	...{ countries: '["US"]', weekdays: "[1,2,3]", hours: "9-17", price: 70000, pays: "trade", joined: 1 },
 };
 const row = (sqlite: DatabaseSync, id: number) => ({ ...sqlite.prepare("SELECT * FROM flights WHERE id = ?").get(id) }) as Record<string, unknown>;
 
@@ -47,7 +47,7 @@ test("a renewal copies every column of a flight, and only moves its days", async
 	const { db, sqlite, order, columns, its } = await filled();
 	const next = await renew(db, order, { starts: "2027-02-01" }, ACTOR, NOW);
 	const copy = sqlite.prepare("SELECT id FROM flights WHERE order_id = ?").get(next.id) as { id: number };
-	same(row(sqlite, copy.id), its, columns, { order_id: next.id, starts: "2027-02-02", ends: "2027-03-02" });
+	same(row(sqlite, copy.id), its, columns, { order_id: next.id, starts: "2027-02-02", ends: "2027-03-02", joined: 0 });
 });
 
 test("a break copies every column of a flight to the part after it", async () => {

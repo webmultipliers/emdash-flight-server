@@ -9,6 +9,7 @@ import { weakSpots } from "../spots.ts";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
 import { countryName } from "../countries.ts";
 import { languageName } from "../languages.ts";
+import { isWide, sayNames, sitesOn } from "../reach.ts";
 import { placesIn, sayPlace } from "../regions.ts";
 import { isFilling, voiceOf } from "../engine.ts";
 import { factsOf, type Labeled, labelsOf } from "../labels.ts";
@@ -17,7 +18,7 @@ import { KINDS, priceIn, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
-import type { Creative, Flight, Mention, Order, Placement, Records, Standing } from "../store.ts";
+import type { Creative, Flight, Mention, Order, Package, Placement, Records, Standing } from "../store.ts";
 import { brief, dayIn } from "../time.ts";
 import { asWords, t, told } from "../words.ts";
 
@@ -118,6 +119,17 @@ export function named(all: Records) {
 	const mention = (one: Mention) => `${one.kind === "episode" ? t`Episode` : t`Post`} ${brief(one.day)}: ${one.name}`;
 	return { sponsor, order, creative, placement, mention };
 }
+
+/** The websites a package is for, in a few words. */
+export const packageOn = (one: Package, all: Pick<Records, "sites" | "placements">): string =>
+	one.network
+		? "Entire network"
+		: sayNames(
+				(isWide(one, all.placements)
+					? sitesOn(parts(one.placements).map(Number), all.placements, all.sites)
+					: all.sites.filter((site) => site.id === one.site_id)
+				).map((site) => site.name),
+			);
 
 export function money({ amount, currency }: Pick<Order, "amount" | "currency">): string {
 	return amount === null ? "" : priceIn(amount, currency);

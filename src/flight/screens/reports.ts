@@ -166,12 +166,12 @@ function unsold(path: Path[]): Block[] {
 	];
 }
 
-/** What was taken out of the counts, each hour with what gave it away, and a button that puts it back. */
-function setAside(aside: Aside[]): Block[] {
+/** What doesn't look like readers, each hour with what gave it away, and what the operator can say of it. */
+function flagged(aside: Aside[]): Block[] {
 	return [
 		{
 			type: "context",
-			text: "These views aren’t in the counts: far more came than that placement’s last two weeks explain, from one place or as a flood from everywhere, and they didn’t do what its readers do. If you know they were readers, put them back.",
+			text: "Far more came than that placement’s last two weeks explain, from one place or as a flood from everywhere, and they didn’t do what its readers do. They count until you take them out. If they were readers, say so, and readers like them aren’t flagged again.",
 		},
 		table(
 			[
@@ -180,12 +180,13 @@ function setAside(aside: Aside[]): Block[] {
 				{ key: "from", label: "Where from" },
 				{ key: "came", label: "Came", format: "number" },
 				{ key: "usual", label: "Usual, about", format: "number" },
-				{ key: "served", label: "Set aside", format: "number" },
 				...extra([
+					{ key: "served", label: "Flagged", format: "number" },
 					{ key: "seen", label: "Of those, seen", format: "number" },
 					{ key: "clicks", label: "Clicks", format: "number" },
 				]),
-				{ key: "back", label: "Now", format: "element" },
+				{ key: "out", label: "Counted", format: "element" },
+				{ key: "back", label: "Readers", format: "element" },
 			],
 			aside.map((one) => ({
 				when: new Date(one.at * 1000).toLocaleString("en-US", { timeZone: one.time_zone, month: "short", day: "numeric", hour: "numeric" }),
@@ -196,24 +197,41 @@ function setAside(aside: Aside[]): Block[] {
 				served: one.served,
 				seen: one.seen,
 				clicks: one.clicks,
-				back:
-					one.back > 0
-						? "Counted again"
+				out:
+					one.back > 0 || one.out > 0
+						? one.back > 0
+							? "Counted"
+							: "Taken out"
 						: {
 								type: "button",
-								action_id: "put-back",
-								label: "Put back",
+								action_id: "take-out",
+								label: "Take out",
+								value: { id: one.id, placement: one.placement_id },
+								confirm: {
+									title: "Take these views out?",
+									text: `${one.served.toLocaleString("en-US")} views leave the counts and sponsors’ results. You can put them back.`,
+									confirm: "Take them out",
+									deny: "Leave them in",
+								},
+							},
+				back:
+					one.back > 0
+						? "Yes"
+						: {
+								type: "button",
+								action_id: "are-readers",
+								label: one.out > 0 ? "Put back" : "They’re readers",
 								value: { id: one.id, placement: one.placement_id },
 								confirm: {
 									title: "Were these readers?",
-									text: `${one.served.toLocaleString("en-US")} views go back in the counts and in sponsors’ results. The server takes readers like them for yours from then on.`,
-									confirm: "Put them back",
-									deny: "Leave them out",
+									text: `${one.served.toLocaleString("en-US")} views ${one.out > 0 ? "go back in" : "stay in"} the counts. The server takes readers like them for yours from then on, and that can’t be undone.`,
+									confirm: "They were readers",
+									deny: "Not yet",
 								},
 							},
 				by: { when: one.at },
 			})),
-			"Nothing was set aside on these days.",
+			"Nothing was flagged on these days.",
 			"aside",
 		),
 	];
@@ -342,7 +360,7 @@ export function reports(
 						),
 					],
 				},
-				...(shown.aside.length > 0 ? [{ label: "Set aside", blocks: setAside(shown.aside) }] : []),
+				...(shown.aside.length > 0 ? [{ label: "Flagged views", blocks: flagged(shown.aside) }] : []),
 				...(came.length > 0 ? [{ label: "What came of it", blocks: cameOf(came) }] : []),
 				...(shown.links.length > 0
 					? [

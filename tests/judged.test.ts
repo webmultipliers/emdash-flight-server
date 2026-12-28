@@ -1,11 +1,11 @@
-/** What an hour's look at the counts sets aside, and how it is put back. */
+/** What an hour's look at the counts flags, and what the operator says of it. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { LEARNS, wayOf } from "../src/flight/crowd.ts";
+import { LEARNS, noSums, tally, WAYS, wayOf } from "../src/flight/crowd.ts";
 import { count, purge } from "../src/flight/count.ts";
-import { asides, forgetCrowds, judgeCrowds, putBack } from "../src/flight/judged.ts";
+import { asides, forgetCrowds, judgeCrowds, say } from "../src/flight/judged.ts";
 import { readAsked, report } from "../src/flight/report.ts";
 import { screen } from "../src/flight/screens.ts";
 import { TOOLS } from "../src/flight/tools.ts";
@@ -17,15 +17,40 @@ const HOUR = Math.floor(NOW / 3600);
 /** When the hour of NOW is looked at. */
 const LOOK = (HOUR + 2) * 3600 + 60;
 
+/** The sums of some hours, as they are kept. */
+function summed(crowds: string[]): string {
+	const sums = noSums();
+	for (const crowd of crowds)
+		tally(
+			sums,
+			new Map(
+				(JSON.parse(crowd) as number[][]).map(([network, ...counts]) => {
+					const ways = new Array(WAYS).fill(0);
+					for (let at = 0; at < counts.length; at += 2) ways[counts[at]] = counts[at + 1];
+					return [network, ways];
+				}),
+			),
+		);
+	return JSON.stringify({
+		...sums,
+		of: [...sums.of].map(([network, one]) => [network, one.squared, one.beside, ...one.ways.flatMap((many, way) => (many > 0 ? [way, many] : []))]),
+	});
+}
+
 /** Two weeks of a placement whose readers come from three networks, and an hour with some of them and a program beside them. */
 async function world({ weeks = 2, readers = 30, program = 200 } = {}) {
 	const its = await setUp();
 	const { db, sqlite, placement, shows } = its;
 	const [seen, unseen, slow] = [wayOf(2, true, false), wayOf(2, false, false), wayOf(9, true, false)];
-	const add = sqlite.prepare("INSERT INTO crowds VALUES (?, ?, ?)");
+	const add = sqlite.prepare("INSERT INTO crowds (placement_id, hour, came, crowd) VALUES (?, ?, ?, ?)");
 	for (let ago = 1; ago <= weeks * LEARNS; ago++) {
 		const crowd = [701, 702, 703].map((network, at) => [network, seen, 4 + ((ago + at) % 5), unseen, 3 + ((ago * at) % 4), slow, 1 + (ago % 3)]);
-		add.run(placement, HOUR - ago, JSON.stringify(crowd));
+		add.run(
+			placement,
+			HOUR - ago,
+			crowd.reduce((so, one) => so + one[2] + one[4] + one[6], 0),
+			JSON.stringify(crowd),
+		);
 	}
 	const tokens: { reader: string[]; program: string[] } = { reader: [], program: [] };
 	const one = async (events: string[], network: number, after = 2) => {
@@ -45,22 +70,34 @@ async function world({ weeks = 2, readers = 30, program = 200 } = {}) {
 	return { ...its, tokens, total, letters, aside, one };
 }
 
-test("what one network brings out of proportion is taken out of every count, and the readers stay", async () => {
+const look = (db: D1Database) =>
+	TOOLS.set_aside.run.bind(null, { db, actor: { ...ACTOR, via: "mcp" }, now: LOOK } as never) as (
+		input: object,
+	) => Promise<{ rows: { aside_id: number; came: number; now: string }[] }>;
+
+test("what one network brings out of proportion is flagged and counts until the operator takes it out", async () => {
 	const { db, sqlite, total, aside, tokens } = await world();
-	assert.deepEqual(total(), { served: 230, seen: 220, clicks: 200 });
+	const before = total();
+	assert.deepEqual(before, { served: 230, seen: 220, clicks: 200 });
 	await judgeCrowds(db, LOOK - 3600);
 	assert.deepEqual(await aside(), [], "an hour is looked at once its pages had time to say what became of the ads");
 	await judgeCrowds(db, LOOK);
 	const [found, ...others] = await aside();
 	assert.equal(others.length, 0);
-	assert.deepEqual([found.networks, found.came, found.back, found.placement], [[HOST], 200, 0, "Top"]);
+	assert.deepEqual([found.networks, found.came, found.out, found.back, found.placement], [[HOST], 200, 0, 0, "Top"]);
 	assert.ok(found.served >= 198 && found.served <= 200, `${found.served} of 200`);
+	assert.deepEqual(total(), before, "nothing leaves the counts by itself");
+	assert.equal((await everything(db)).has.flagged, found.served);
+
+	await say(db, found.id, "out", ACTOR, LOOK);
 	const left = { served: 230 - found.served, seen: 220 - found.seen, clicks: 200 - found.clicks };
 	assert.deepEqual(total(), left);
 	assert.deepEqual({ ...sqlite.prepare("SELECT SUM(hosted) AS hosted FROM totals").get() }, { hosted: 200 - found.served });
 	assert.deepEqual({ ...sqlite.prepare("SELECT reason, refused FROM refused").get() }, { reason: "unlike", refused: found.served });
+	assert.equal((await everything(db)).has.flagged, 0);
+	await assert.rejects(say(db, found.id, "out", ACTOR, LOOK), /already/);
 
-	// Another look finds nothing new, and what else is said of them isn't counted.
+	// Another look finds nothing new, and what is said of them again isn't counted.
 	await judgeCrowds(db, LOOK);
 	for (const token of tokens.program.slice(0, 20)) await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, LOOK, false, HOST);
 	assert.deepEqual(total(), left);
@@ -69,64 +106,109 @@ test("what one network brings out of proportion is taken out of every count, and
 	assert.deepEqual(total(), { served: left.served, seen: left.seen + 1, clicks: left.clicks + 1 });
 });
 
-test("the operator gets one email, a list in Reports and a way to put them back", async () => {
+test("the operator gets one email and a list in Reports, and can take them out and put them back", async () => {
 	const { db, sqlite, total, aside, letters, placement } = await world();
 	const before = total();
 	await judgeCrowds(db, LOOK);
 	assert.equal(letters().filter((one) => /don’t look like your readers in Top on Shop/.test(one)).length, 1);
-	const drawn = async () =>
+	const drawn = async (view = "reports") =>
 		JSON.stringify(
 			screen(
-				{ view: "reports" },
+				{ view } as never,
 				await everything(db),
 				{ changes: [], days: [], images: [], report: await report(db, readAsked({}, "2027-01-10")) },
 				"https://ads.example",
 				LOOK,
 			),
 		);
-	assert.match(await drawn(), /Set aside.*AS16509.*put-back/);
+	assert.match(await drawn(), /Flagged views.*AS16509.*take-out.*are-readers/);
+	assert.match(await drawn("overview"), /flagged in the last/);
 	const [{ id }] = await aside();
-	await assert.rejects(putBack(db, id, ACTOR, LOOK, [999]), /isn’t there/);
-	await putBack(db, id, ACTOR, LOOK);
+	await assert.rejects(say(db, id, "out", ACTOR, LOOK, [999]), /isn’t there/);
+	await say(db, id, "out", ACTOR, LOOK);
+	assert.match(await drawn(), /Taken out.*Put back/);
+	assert.doesNotMatch(await drawn(), /take-out/);
+	await say(db, id, "readers", ACTOR, LOOK);
 	assert.deepEqual(total(), before);
 	assert.equal(sqlite.prepare("SELECT SUM(refused) AS refused FROM refused").get()?.refused, 0);
-	await assert.rejects(putBack(db, id, ACTOR, LOOK), /already/);
+	for (const what of ["out", "readers"] as const) await assert.rejects(say(db, id, what, ACTOR, LOOK), /already/);
 	assert.deepEqual(total(), before);
-	assert.doesNotMatch(await drawn(), /put-back/);
-	assert.match(String(sqlite.prepare("SELECT what FROM changes WHERE record = 'placement' ORDER BY id DESC").get()?.what), /Put back/);
+	assert.doesNotMatch(await drawn(), /are-readers/);
+	assert.match(String(sqlite.prepare("SELECT what FROM changes WHERE record = 'placement' ORDER BY id DESC").get()?.what), /put them back/);
 	// The placement knows such readers from now on.
 	const kept = sqlite.prepare("SELECT crowd FROM crowds WHERE placement_id = ? AND hour = ?").get(placement, HOUR) as { crowd: string };
 	assert.match(kept.crowd, /\[16509,\d+,200\]/);
 });
 
-test("days that were added up already get back what is put back", async () => {
+test("views that are said to be readers right away were never out of the counts", async () => {
+	const { db, sqlite, total, aside } = await world();
+	const before = total();
+	await judgeCrowds(db, LOOK);
+	await say(db, (await aside())[0].id, "readers", ACTOR, LOOK);
+	assert.deepEqual(total(), before);
+	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM refused").get()?.n, 0);
+	assert.match(String(sqlite.prepare("SELECT what FROM changes WHERE record = 'placement' ORDER BY id DESC").get()?.what), /were readers$/);
+});
+
+test("days that were added up already change with what is taken out and put back", async () => {
 	const { db, sqlite, aside, flight, creative, site } = await world();
 	await judgeCrowds(db, LOOK);
 	const [{ id, served }] = await aside();
 	sqlite.exec("INSERT INTO meta (key, value) VALUES ('summed', '2027-01-10') ON CONFLICT DO UPDATE SET value = excluded.value");
-	sqlite.exec(`INSERT INTO sums (flight_id, creative_id, site_id, served) VALUES (${flight}, ${creative}, ${site}, 10), (${flight}, ${creative}, 99, 7)`);
-	await putBack(db, id, ACTOR, LOOK);
-	const sums = sqlite.prepare("SELECT served FROM sums ORDER BY site_id").all();
-	assert.deepEqual(
-		sums.map((one) => one.served),
-		[10 + served, 7],
-	);
+	sqlite.exec(`INSERT INTO sums (flight_id, creative_id, site_id, served) VALUES (${flight}, ${creative}, ${site}, 500), (${flight}, ${creative}, 99, 7)`);
+	const sums = () =>
+		sqlite
+			.prepare("SELECT served FROM sums ORDER BY site_id")
+			.all()
+			.map((one) => one.served);
+	await say(db, id, "out", ACTOR, LOOK);
+	assert.deepEqual(sums(), [500 - served, 7]);
+	await say(db, id, "readers", ACTOR, LOOK);
+	assert.deepEqual(sums(), [500, 7]);
 });
 
-test("a tool shows them and puts them back", async () => {
-	const { db, total, aside } = await world();
+test("a tool shows them, takes them out and puts them back", async () => {
+	const { db, total } = await world();
 	const before = total();
 	await judgeCrowds(db, LOOK);
-	const run = (input: object) => TOOLS.set_aside.run({ db, actor: { ...ACTOR, via: "mcp" }, now: LOOK } as never, input as never);
-	const { rows } = (await run({ do: "look" })) as { rows: { aside_id: number; put_back: boolean; came: number }[] };
-	assert.deepEqual([rows.length, rows[0].came, rows[0].put_back], [1, 200, false]);
-	await assert.rejects(run({ do: "put_back" }) as Promise<unknown>, /aside_id/);
-	await run({ do: "put_back", aside_id: rows[0].aside_id });
+	const run = look(db);
+	const seen = async () => (await run({ do: "look" })).rows;
+	const [one, ...others] = await seen();
+	assert.deepEqual([others.length, one.came, one.now], [0, 200, "flagged, and counted"]);
+	await assert.rejects(run({ do: "take_out" }), /aside_id/);
+	await run({ do: "take_out", aside_id: one.aside_id });
+	assert.notDeepEqual(total(), before);
+	assert.equal((await seen())[0].now, "taken out");
+	await run({ do: "are_readers", aside_id: one.aside_id });
 	assert.deepEqual(total(), before);
-	assert.ok((await aside())[0].back > 0);
+	assert.equal((await seen())[0].now, "readers");
 });
 
-test("nothing is set aside before a placement has a week behind it, nor when only its readers came", async () => {
+test("a new placement is compared with the busiest one of its website", async () => {
+	for (const program of [200, 0]) {
+		const { db, sqlite, placement, aside } = await world({ program });
+		// Everything it had was another placement's of the same website, and what came in this hour is its first.
+		const other = Number(sqlite.prepare("SELECT MAX(id) + 1 AS id FROM placements").get()?.id);
+		const columns = (sqlite.prepare("SELECT name FROM pragma_table_info('placements') WHERE name <> 'id'").all() as { name: string }[]).map((one) =>
+			one.name === "name" ? "'Side'" : one.name === "key" ? "'side'" : one.name,
+		);
+		sqlite.exec(`INSERT INTO placements SELECT ${other}, ${columns.join(", ")} FROM placements WHERE id = ${placement}`);
+		sqlite.exec(`UPDATE crowds SET placement_id = ${other}`);
+		await judgeCrowds(db, LOOK);
+		assert.equal((await aside()).length, 0, "without sums of the other there is nothing to compare with");
+		sqlite.exec(`DELETE FROM crowds WHERE placement_id = ${placement}`);
+		sqlite.exec("DELETE FROM crowd_sums; DELETE FROM meta WHERE key = 'judged'");
+		const crowds = sqlite.prepare("SELECT crowd FROM crowds WHERE placement_id = ?").all(other) as { crowd: string }[];
+		sqlite.prepare("INSERT INTO crowd_sums (placement_id, hour, sums) VALUES (?, ?, ?)").run(other, HOUR - 1, summed(crowds.map((one) => one.crowd)));
+		await judgeCrowds(db, LOOK);
+		assert.deepEqual(
+			(await aside()).map((one) => [one.placement_id, one.networks]),
+			program > 0 ? [[placement, [HOST]]] : [],
+		);
+	}
+});
+
+test("nothing is flagged before the first placement of a website has a week behind it, nor when only its readers came", async () => {
 	for (const how of [{ weeks: 0 }, { weeks: 0.9 }, { program: 0 }]) {
 		const { db, total, aside, sqlite, placement } = await world(how);
 		const before = total();
@@ -155,7 +237,7 @@ test("a look that fails half way changes nothing, and the next one does it all",
 	for (let at = 1; ; at++) {
 		const { failed, came } = await looked(at);
 		assert.deepEqual(came, should, `write ${at} failed`);
-		if (!failed) return assert.ok(at > 6);
+		if (!failed) return assert.ok(at > 3);
 	}
 });
 
@@ -169,15 +251,28 @@ test("hours nothing is compared with any more are forgotten", async () => {
 	await purge(db, NOW);
 });
 
-test("a flood that brings one view from each network is taken out as well", async () => {
+test("a flood that brings one view from each network is flagged as well", async () => {
 	const { db, one, total, aside, letters } = await world({ program: 0 });
 	for (let at = 0; at < 400; at++) await one(["served", "seen", "click"], 5000 + at);
 	await judgeCrowds(db, LOOK);
 	const [found, ...others] = await aside();
 	assert.deepEqual([found.networks, others], [[], []]);
 	assert.ok(found.served > 380 && found.served <= 402, `${found.served} of 400`);
-	assert.deepEqual((total() as { served: number }).served, 430 - found.served);
 	assert.equal(letters().length, 1);
-	await putBack(db, found.id, ACTOR, LOOK);
+	await say(db, found.id, "out", ACTOR, LOOK);
+	assert.deepEqual((total() as { served: number }).served, 430 - found.served);
+	await say(db, found.id, "readers", ACTOR, LOOK);
 	assert.equal((total() as { served: number }).served, 430);
+});
+
+test("an hour that nobody flagged teaches no more than twice what any before it had", async () => {
+	const { db, sqlite, placement, one, aside } = await world({ program: 0 });
+	// They do what its readers do, so nothing is flagged.
+	for (let at = 0; at < 600; at++) await one(at % 3 === 0 ? ["served"] : ["served", "seen"], 701 + (at % 3), at % 7 === 0 ? 9 : 2);
+	const most = Number(sqlite.prepare("SELECT MAX(came) AS most FROM crowds").get()?.most);
+	await judgeCrowds(db, LOOK);
+	assert.deepEqual(await aside(), []);
+	const kept = sqlite.prepare("SELECT came, crowd FROM crowds WHERE placement_id = ? AND hour = ?").get(placement, HOUR) as { came: number; crowd: string };
+	assert.ok(kept.came <= 2 * most && kept.came > 1.8 * most, `${kept.came} of 630, where the most was ${most}`);
+	assert.equal((JSON.parse(kept.crowd) as number[][]).length, 3);
 });

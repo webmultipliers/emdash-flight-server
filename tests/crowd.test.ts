@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Hour, isOdd, judge, LEARNS, learn, lnChi, lnShare, noSums, tally, WAYS, wayOf } from "../src/flight/crowd.ts";
+import { type Hour, isOdd, judge, LEARNS, learn, lesson, lnChi, lnShare, noSums, tally, WAYS, wayOf } from "../src/flight/crowd.ts";
 
 /** Numbers that look drawn and are the same each time. */
 function dice(seed: number) {
@@ -161,4 +161,19 @@ test("a flood from hundreds of networks is told from a crowd of readers as large
 		),
 		[],
 	);
+});
+
+test("a flood that nobody noticed doesn't hide the next one", () => {
+	const { hourOf, before } = placement(9, 40);
+	const flood = () => hourOf(6, { more: Array.from({ length: 400 }, (_, at) => ({ network: 5000 + at, many: 3, way: () => PROGRAM })) });
+	const cameIn = (hour: Hour) => [...hour.values()].flat().reduce((so, many) => so + many, 0);
+	const most = Math.max(...before.map(cameIn));
+	const taught = lesson(flood(), most);
+	assert.ok(cameIn(taught) <= 2 * most && cameIn(taught) > 1.8 * most, `${cameIn(taught)}, where the most was ${most}`);
+	const found = (after: Hour[]) => judge(flood(), after, isHost).length;
+	assert.deepEqual([found(before), found([...before.slice(1), flood()]), found([...before.slice(1), taught])], [1, 0, 1]);
+	// An hour as any other teaches all it had, and so does the first there is.
+	const usual = hourOf(6);
+	assert.equal(lesson(usual, most), usual);
+	assert.equal(lesson(usual, 0), usual);
 });

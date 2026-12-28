@@ -1,8 +1,8 @@
 /**
  * Once an hour, a look at what was counted an hour before: whether it came
- * from a placement's own readers (crowd.ts). What didn't is taken out of the
- * counts and kept beside them, with what gave it away, so the operator can put
- * it back. What is put back is one of the placement's usual crowds from then on.
+ * from a placement's own readers (crowd.ts). What didn't is flagged and stays
+ * counted. The operator says what it was: taken out of the counts, or readers,
+ * who are some of the placement's usual ones from then on.
  *
  * It costs an ad nothing. Each counted showing is remembered for a day anyway,
  * so that it counts once, and the same row says which network it came from and
@@ -10,7 +10,7 @@
  */
 
 import { alerting } from "./alerts.ts";
-import { type Finding, type Hour, isOdd, judge, LEARNS, noSums, type Sums, tally, WAYS, wayOf } from "./crowd.ts";
+import { type Finding, type Hour, isOdd, judge, LEARNS, lesson, noSums, type Sums, tally, WAYS, wayOf } from "./crowd.ts";
 import { isHost } from "./networks.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
@@ -87,6 +87,8 @@ const crowdOf = (all: One[]): Hour => {
 	return crowd;
 };
 
+const cameIn = (crowd: Hour): number => [...crowd.values()].reduce((so, ways) => ways.reduce((all, one) => all + one, so), 0);
+
 /** An hour as it is kept: each network with the ways that were taken and how often. */
 type Kept = [network: number, ...counts: number[]][];
 const inPairs = (ways: number[]): number[] => ways.flatMap((many, way) => (many > 0 ? [way, many] : []));
@@ -106,7 +108,7 @@ function unpackSums(text: string): Sums {
 	return { ...rest, of: new Map(of.map(([network, squared, beside, ...counts]) => [network, { ways: fromPairs(counts), squared, beside }])) };
 }
 
-/** What was taken out of one day's row of an ad. */
+/** What was flagged of one day's row of an ad. */
 interface Taken {
 	day: string;
 	flight: number;
@@ -184,12 +186,12 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 	for (const [placement, all] of shown) {
 		const spot = spots.find((one) => one.id === placement);
 		if (!spot) continue;
-		const hours = async (from: number, until: number) =>
+		const hours = async (from: number, until: number, of = placement) =>
 			(
-				await db.prepare("SELECT crowd FROM crowds WHERE placement_id = ? AND hour >= ? AND hour < ?").bind(placement, from, until).all<{ crowd: string }>()
+				await db.prepare("SELECT crowd FROM crowds WHERE placement_id = ? AND hour >= ? AND hour < ?").bind(of, from, until).all<{ crowd: string }>()
 			).results.map((one) => unpack(one.crowd));
 		const [first, there, kept] = await db.batch<Record<string, unknown>>([
-			db.prepare("SELECT MIN(hour) AS hour FROM crowds WHERE placement_id = ?").bind(placement),
+			db.prepare("SELECT MIN(hour) AS hour, MAX(came) AS most FROM crowds WHERE placement_id = ?").bind(placement),
 			db.prepare("SELECT 1 AS yes FROM crowds WHERE placement_id = ? AND hour = ?").bind(placement, hour),
 			db.prepare("SELECT hour, sums FROM crowd_sums WHERE placement_id = ?").bind(placement),
 		]);
@@ -204,13 +206,26 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 		const crowd = crowdOf(all);
 		const since = first.results[0]?.hour as number | null;
 		const knows = since !== null && since <= hour - LEARNS;
-		const findings = knows && isOdd(crowd, sums, isHost, shown.size) ? judge(crowd, await hours(hour - REMEMBERS, hour), isHost, shown.size) : [];
+		let findings: Finding[] = [];
+		if (knows) {
+			if (isOdd(crowd, sums, isHost, shown.size)) findings = judge(crowd, await hours(hour - REMEMBERS, hour), isHost, shown.size);
+		} else {
+			// A placement that is new is compared with the one of its website that most readers see.
+			const other = await db
+				.prepare(
+					`SELECT o.placement_id AS id, o.sums FROM crowd_sums o JOIN placements p ON p.id = o.placement_id
+					WHERE p.site_id = (SELECT site_id FROM placements WHERE id = ?1) AND o.placement_id <> ?1 AND o.hour BETWEEN ?2 - 24 AND ?2
+						AND EXISTS (SELECT 1 FROM crowds c WHERE c.placement_id = o.placement_id AND c.hour <= ?2 - ?3)
+					ORDER BY o.sums ->> 'many' DESC LIMIT 1`,
+				)
+				.bind(placement, hour, LEARNS)
+				.first<{ id: number; sums: string }>();
+			if (other && isOdd(crowd, unpackSums(other.sums), isHost, shown.size))
+				findings = judge(crowd, await hours(hour - REMEMBERS, hour, other.id), isHost, shown.size);
+		}
 		const steps: D1PreparedStatement[] = [];
-		let left = all;
 		for (const finding of findings) {
-			const chosen = choose(left, finding);
-			const gone = new Set(chosen);
-			left = left.filter((one) => !gone.has(one));
+			const chosen = choose(all, finding);
 			const taken = addUp(chosen, spot.time_zone);
 			const its = crowdOf(chosen);
 			for (const [network, ways] of its)
@@ -223,15 +238,6 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 				.bind(placement, hour - 24)
 				.first();
 			steps.push(
-				...moving(db, placement, taken, -1),
-				// Whatever else comes for them is a repeat, so nothing of them is counted later.
-				db
-					.prepare(
-						"UPDATE used_together SET tokens = tokens || its.more FROM (SELECT value ->> 0 AS name, value ->> 1 AS more FROM json_each(?)) AS its WHERE used_together.name = its.name",
-					)
-					.bind(
-						JSON.stringify([...Map.groupBy(chosen, (one) => one.row)].map(([name, those]) => [name, those.map(({ mark }) => `${mark}s;${mark}c;`).join("")])),
-					),
 				db
 					.prepare(
 						"INSERT INTO set_aside (placement_id, hour, networks, came, usual, served, seen, clicks, crowd, taken) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -246,14 +252,16 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 						pack(its),
 						JSON.stringify(taken),
 					),
-				...(lately || finding !== findings[0] ? [] : [alerting(db, telling(spot, finding, taken), now)]),
+				...(lately ? [] : [alerting(db, telling(spot, finding, taken), now)]),
 			);
 		}
+		// With a day behind it, an hour teaches no more than a part of what it had, however much came.
+		const taught = since !== null && since <= hour - 24 ? lesson(crowd, Number(first.results[0]?.most ?? 0)) : crowd;
 		await db.batch([
-			db.prepare("INSERT INTO crowds (placement_id, hour, crowd) VALUES (?, ?, ?)").bind(placement, hour, pack(crowd)),
+			db.prepare("INSERT INTO crowds (placement_id, hour, came, crowd) VALUES (?, ?, ?, ?)").bind(placement, hour, cameIn(taught), pack(taught)),
 			db
 				.prepare("INSERT INTO crowd_sums (placement_id, hour, sums) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET hour = excluded.hour, sums = excluded.sums")
-				.bind(placement, hour, packSums(tally(sums, crowd))),
+				.bind(placement, hour, packSums(tally(sums, taught))),
 			...steps,
 		]);
 	}
@@ -283,12 +291,12 @@ const telling = (spot: { name: string; site: string }, { networks, came, usual }
 			: `${fromWhere(networks)} brought ${many(came)} views in an hour, where ${usual > 0 ? `about ${many(usual)}` : "next to none"} would be usual while your other readers came as they did. They also went another way than your readers’ do`
 	}: how soon they were counted, and whether the ad was seen and clicked.
 
-So ${many(taken.reduce((so, one) => so + one.served, 0))} of them were taken out of the counts, and the rest stay. Nothing was paused. Reports lists each hour this happens, under Set aside. If they were real readers, put them back there, and such readers count from then on.
+So ${many(taken.reduce((so, one) => so + one.served, 0))} of them are flagged. They still count, and nothing was paused. Reports lists each hour this happens, under Flagged views. There you can take them out of the counts, or say that they were readers, so that such readers aren’t flagged again.
 
 You get no other email about this placement while it goes on.`,
 });
 
-/** One time that something was set aside, for a screen or a tool. */
+/** One time that something was flagged, for a screen or a tool. */
 export interface Aside {
 	id: number;
 	placement_id: number;
@@ -303,17 +311,19 @@ export interface Aside {
 	served: number;
 	seen: number;
 	clicks: number;
-	/** When it was put back, or 0. */
+	/** When the operator took it out of the counts, or 0. */
+	out: number;
+	/** When the operator said that they were readers, or 0. */
 	back: number;
 }
 
-/** What was set aside in some days, the newest first. */
+/** What was flagged in some days, the newest first. */
 export async function asides(db: D1Database, from: string, to: string, sites?: number[]): Promise<Aside[]> {
 	await ready(db);
 	const start = (day: string) => Date.parse(`${day}T00:00:00Z`) / 3_600_000;
 	const { results } = await db
 		.prepare(
-			`SELECT a.id, a.placement_id, s.name AS site, p.name AS placement, a.hour, s.time_zone, a.networks, a.came, a.usual, a.served, a.seen, a.clicks, a.back
+			`SELECT a.id, a.placement_id, s.name AS site, p.name AS placement, a.hour, s.time_zone, a.networks, a.came, a.usual, a.served, a.seen, a.clicks, a.out, a.back
 			FROM set_aside a JOIN placements p ON p.id = a.placement_id JOIN sites s ON s.id = p.site_id
 			WHERE a.hour BETWEEN ?1 AND ?2 AND ${sites ? `s.id IN ${listOf(sites)}` : "1 = 1"} ORDER BY a.hour DESC, a.id DESC LIMIT 1000`,
 		)
@@ -324,43 +334,69 @@ export async function asides(db: D1Database, from: string, to: string, sites?: n
 		.filter((one) => dayIn(one.at, one.time_zone) >= from && dayIn(one.at, one.time_zone) <= to);
 }
 
-/** They were readers after all: count them, and take them for some of the placement's own from now on. */
-export async function putBack(db: D1Database, id: number, actor: Actor, now: number, sites?: number[]): Promise<void> {
+/**
+ * What the operator says of something flagged. Taken out, it leaves the counts.
+ * As readers it counts, again where it was out, and the placement knows such
+ * readers from now on, so that is said once.
+ */
+export async function say(db: D1Database, id: number, what: "out" | "readers", actor: Actor, now: number, sites?: number[]): Promise<void> {
 	await ready(db);
 	const one = await db
 		.prepare(
-			`SELECT a.placement_id, a.hour, a.crowd, a.taken, a.served, a.back FROM set_aside a JOIN placements p ON p.id = a.placement_id WHERE a.id = ? AND ${sites ? `p.site_id IN ${listOf(sites)}` : "1 = 1"}`,
+			`SELECT a.placement_id, a.hour, a.crowd, a.taken, a.served, a.out, a.back FROM set_aside a JOIN placements p ON p.id = a.placement_id WHERE a.id = ? AND ${sites ? `p.site_id IN ${listOf(sites)}` : "1 = 1"}`,
 		)
 		.bind(id)
-		.first<{ placement_id: number; hour: number; crowd: string; taken: string; served: number; back: number }>();
+		.first<{ placement_id: number; hour: number; crowd: string; taken: string; served: number; out: number; back: number }>();
 	if (!one) throw new Problem("That isn’t there any more. Open Reports again.");
-	if (one.back > 0) throw new Problem("Those were put back already.");
-	const taken = JSON.parse(one.taken) as Taken[];
-	const kept = await db.prepare("SELECT crowd FROM crowds WHERE placement_id = ? AND hour = ?").bind(one.placement_id, one.hour).first<{ crowd: string }>();
-	const crowd = unpack(kept?.crowd ?? "[]");
-	for (const [network, ways] of unpack(one.crowd))
-		crowd.set(
-			network,
-			ways.map((some, way) => some + (crowd.get(network)?.[way] ?? 0)),
+	if (one.back > 0) throw new Problem("Those count as readers already.");
+	if (what === "out" && one.out > 0) throw new Problem("Those were taken out already.");
+	const sign = what === "out" ? -1 : 1;
+	const moves =
+		what === "out" || one.out > 0
+			? [
+					...moving(db, one.placement_id, JSON.parse(one.taken) as Taken[], sign),
+					// The days that were added up already have them too (sums.ts).
+					db
+						.prepare(
+							`UPDATE sums SET served = MAX(0, sums.served + ${sign} * its.served), seen = MAX(0, sums.seen + ${sign} * its.seen), clicks = MAX(0, sums.clicks + ${sign} * its.clicks)
+							FROM (SELECT value ->> 'flight' AS flight, value ->> 'creative' AS creative, SUM(value ->> 'served') AS served, SUM(value ->> 'seen') AS seen, SUM(value ->> 'clicks') AS clicks
+								FROM json_each(?) WHERE value ->> 'day' <= (SELECT COALESCE(MAX(value), '') FROM meta WHERE key = 'summed') GROUP BY 1, 2) AS its
+							WHERE sums.flight_id = its.flight AND sums.creative_id = its.creative AND sums.site_id = (SELECT site_id FROM placements WHERE id = ?)`,
+						)
+						.bind(one.taken, one.placement_id),
+				]
+			: [];
+	const learned: D1PreparedStatement[] = [];
+	if (what === "readers") {
+		const kept = await db.prepare("SELECT crowd FROM crowds WHERE placement_id = ? AND hour = ?").bind(one.placement_id, one.hour).first<{ crowd: string }>();
+		const crowd = unpack(kept?.crowd ?? "[]");
+		for (const [network, ways] of unpack(one.crowd))
+			crowd.set(
+				network,
+				ways.map((some, way) => some + (crowd.get(network)?.[way] ?? 0)),
+			);
+		learned.push(
+			db.prepare("UPDATE crowds SET crowd = ?, came = ? WHERE placement_id = ? AND hour = ?").bind(pack(crowd), cameIn(crowd), one.placement_id, one.hour),
+			db.prepare("DELETE FROM crowd_sums WHERE placement_id = ?").bind(one.placement_id),
 		);
+	}
+	const column = what === "out" ? "out" : "back";
 	await db.batch([
-		// Pressed twice at once, the second changes nothing: a value that can't be stored ends the whole batch.
-		db.prepare("UPDATE set_aside SET back = CASE WHEN back = 0 THEN ? ELSE NULL END WHERE id = ?").bind(now, id),
-		...moving(db, one.placement_id, taken, 1),
-		// The days that were added up already have them too (sums.ts).
-		db
-			.prepare(
-				`UPDATE sums SET served = sums.served + its.served, seen = sums.seen + its.seen, clicks = sums.clicks + its.clicks
-				FROM (SELECT value ->> 'flight' AS flight, value ->> 'creative' AS creative, SUM(value ->> 'served') AS served, SUM(value ->> 'seen') AS seen, SUM(value ->> 'clicks') AS clicks
-					FROM json_each(?) WHERE value ->> 'day' <= (SELECT COALESCE(MAX(value), '') FROM meta WHERE key = 'summed') GROUP BY 1, 2) AS its
-				WHERE sums.flight_id = its.flight AND sums.creative_id = its.creative AND sums.site_id = (SELECT site_id FROM placements WHERE id = ?)`,
-			)
-			.bind(one.taken, one.placement_id),
-		db.prepare("UPDATE crowds SET crowd = ? WHERE placement_id = ? AND hour = ?").bind(pack(crowd), one.placement_id, one.hour),
-		db.prepare("DELETE FROM crowd_sums WHERE placement_id = ?").bind(one.placement_id),
+		// Pressed twice at once, or both at once, the second changes nothing: a value that can't be stored ends the whole batch.
+		db.prepare(`UPDATE set_aside SET ${column} = CASE WHEN back = 0 AND out = ? THEN ? ELSE NULL END WHERE id = ?`).bind(one.out, now, id),
+		...moves,
+		...learned,
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'placement', ?, ?)")
-			.bind(now, actor.name, actor.via, one.placement_id, `Put back ${many(one.served)} views that were set aside`),
+			.bind(
+				now,
+				actor.name,
+				actor.via,
+				one.placement_id,
+				what === "out"
+					? `Took ${many(one.served)} flagged views out of the counts`
+					: `Said that ${many(one.served)} flagged views were readers${one.out > 0 ? ", and put them back" : ""}`,
+			),
 	]);
 }
 

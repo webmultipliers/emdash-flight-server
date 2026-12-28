@@ -8,7 +8,7 @@ import { tagsOf } from "../check.ts";
 import { deadIn } from "../found.ts";
 import { followed, forgetLink } from "../follow.ts";
 import { MOST_ZIP, upload } from "../html.ts";
-import { asides, fromWhere, putBack } from "../judged.ts";
+import { asides, fromWhere, say } from "../judged.ts";
 import { linksIn } from "../inside.ts";
 import { trustLinks } from "../look.ts";
 import { changeMany, changesFor, closedTo, isChangeable, MOST as TOGETHER, plan, readChange, wantMany, warned } from "../many.ts";
@@ -58,30 +58,30 @@ async function packed(files: { name: string; text?: string; base64?: string }[])
 export const ads: Record<string, Tool> = {
 	set_aside: tool({
 		description:
-			"Views that the server took out of the counts because they didn't look like readers: they came from one network, or as a flood from everywhere, far out of proportion to a placement's own last two weeks, and went another way than its readers' do. look lists them for some days, with where they came from, how many came and how many are usual. put_back counts one lot again, by its aside_id, and the server takes readers like them for the placement's own from then on. Only the operator can say that they were real readers, so ask before put_back.",
+			"Views that the server flagged because they don't look like readers: they came from one network, or as a flood from everywhere, far out of proportion to a placement's own last two weeks, and went another way than its readers' do. They count until the operator says otherwise. look lists them for some days, with where they came from, how many came, how many are usual and what was said of them. take_out takes one lot out of the counts and out of sponsors' results, by its aside_id. are_readers says they were real: they count, again where they were out, and the server takes readers like them for the placement's own from then on, which can't be undone. Only the operator can say which it was, so ask before either.",
 		input: z.object({
-			do: z.enum(["look", "put_back"]),
-			aside_id: id.optional().describe("For put_back, from look"),
+			do: z.enum(["look", "take_out", "are_readers"]),
+			aside_id: id.optional().describe("For take_out and are_readers, from look"),
 			from: day.optional().describe("The first day to look at. Without it, two weeks back"),
 			to: day.optional(),
 		}),
 		destructive: true,
 		async run({ db, actor, now }, { do: what, aside_id: which, from, to }) {
-			if (what === "put_back") {
+			if (what !== "look") {
 				if (which === undefined) throw new Problem("Give the aside_id, from look.");
-				await putBack(db, which, actor, now, actor.sites);
-				return { result: "They count again." };
+				await say(db, which, what === "take_out" ? "out" : "readers", actor, now, actor.sites);
+				return { result: what === "take_out" ? "They are out of the counts." : "They count as readers." };
 			}
 			const today = new Date(now * 1000).toISOString().slice(0, 10);
 			const its = await asides(db, from ?? addDays(today, -14), to ?? addDays(today, 1), actor.sites);
 			return {
 				note: UNTRUSTED,
-				rows: its.map(({ id: aside, at, networks, back, time_zone: _, ...one }) => ({
+				rows: its.map(({ id: aside, at, networks, out, back, time_zone: _, ...one }) => ({
 					aside_id: aside,
 					hour: new Date(at * 1000).toISOString(),
 					from: fromWhere(networks),
 					...one,
-					put_back: back > 0,
+					now: back > 0 ? "readers" : out > 0 ? "taken out" : "flagged, and counted",
 				})),
 			};
 		},

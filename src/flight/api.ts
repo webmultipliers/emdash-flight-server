@@ -364,7 +364,7 @@ export const CALLS_OF: Record<string, Call> = {
 	remove_payment: { least: "sell", says: "Take away a payment that was typed by mistake. One from Stripe can’t be.", about: one("orders", "order_id") },
 	set_aside: {
 		least: "manage",
-		says: "Views that were taken out of the counts because they didn’t look like readers: look at them, or put some back.",
+		says: "Views that were flagged because they don’t look like readers: look at them, take some out of the counts, or say that they were readers.",
 	},
 	own_numbers: { least: "sell", says: "Numbers of your own on an order’s results: look at them, add, change or remove one.", about: one("orders", "order_id") },
 	notes: {

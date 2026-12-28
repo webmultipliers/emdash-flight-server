@@ -5,7 +5,7 @@ Each claim made in public, on the website, in the README or on GitHub. "Explaine
 | Claim | Explained in | Shown by | Say with it |
 | --- | --- | --- | --- |
 | What was sold decides which ad shows | `docs/never.md` | `engine.ts`, and the tests that `docs/never.md` names; the home page's squares are drawn by it | Shares are drawn, so a week lands close to one and not exactly on it |
-| It has no most in a day, and tells readers from programs by the placement's own history | `docs/costs.md` | `tests/crowd.test.ts`, `tests/judged.test.ts` | It needs a week first. It tells floods and programs that stand out, not every fake view |
+| It has no most in a day, and tells readers from programs by the placement's own history | `docs/costs.md` | `tests/crowd.test.ts`, `tests/judged.test.ts` | It flags, and the operator takes out. It needs a week first, of the placement or of another on the website. It tells floods and programs that stand out, not every fake view |
 | A share is of something | `docs/selling.md` | `audit.ts` | Always name of what: all views, or the views on recipe pages |
 | It sets no cookies for readers and keeps no profiles | `docs/privacy.md` | `docs/privacy.md` lists all that is kept | "For your readers": whoever signs in gets a cookie |
 | Both sides can check what was got | `docs/bookings.md` | The sponsor's results, and the tour's sixth stop | For ads on some pages only, such as recipes, the server can't always tell |

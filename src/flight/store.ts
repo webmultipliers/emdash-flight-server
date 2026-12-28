@@ -551,6 +551,8 @@ export interface Records {
 		/** Whether somebody was ever booked, or asked to be, and whether the steps to a first sale were hidden (screens/guide.ts). */
 		sold: number;
 		hidden: number;
+		/** The views flagged lately that nobody said anything of (judged.ts). */
+		flagged: number;
 	};
 	/** The page of a list that was asked for. */
 	part?: Part;

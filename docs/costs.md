@@ -89,11 +89,13 @@ Once an hour it looks at the hour before the last one, and asks two things of ea
 
 A flood that comes from everywhere at once is told by the whole hour: far more came than ever, and what came on top all did the same thing. Readers of the same article still each do something else, so they count.
 
-Only when both are so, far beyond anything that placement ever had, is something taken out of the counts, and only what is over the usual. How much a normal hour goes up and down is measured on your own website, so one that is lively anyway needs more to stand out.
+Only when both are so, far beyond anything that placement ever had, are views flagged, and only as many as are over the usual. **Flagged views still count until you take them out.** How much a normal hour goes up and down is measured on your own website, so one that is lively anyway needs more to stand out.
 
-- You get an email the first time in a day, and **Reports** lists each hour under **Set aside**: where they came from, how many came and how many are usual there.
-- **Put back** counts them again. From then on such readers are some of that placement's own.
-- A new placement is looked at once it has a week behind it.
+- You get an email the first time in a day, and **Reports** lists each hour under **Flagged views**: where they came from, how many came and how many are usual there. That is one to three hours after they came.
+- **Take out** takes them out of the counts and your sponsors' results. You can put them back.
+- **They're readers** keeps them, and from then on such readers are some of that placement's own.
+- A new placement is compared with the busiest one of the same website until it has a week behind it. The first placement of a website has nothing to be compared with in that week.
+- For this the server keeps how many views each network brought to a placement in each hour, and how they went, for two weeks. It keeps no address, and only you and your team see where flagged views came from.
 - An hour with [far more requests than usual](emails.md#when-traffic-jumps) gets you an email as well, whoever they came from.
 - Ads in emails aren't looked at this way, because a mail service opens them for its readers.
 

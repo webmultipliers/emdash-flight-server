@@ -18,7 +18,7 @@ import { typed } from "./screens/shared.ts";
 import { check, tagsOf } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
 import { bookish, saveBooks } from "./books.ts";
-import { putBack } from "./judged.ts";
+import { say } from "./judged.ts";
 import { closeMonths, earned, openMonth } from "./earned.ts";
 import { forgetPayee, setShare, sharing } from "./shares.ts";
 import { invoicesIn, invoicesOf, setInvoice, writeInvoice, writeNote } from "./invoices.ts";
@@ -704,9 +704,12 @@ async function act(
 			await endCredit(db, Number(id), Number(credit), actor, now);
 			return { place: { view: "sponsors", id: Number(id) }, done: "Nothing is left of it." };
 		}
-		case "put-back":
-			await putBack(db, Number((value as { id: number }).id), actor, now, actor.sites);
-			return { place: { view: "reports" }, done: "They count again." };
+		case "take-out":
+			await say(db, Number((value as { id: number }).id), "out", actor, now, actor.sites);
+			return { place: { view: "reports" }, done: "They are out of the counts." };
+		case "are-readers":
+			await say(db, Number((value as { id: number }).id), "readers", actor, now, actor.sites);
+			return { place: { view: "reports" }, done: "They count as your readers." };
 		case "payment-off": {
 			const { id, payment } = value as { id: number; payment: number };
 			await dropPayment(db, Number(id), Number(payment), actor, now);
@@ -875,7 +878,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && (interaction.action_id === "preview-off" || ["link-again", "link-works"].includes(interaction.action_id)))
 		return { view: "creatives", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "pick-drop") return { view: "placements", id: Number(interaction.value) };
-	if (interaction.type === "block_action" && interaction.action_id === "put-back") return { view: "reports" };
+	if (interaction.type === "block_action" && ["take-out", "are-readers"].includes(interaction.action_id)) return { view: "reports" };
 	if (interaction.type === "block_action" && interaction.action_id === "offered") return { view: "requests" };
 	if (interaction.type === "block_action" && interaction.action_id === "enlist") return { view: "prospects", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "credit-end")

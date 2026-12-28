@@ -21,7 +21,7 @@
  * program does the same thing over and over, so what came on top must also be
  * less varied than any readers there ever were.
  *
- * Only the two together set anything aside, and only what is over the network's
+ * Only the two together flag anything, and only what is over the network's
  * usual part. So real readers on the same network stay counted, and so does a
  * new crowd that behaves as readers do. Pure.
  */
@@ -53,7 +53,7 @@ export interface Finding {
 	/** What came from there in that hour, and what usually would have. */
 	came: number;
 	usual: number;
-	/** How many of each network's showings to set aside, for each way they went. */
+	/** How many of each network's showings to flag, for each way they went. */
 	aside: Map<number, number[]>;
 }
 
@@ -369,6 +369,32 @@ function over(networks: number[], hour: Hour, should: number, ways: number[]): M
 	);
 }
 
+/** How much more than any hour before it an hour can teach. A website that grows still doubles what is usual with every hour. */
+const TEACHES = 2;
+
+/**
+ * What an hour teaches a placement: a flood that nobody noticed would otherwise
+ * be the most usual of all, and hide the next. Each network and way keeps its part.
+ *
+ * @param most The most that any hour before it brought.
+ */
+export function lesson(hour: Hour, most: number): Hour {
+	const all = sum([...hour.values()].map(sum));
+	const keep = (TEACHES * most) / all;
+	if (!(keep > 0 && keep < 1)) return hour;
+	const carried = nothing();
+	const so = [...hour].map(([network, ways]): [number, number[]] => [
+		network,
+		ways.map((came, way) => {
+			const some = came * keep + carried[way];
+			const whole = Math.floor(some + 1e-9);
+			carried[way] = some - whole;
+			return whole;
+		}),
+	]);
+	return new Map(so.filter(([, ways]) => sum(ways) > 0));
+}
+
 const groupsOf = (hour: Hour, isHost: (network: number) => boolean): number[][] => {
 	const hosts = [...hour.keys()].filter(isHost);
 	return [...(hosts.length > 1 ? [hosts] : []), ...[...hour.keys()].map((one) => [one])];
@@ -395,10 +421,10 @@ export function isOdd(hour: Hour, before: Sums, isHost: (network: number) => boo
 }
 
 /**
- * What to set aside of one hour: first what single networks brought, and then
+ * What to flag of one hour: first what single networks brought, and then
  * what is a flood from everywhere in all that is left.
  *
- * @param before The hours before, without what was set aside in them.
+ * @param before The hours before, without what was flagged in them.
  * @param asked How many placements are looked at each hour, because whoever asks more often finds more by chance.
  */
 export function judge(hour: Hour, before: Hour[], isHost: (network: number) => boolean, asked = 1): Finding[] {

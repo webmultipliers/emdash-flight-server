@@ -272,7 +272,7 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 		{ do: "split", order_id: its.orders, first: day(1), many: 2 },
 		{ do: "lines", order_id: its.orders, lines: [] },
 	],
-	set_aside: [{ do: "look" }, { do: "put_back", aside_id: 1 }],
+	set_aside: [{ do: "look" }, { do: "take_out", aside_id: 1 }, { do: "are_readers", aside_id: 1 }],
 	remove_payment: [{ order_id: its.orders, payment_id: 1 }],
 	own_numbers: [{ do: "look", order_id: its.orders }],
 	notes: [{ do: "look", kind: "orders", id: its.orders }],

@@ -77,7 +77,7 @@ export interface Report extends Asked {
 	pages: { site: string; placement: string; page: string; part: Part }[];
 	/** Posts and episodes. They are counted in a way of their own, and never added to the rest. */
 	links: Tracked[];
-	/** What was taken out of the counts because it didn't look like readers, for every sponsor (judged.ts). */
+	/** What was flagged because it doesn't look like readers, for every sponsor (judged.ts). */
 	aside: Aside[];
 }
 

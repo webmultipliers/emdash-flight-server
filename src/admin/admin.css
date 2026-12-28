@@ -887,6 +887,125 @@ p.flight-more {
 	line-height: 1.4;
 	max-width: 44rem;
 }
+/* Where an ad runs: the entire network, or placements by their website (Places.tsx). */
+.flight-places {
+	display: grid;
+	gap: 1.25rem;
+	max-width: 44rem;
+}
+.flight-reach [role="radiogroup"],
+.flight-reach[role="radiogroup"] {
+	width: 100%;
+}
+.flight-legend {
+	margin: 0 0 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.flight-tree {
+	border: 1px solid var(--color-kumo-line);
+	border-radius: 0.5rem;
+	background: var(--color-kumo-base);
+	overflow: hidden;
+}
+.flight-tree ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+/* Many websites scroll in place, so that what is chosen stays in sight under them. */
+.flight-tree > ul {
+	max-height: 26rem;
+	overflow-y: auto;
+}
+.flight-tree > ul > li + li {
+	border-top: 1px solid var(--color-kumo-line);
+}
+.flight-seek {
+	padding: 0.5rem;
+	border-bottom: 1px solid var(--color-kumo-line);
+}
+.flight-seek input {
+	width: 100%;
+}
+.flight-site,
+.flight-place,
+.flight-network {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	min-height: 2.75rem;
+	padding: 0 0.75rem;
+}
+/* The whole row is its name's, for a thumb. */
+.flight-site > :first-child,
+.flight-place > :first-child {
+	flex: 1;
+	min-width: 0;
+}
+.flight-site,
+.flight-place[data-alone] {
+	font-weight: 500;
+}
+.flight-site {
+	padding-right: 0;
+}
+.flight-site + * .flight-place {
+	padding-left: 2.25rem;
+}
+.flight-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2.75rem;
+	padding: 0 0.75rem;
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.875rem;
+	font-weight: 400;
+	white-space: nowrap;
+}
+.flight-open svg {
+	transition: rotate 0.15s;
+}
+.flight-open[data-panel-open] svg {
+	rotate: 180deg;
+}
+.flight-of {
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+	font-weight: 400;
+	text-align: right;
+}
+.flight-network {
+	padding-block: 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.flight-none,
+.flight-picked {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 2.75rem;
+	margin: 0;
+	padding: 0 0.75rem;
+	font-size: 0.875rem;
+}
+.flight-picked {
+	border-top: 1px solid var(--color-kumo-line);
+	background: var(--color-kumo-elevated);
+	font-weight: 500;
+}
+.flight-picks {
+	display: flex;
+	flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.flight-open svg {
+		transition: none;
+	}
+}
 /* A long form in parts, each with its name. */
 .flight-group {
 	margin: 0;

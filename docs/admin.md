@@ -98,7 +98,7 @@ For a sponsor who called or wrote to you, or for an ad of your own.
 
 ### A text ad, in one go
 
-On the Overview, open **Book it all in one form**. Write the ad, tick its placements or turn on **The entire network**, choose its days and press **Book**. This makes the sponsor, the ad, the order and a flight in each placement. The order is **Authorized** right away, so the ad runs from its first day, today if you leave that as it is. The form lists only placements that take text ads.
+On the Overview, open **Book it all in one form**. Write the ad, tick its placements or choose **The entire network**, choose its days and press **Book**. This makes the sponsor, the ad, the order and a flight in each placement. The order is **Authorized** right away, so the ad runs from its first day, today if you leave that as it is. The form lists only placements that take text ads.
 
 ### Any other kind of ad, step by step
 

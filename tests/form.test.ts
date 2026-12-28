@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import { heard } from "../src/admin/answers.ts";
 import { grouped, said, sayWhat } from "../src/admin/form.ts";
+import { bySite, found, sayPicked, tickOf } from "../src/admin/places.ts";
 import { canChoose } from "../src/admin/table.ts";
 import { fields } from "../src/flight/screens/forms.ts";
 import type { Records } from "../src/flight/store.ts";
@@ -114,4 +115,60 @@ test("a save says what became of it, also when something else was pressed meanwh
 	assert.match(heard(save, new Error("The server didn’t answer."), true)?.message ?? "", /may not have been done.*didn’t answer/);
 	assert.equal(heard(save, new Error("The server didn’t answer."), false), undefined);
 	assert.equal(heard({ type: "page_load", page: "/orders" }, new Error("x"), true), undefined);
+});
+
+const SPOTS = [
+	{ value: "1", label: "Header", site: { id: 1, name: "The Daily Loaf" } },
+	{ value: "2", label: "Sidebar", site: { id: 1, name: "The Daily Loaf" } },
+	{ value: "3", label: "Header", site: { id: 2, name: "Trail Notes" } },
+];
+
+test("placements are picked by their website, which is ticked, in part or not at all", () => {
+	assert.deepEqual(
+		bySite(SPOTS).map(({ site, places }) => [site.name, places.length]),
+		[
+			["The Daily Loaf", 2],
+			["Trail Notes", 1],
+		],
+	);
+	assert.deepEqual([tickOf(["1", "2"], []), tickOf(["1", "2"], ["2", "3"]), tickOf(["1", "2"], ["1", "2"])], ["none", "some", "all"]);
+	assert.equal(sayPicked(SPOTS), "3 placements on 2 websites");
+	assert.equal(sayPicked(SPOTS.slice(2)), "1 placement on 1 website");
+});
+
+test("a placement is found by its name, by its website's, or by both", () => {
+	const ids = (words: string) => found(SPOTS, words).map((one) => one.value);
+	assert.deepEqual([ids(""), ids("loaf"), ids("HEAD"), ids("trail head"), ids("kettle")], [["1", "2", "3"], ["1", "2"], ["1", "3"], ["3"], []]);
+});
+
+test("a package picks its placements and the entire network in one place", () => {
+	const placement = (id: number, site_id: number, more = {}) => ({
+		...{ id, site_id, name: `P${id}`, key: `p${id}`, formats: "text,banner", sizes: "300x250", position: "", enabled: 1, network: 1 },
+		...more,
+	});
+	const site = (id: number) => ({ id, name: `S${id}`, key: `s${id}`, enabled: 1, pages: [] });
+	const none = { sponsors: [], creatives: [], orders: [], flights: [], packages: [], codes: [], mentions: [], prospects: [], requests: [] };
+	const form = (sites: number[], placements: object[]) =>
+		fields("packages", { ...none, sites: sites.map(site), placements } as unknown as Records, "new", {}, "2027-01-01", []) as any[];
+	const its = form([1, 2], [placement(1, 1), placement(2, 2, { network: 0 }), placement(3, 2, { enabled: 0 })]);
+	const field = its.find((one) => one.action_id === "placements");
+	assert.deepEqual(field.places[0], { value: "1", label: "P1", site: { id: 1, name: "S1" }, hint: "Text ad, 300 × 250", off: false });
+	assert.equal(field.places[2].off, true);
+	// What is in the network today is worked out by the server: neither one that was taken out of it nor one that is off.
+	assert.deepEqual(
+		field.bound.kinds.map((one: { value: string; places: string[] }) => [one.value, one.places]),
+		[
+			["text", ["1"]],
+			["image", []],
+			["banner", ["1"]],
+		],
+	);
+	assert.equal(its.find((one) => one.action_id === "network").within, "placements");
+	// With one website, its placements are all there is.
+	const alone = form([1], [placement(1, 1)]);
+	assert.equal(alone.find((one) => one.action_id === "placements").bound, undefined);
+	assert.equal(
+		alone.some((one) => one.action_id === "network"),
+		false,
+	);
 });

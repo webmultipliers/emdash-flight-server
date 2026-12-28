@@ -25,6 +25,7 @@ A package or a booking can be for one website, for some of them, or for the enti
 - **Bookings for the entire network grow with it.** When you add a website or a placement, the ones that run get a flight there within the hour, for the days they have left, where there is room. The sponsor pays nothing more, and you get an email about it. A flight you delete there doesn’t come back.
 - **You choose what the network is**: a placement has a switch, **Part of your network**, which is on. Places in emails are never part of it.
 - **Book it all in one form** has **The entire network** too.
+- **Placements are picked by website**: tick a website for all of its placements, or open it for some. A long list has a search and **Show chosen**. When you add a flight, its placements are listed under their websites too.
 - **Results by website**: an order that is on several says what each did, for you and for the sponsor. Its emails, proposal, insertion order and invoice name every website.
 - **People with a job on some websites** can’t sell or change what is on others too.
 - Everything you have stays as it is: packages keep their placements, and no booking grows by itself.

@@ -201,6 +201,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
 | `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |
 | `src/admin/Form.tsx`          | Every form, made of Kumo's fields. `form.ts` holds its rules, pure                              |
+| `src/admin/Places.tsx`        | The field that picks websites and placements, or the entire network. `places.ts` holds its rules, pure |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/tour.mjs`            | Takes the pictures of `docs/tour.md`: types a made-up sponsor into an empty dev server, from prospect to renewal, and opens eleven of its screens. Run it again when one of them changes |
 | `scripts/graphics.mjs`        | Draws the charts and drawings of the README and the guides into `docs/graphics`, light and dark, from the server's own rules and the tables of `docs/costs.md`. Run it again when one of those changes, or when the words in a drawing aren't true any more |

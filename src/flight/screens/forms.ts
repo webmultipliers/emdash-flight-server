@@ -16,9 +16,9 @@ import type { Image } from "../library.ts";
 import { MOST_EARLY, MOST_LESS, POSTS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, writeParts } from "../orders.ts";
 import { CLOCKS, DATA, DEVICES, type Page, parts, SOURCES, WEEKDAYS, writePages } from "../pages.ts";
-import { NETWORK_KINDS, soldOn } from "../reach.ts";
+import { NETWORK_KINDS, networkOf, soldOn } from "../reach.ts";
 import { placesIn } from "../regions.ts";
-import type { Code, Flight, Mention, Order, Package, Prospect, Records, Table } from "../store.ts";
+import type { Code, Flight, Mention, Order, Package, Placement, Prospect, Records, Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { LEFT } from "../days.ts";
@@ -93,6 +93,36 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 			),
 		),
 	];
+}
+
+/** Placements to pick by their website, and with them the entire network where the form has a field for it. The admin draws both as one (src/admin/Places.tsx). */
+function picks(some: Placement[], all: Records, network?: { field: string; none: unknown; kinds: { value: unknown; kind: string }[] }) {
+	const name = named(all);
+	const site = (one: Placement) => all.sites.find((each) => each.id === one.site_id);
+	const takes = (one: Placement) => {
+		const said = parts(one.formats).map((format) => (format === "banner" ? parts(one.sizes).join(", ").replaceAll("x", " × ") || "banner" : inWords(format)));
+		return said.join(", ").replace(/^[a-z]/, (letter) => letter.toUpperCase());
+	};
+	return {
+		options: some.map((one) => ({ value: String(one.id), label: name.placement(one) })),
+		places: some.map((one) => ({
+			value: String(one.id),
+			label: one.name,
+			site: { id: one.site_id, name: site(one)?.name ?? "" },
+			hint: takes(one),
+			off: !one.enabled || !site(one)?.enabled,
+		})),
+		...(network && {
+			bound: {
+				...network,
+				kinds: network.kinds.map(({ value, kind }) => ({
+					value,
+					label: `${FORMATS[kind]}s`,
+					places: networkOf(kind, all.placements, all.sites).map((one) => String(one.id)),
+				})),
+			},
+		}),
+	};
 }
 
 /** The fields of a record's form, filled in from the record or from what a new one was given. */
@@ -453,7 +483,19 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				records("creative_id", "Creative, from the same sponsor. Once the flight is saved, others can take turns with it", creatives, (one) =>
 					sponsored(one, name.creative(one)),
 				),
-				records("placement_id", "Placement", all.placements, name.placement),
+				// Under the names of their websites, once there are several.
+				{
+					...select(
+						"placement_id",
+						"Placement",
+						all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })),
+					),
+					...(all.sites.length > 1 && {
+						groups: all.sites
+							.map((site) => ({ label: site.name, options: all.placements.filter((one) => one.site_id === site.id).map((one) => String(one.id)) }))
+							.filter((one) => one.options.length > 0),
+					}),
+				} as FormField,
 				select(
 					"tier",
 					"Tier. House and Affiliate ads fill what nobody bought, as the placement says",
@@ -684,24 +726,26 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("about", "Description, as sponsors see it (optional)", { multiline: true }),
 				...(several
 					? [
-							select(
-								"network",
-								"Where it runs. The placements can be on several websites. The entire network is every placement that is a part of it and takes that kind of ad, also on websites you add later",
-								[
+							Object.assign(
+								select("network", "Where it runs", [
 									{ value: "", label: "Placements you choose" },
 									...Object.entries(NETWORK_KINDS()).map(([kind, label]) => ({ value: kind, label: `The entire network: ${inWords(label)}s` })),
-								],
+								]),
+								{ within: "placements" },
 							),
 						]
 					: []),
 				{
 					type: "checkbox",
 					action_id: "placements",
-					label: several ? "Placements. With some on several websites, it is on the page for sponsors of each" : "Placements. Sponsors see their names",
-					options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })),
+					label: several ? "Placements. The package is on the page for sponsors of each website you choose" : "Placements. Sponsors see their names",
+					...picks(
+						all.placements,
+						all,
+						several ? { field: "network", none: "", kinds: Object.keys(NETWORK_KINDS()).map((kind) => ({ value: kind, kind })) } : undefined,
+					),
 					initial_value: parts(value("placements")),
-					...own,
-				},
+				} as FormField,
 				...(names.size > 0 ? pages : []),
 				{
 					type: "number_input",
@@ -1044,7 +1088,6 @@ export function ruleFields(all: Records, flight: Partial<Flight>): Placed[] {
 
 /** The booking form: a sponsor, its message, an order and its flights in one go. */
 export function booking(all: Records, today: string): Block {
-	const name = named(all);
 	return {
 		type: "accordion",
 		label: "Book it all in one form",
@@ -1067,16 +1110,20 @@ export function booking(all: Records, today: string): Block {
 									label: "The entire network",
 									description: "Every placement that is a part of it and takes text ads, also on websites you add while it runs.",
 									initial_value: false,
+									within: "placements",
 								} as FormField,
 							]
 						: []),
 					{
 						type: "checkbox",
 						action_id: "placements",
-						...(all.sites.length > 1 && { condition: { field: "network", eq: false } }),
 						label: "Placements",
-						options: all.placements.filter((one) => parts(one.formats).includes("text")).map((one) => ({ label: name.placement(one), value: String(one.id) })),
-					},
+						...picks(
+							all.placements.filter((one) => parts(one.formats).includes("text")),
+							all,
+							all.sites.length > 1 ? { field: "network", none: false, kinds: [{ value: true, kind: "text" }] } : undefined,
+						),
+					} as FormField,
 					{ type: "select", action_id: "kind", label: "Kind", options: options(KINDS), initial_value: "paid" },
 					{ type: "date_input", action_id: "starts", label: "First day", initial_value: today },
 					{ type: "date_input", action_id: "ends", label: "Last day (leave empty for no end)" },

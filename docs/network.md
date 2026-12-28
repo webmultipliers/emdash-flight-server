@@ -47,7 +47,7 @@ Places in emails, and the one for readers who leave, are never part of the netwo
 ## Book one sponsor on several websites yourself
 
 1. On the Overview, open **Book it all in one form**. It is for a text ad. For another kind, [make the order step by step](admin.md#any-other-kind-of-ad-step-by-step).
-2. Turn on **The entire network**, or tick a place on each website. The list says which website each is on.
+2. Under **Where it runs**, tick the websites or single places, or choose **The entire network**.
 3. Choose the days, write one price for all of it, and press **Book**.
 
 That is one order. The sponsor gets one page to approve the ad, pay and read the results, and it names every website they are on. When you pause the order, it stops on all of them. To agree on it first, leave the order a draft and [send it as a proposal](selling.md#write-a-proposal), which lists each place.

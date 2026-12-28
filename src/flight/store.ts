@@ -45,7 +45,7 @@ import { movedIn, PRICES_MOVED } from "./moved.ts";
 import { newKey } from "./links.ts";
 import { noticeProblems, readNotice } from "./political.ts";
 import { AIMS, type Aims, CLOCKS, DATA, DEVICES, isPageKey, opens, parts, readHours, readPages, SOURCES, WEEKDAYS, writePages } from "./pages.ts";
-import { inNetwork, NETWORK_KINDS, networkOf, sayNames, soldOn } from "./reach.ts";
+import { inNetwork, NETWORK_KINDS, networkOf, sayNames, soldOn, isBoth } from "./reach.ts";
 import { readPlaces } from "./regions.ts";
 import { readLanguages } from "./languages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
@@ -188,6 +188,8 @@ export interface Package {
 	post: string;
 	/** What the post costs of the price. The rest is for its ad space. Null where nobody said (pricesOf() in pricing.ts). */
 	post_price: number | null;
+	/** What its part in emails costs of the price, or null where nobody said. Only a package that is on the web too can have it. */
+	email_price: number | null;
 }
 
 /** A word that makes a site's packages cheaper for whoever types it on the page for sponsors. */
@@ -292,6 +294,8 @@ export interface SponsorRequest {
 	brief: string;
 	/** What of its price is for that, or null where it has one price. */
 	post_price: number | null;
+	/** What of its price is for its emails, or null. */
+	email_price: number | null;
 	amount: number | null;
 	currency: string;
 	sponsored: string;
@@ -319,6 +323,8 @@ export interface SponsorRequest {
 	sizes: string;
 	original: string;
 	focus: string;
+	/** Its ad for emails, as JSON (readEmailAd() in pictures.ts), where it is for the web too. Empty where one ad is for all of it. */
+	email_ad: string;
 	/** The sponsor whose private page it was sent from, or 0. */
 	sent_by: number;
 	note: string;
@@ -970,6 +976,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("trade_value" in record) values.trade_value = record.trade_value === null ? "" : fromUnits(record.trade_value, record.currency);
 	if ("wide" in record) values.wide = Boolean(record.wide);
 	if ("post_price" in record) values.post_price = record.post_price === null ? "" : fromUnits(record.post_price, record.currency);
+	if ("email_price" in record) values.email_price = record.email_price === null ? "" : fromUnits(record.email_price, record.currency);
 	if ("rate" in record) values.rate = record.rate === null ? "" : fromUnits(record.rate, record.currency);
 	// A line's price is in its order's currency, which it doesn't know. Left out, it stays (linePrice()).
 	delete values.price;
@@ -1181,13 +1188,20 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (name === "") throw new Problem("The package needs a name.");
 		const network = text(values, "network");
 		if (network !== "" && !Object.hasOwn(NETWORK_KINDS(), network)) throw new Problem("Choose the kind of ad it sells on the entire network.");
+		const asked = Array.isArray(values.placements) ? values.placements.map(String) : parts(text(values, "placements"));
 		// One for the network keeps the placements it has now, for whoever goes back to a version that knows no network.
 		const placements =
 			network === ""
 				? several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one))
-				: networkOf(network, all.placements, all.sites)
+				: [
+						...networkOf(network, all.placements, all.sites),
+						// The network is on the web. Emails are chosen one by one beside it.
+						...all.placements.filter((one) => isEmail(one.position) && asked.includes(String(one.id))),
+					]
 						.map((one) => one.id)
 						.join(",");
+		if (network !== "" && networkOf(network, all.placements, all.sites).length === 0)
+			throw new Problem(`No placement of the network takes ${inWords(network)}s yet. Add one first, or turn one on.`);
 		// What is sold with a website is on that one's page for sponsors.
 		const seller = (id: number) =>
 			sellerOf(
@@ -1201,12 +1215,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			sites.add(
 				sellers(all.sites).length === 1 ? sellers(all.sites)[0].id : chosen(sellers(all.sites), values, "site_id", "the site of its post or episode").id,
 			);
-		if (sites.size === 0)
-			throw new Problem(
-				network === ""
-					? "Choose at least one placement, or a post."
-					: `No placement of the network takes ${inWords(network)}s yet. Add one first, or turn one on.`,
-			);
+		if (sites.size === 0) throw new Problem("Choose at least one placement, or a post.");
 		const days = Number(values.days);
 		if (!Number.isInteger(days) || days < 1 || days > 366) throw new Problem("The days must be a whole number from 1 to 366.");
 		const wide = network !== "" || sites.size > 1;
@@ -1228,10 +1237,20 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const priced = {
 			...{ amount, placements, post },
 			post_price: post === "" ? null : units(values, "post_price", currency, "what the post or episode costs"),
+			// Only what is in both has parts. One that no longer is keeps none.
+			email_price: isBoth(placements, all.placements) ? units(values, "email_price", currency, "what its part in emails costs") : null,
 		};
 		if (priced.post_price !== null) {
 			if (amount === null) throw new Problem("Write the price of all of it too, or leave the prices of its parts empty.");
 			if (priced.post_price > amount) throw new Problem("Its post or episode costs more than all of it together.");
+		}
+		if (priced.email_price !== null) {
+			if (amount === null) throw new Problem("Write the price of all of it too, or leave the prices of its parts empty.");
+			if (post !== "" && priced.post_price === null)
+				throw new Problem(
+					"Write what its post or episode costs too, or leave the price of its emails empty. Otherwise nobody can tell what the website costs.",
+				);
+			if (priced.email_price + (priced.post_price ?? 0) > amount) throw new Problem("Its parts cost more than all of it together.");
 		}
 		const [least, most] = [share("voice_least", "The least share"), share("voice_most", "The most share")];
 		if (least > 0 && most > 0 && least > most) throw new Problem("The least share a sponsor can change to is over the most.");
@@ -1261,6 +1280,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			pause_most: whole({ pause_most: values.pause_most || 0 }, "pause_most", 0, 90, "The days of pause"),
 			post,
 			post_price: priced.post_price,
+			email_price: priced.email_price,
 		};
 	},
 	codes(values, all, old) {
@@ -1692,6 +1712,7 @@ const LABELS: Record<string, string> = {
 	reports: "results by email",
 	post: "post or episode",
 	post_price: "price of its post or episode",
+	email_price: "price of its part in emails",
 	key: "last part of its link",
 	link: "address it leads to",
 	tax_label: "name of its tax",
@@ -1709,7 +1730,9 @@ function difference(old: Row, row: Row): string {
 		Object.fromEntries(
 			Object.entries(one).map(([name, value]) => [
 				name,
-				["amount", "rate", "trade_value", "price", "post_price"].includes(name) && value !== null ? fromUnits(Number(value), String(one.currency)) : value,
+				["amount", "rate", "trade_value", "price", "post_price", "email_price"].includes(name) && value !== null
+					? fromUnits(Number(value), String(one.currency))
+					: value,
 			]),
 		);
 	const [from, to] = [amounts(old), amounts(row)];
@@ -2229,7 +2252,7 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			.bind(emails, names),
 		db
 			.prepare(
-				`UPDATE sponsor_requests SET email = '', note = '', brief = '', reply = '', original = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(json_remove(agreed, '$.brief'), '$.email', '', '$.note', '') END
+				`UPDATE sponsor_requests SET email = '', note = '', brief = '', reply = '', original = '', email_ad = CASE email_ad WHEN '' THEN '' ELSE json_set(email_ad, '$.original', '') END, agreed = CASE agreed WHEN '' THEN '' ELSE json_set(json_remove(agreed, '$.brief'), '$.email', '', '$.note', '') END
 				WHERE id IN (SELECT value FROM json_each(?))`,
 			)
 			.bind(ids),
@@ -2309,7 +2332,23 @@ export interface Extra {
 	/** Whether it is for the entire network, and goes on websites that are added later too. */
 	network?: boolean;
 	post?: { kind: string; site: number; name: string; day: string; link: string };
-	prices?: { ads: number; post: number } | null;
+	prices?: { ads: number; post: number; mail?: number } | null;
+	/** The banner for its placements in emails, in each size it came in, where its other ad is for the website. */
+	mail?: { alt: string; cuts: { img: string; img_width: number; img_height: number }[] };
+}
+
+/** What each placement of a booking costs, where its parts have prices: those of a part cost the same. Where emails have none of their own, all of them are one part. */
+function partOf(prices: Extra["prices"], placements: Placement[]): (number | null)[] {
+	if (!prices) return [];
+	const inMail = (one: Placement) => prices.mail !== undefined && isEmail(one.position);
+	const [web, mail] = [false, true].map((which) => {
+		const its = placements.filter((one) => inMail(one) === which);
+		return divide(
+			which ? (prices.mail ?? 0) : prices.ads - (prices.mail ?? 0),
+			its.map(() => 1),
+		);
+	});
+	return placements.map((one) => (inMail(one) ? mail : web).shift() ?? null);
 }
 
 /** Whether a sponsor's personal details were removed, so that the name they had is no longer kept anywhere either. */
@@ -2346,7 +2385,7 @@ export async function book(
 	also: D1PreparedStatement[] = [],
 	/** More sizes of its banner. Each becomes an ad of its own, in the flights whose placement takes it. */
 	sizes: { img: string; img_width: number; img_height: number }[] = [],
-	{ post, prices, site = 0, network = values.network === true }: Extra = {},
+	{ post, prices, mail, site = 0, network = values.network === true }: Extra = {},
 ): Promise<{ id: number; again: boolean }> {
 	const all = await load(db, { now, sites: actor.sites, ids: naming(values) });
 	const name = text(values, "booking");
@@ -2396,23 +2435,33 @@ export async function book(
 	if (ad.img !== "" && !IMAGE_KEY.test(ad.img)) throw new Problem("Choose a picture from the media library.");
 	// A post alone has no ad: the operator writes it, and it only leads somewhere.
 	const bare = !creative && placements.length === 0;
-	const forPlacement = prices
-		? divide(
-				prices.ads,
-				placements.map(() => 1),
-			)
-		: [];
-	const cuts = [{ img: ad.img, img_width: Number(values.img_width) || 0, img_height: Number(values.img_height) || 0 }, ...(creative ? [] : sizes)];
+	const forPlacement = partOf(prices, placements);
+	const [title, desc, ctatext, alt] = ["title", "desc", "ctatext", "alt"].map((name) => text(values, name));
+	const main = { format: ad.format, title, desc, ctatext, alt, inMail: false };
+	/** Every ad it makes: its own in each size, and then the one for its emails. */
+	const cuts = [
+		...[{ img: ad.img, img_width: Number(values.img_width) || 0, img_height: Number(values.img_height) || 0 }, ...(creative ? [] : sizes)].map((cut) => ({
+			...main,
+			...cut,
+		})),
+		...(creative || !mail ? [] : mail.cuts).map((cut) => ({ format: "banner", title: "", desc: "", ctatext: "", alt: mail?.alt ?? "", inMail: true, ...cut })),
+	];
 	/** In SQL: the ID of one of them. They are made one after the other, so the last one has the highest. */
 	const madeAs = (at: number) => `(SELECT MAX(id) - ${cuts.length - 1 - at} FROM creatives)`;
 	const adsFor = (placement: Placement) => {
 		const taken = new Set<string>();
+		const itsOwn = mail !== undefined && !creative && isEmail(placement.position);
+		const first = Math.max(
+			cuts.findIndex((cut) => cut.inMail === itsOwn),
+			0,
+		);
 		const fits = cuts.flatMap((cut, at) => {
+			if (cut.inMail !== itsOwn) return [];
 			const size = bannerSize(cut, parts(placement.sizes));
 			return size === "" || taken.has(size) ? [] : taken.add(size) && [at];
 		});
 		// With none that fits, it says so itself (adProblems()).
-		return ad.format === "banner" && fits.length > 0 ? fits.slice(0, MOST_ADS) : [0];
+		return cuts[first].format === "banner" && fits.length > 0 ? fits.slice(0, MOST_ADS) : [first];
 	};
 	const named = name || crypto.randomUUID();
 	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
@@ -2431,8 +2480,8 @@ export async function book(
 								`INSERT INTO creatives (sponsor_id, format, sponsored, title, desc, ctatext, url, alt, img, img_width, img_height) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 							)
 							.bind(
-								...[sponsor, ad.format, text(values, "sponsored") || sponsor, text(values, "title"), text(values, "desc"), text(values, "ctatext")],
-								...[text(values, "url"), text(values, "alt"), cut.img, cut.img_width, cut.img_height],
+								...[sponsor, cut.format, text(values, "sponsored") || sponsor, cut.title, cut.desc, cut.ctatext],
+								...[text(values, "url"), cut.alt, cut.img, cut.img_width, cut.img_height],
 							),
 					)),
 			db
@@ -2465,7 +2514,8 @@ export async function book(
 					)
 					.bind(
 						...[creative?.id ?? null, turns, creative ? more : null, placement.id, tier, sold, part, count, starts, placed],
-						...[...AIMS.map((name) => aimed[name]), forPlacement[at] ?? null],
+						// An email has no pages, so an ad that is only for some would never show in one.
+						...[...AIMS.map((name) => (name === "pages" && isEmail(placement.position) ? "" : aimed[name])), forPlacement[at] ?? null],
 					);
 			}),
 			...(post

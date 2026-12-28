@@ -59,7 +59,7 @@ import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renew
 import { AIMS, type Page, parts } from "./pages.ts";
 import { pagesFor, sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
-import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture } from "./pictures.ts";
+import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture, shownIn } from "./pictures.ts";
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
@@ -68,7 +68,7 @@ import { esc, page, paragraphs, say } from "./shell.ts";
 import { agreeToShow, namedOn, type Showcase, type Shown, showcaseAddress, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES, SALES_NOTE, type Teller, tellerAddress, tellerOf } from "./outcomes.ts";
 import { isEmail as inLetter } from "./positions.ts";
-import { type ChannelKey, channels, type Counts } from "./channels.ts";
+import { type ChannelKey, channelOf, channels, type Counts } from "./channels.ts";
 import { type AdDid, adsDid, inView, fromHosts, leftOut, type MailDid, mailDid, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
@@ -98,16 +98,17 @@ import {
 	sayPost,
 	saySizes,
 	termsMark,
+	emailKindsOf,
 } from "./requests.ts";
 import { askingPrice, isMoving, isRising, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
-import { isWide, sayNames, sayWide, SOLD_ON, toPackages } from "./reach.ts";
+import { isWide, sayNames, sayWide, SOLD_ON, toPackages, sayPlaces } from "./reach.ts";
 import { ready } from "./schema.ts";
 import { homeOf, type Site, type SiteRow, toSite, homed, homeId, SELLER, sellers, SOLD_BY, websOf } from "./sites.ts";
 import { loadOrder } from "./load.ts";
 import { changeBox, changePage, changeSent } from "./changing.ts";
 import { known } from "./follow.ts";
 import { weakSpots } from "./spots.ts";
-import { isOwn as isAsSent, isWaiting, lacking, type Need, needsOf, timeLeft } from "./needs.ts";
+import { isOwn as isAsSent, isWaiting, lacking, type Need, needsOf, timeLeft, emailAdOf } from "./needs.ts";
 import {
 	type Code,
 	type Creative,
@@ -202,6 +203,9 @@ interface Upload {
 	pictures: (Picture | Uint8Array)[];
 	/** The picture they were cut from, where the page cut them. */
 	original?: Picture | null;
+	/** The same for its emails. */
+	mailed?: (Picture | Uint8Array)[];
+	mailOriginal?: Picture | null;
 }
 
 /** The same for the form that can have pictures. "large" is one that was too long to read. */
@@ -215,17 +219,21 @@ async function ownUpload(request: Request): Promise<Upload | "large" | null> {
 	const form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") as string } }).formData().catch(() => null);
 	if (!form) return null;
 	const sent = new URLSearchParams();
-	const files: Uint8Array[] = [];
-	let [original, size]: [Uint8Array | null, number] = [null, 0];
+	const files: Record<"picture" | "mail_picture", Uint8Array[]> = { picture: [], mail_picture: [] };
+	const originals: Record<"original" | "mail_original", Uint8Array | null> = { original: null, mail_original: null };
+	let size = 0;
 	for (const [name, value] of form as unknown as Iterable<[string, string | File]>) {
 		if (typeof value === "string") {
 			sent.append(name, value);
 			size += value.length;
-		} else if (name === "picture" && value.size > 0 && files.length < MOST_FILES) files.push(new Uint8Array(await value.arrayBuffer()));
-		else if (name === "original" && value.size > 0) original = new Uint8Array(await value.arrayBuffer());
+		} else if ((name === "picture" || name === "mail_picture") && value.size > 0 && files.picture.length + files.mail_picture.length < MOST_FILES)
+			files[name].push(new Uint8Array(await value.arrayBuffer()));
+		else if ((name === "original" || name === "mail_original") && value.size > 0) originals[name] = new Uint8Array(await value.arrayBuffer());
 	}
 	if (size > MOST_FORM) return null;
-	return { sent, pictures: files.map((file) => readPicture(file) ?? file), original: original && small(readPicture(original)) };
+	const read = (some: Uint8Array[]) => some.map((file) => readPicture(file) ?? file);
+	const [original, mailOriginal] = [originals.original, originals.mail_original].map((one) => one && small(readPicture(one)));
+	return { sent, pictures: read(files.picture), original, mailed: read(files.mail_picture), mailOriginal };
 }
 
 /** A picture that isn't too large to keep, or null. */
@@ -378,7 +386,7 @@ async function offers(
 			t`Nothing was sent. Go back and choose a picture of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
 		);
 	if (!upload) return say(400, t`That couldn’t be sent`, t`Go back, reload the page and try again.`);
-	const { sent, pictures, original } = upload;
+	const { sent, pictures, original, mailed, mailOriginal } = upload;
 	if (sent.has("wanted")) {
 		const { wish, problems, wanted, page: picked } = readWish(sent, sold, open, today);
 		if (!wanted || Object.keys(problems).length > 0) return joining(422, wish, problems);
@@ -391,7 +399,7 @@ async function offers(
 	const theirs = await theirsBy(db, sent.get("with") ?? "", now);
 	const mine = theirs?.pictures.find((one) => String(one.id) === sent.get("mine"));
 	const whole = mine && pictures.length === 0 ? await readPrivate(bucket, mine.img) : null;
-	const { answers, problems, used } = readAnswers(sent, sold, spots, today, open, terms, whole ? [whole] : pictures);
+	const { answers, problems, used, usedInMail } = readAnswers(sent, sold, spots, today, open, terms, whole ? [whole] : pictures, mailed);
 	const form = sent.get("form") ?? "";
 	const retry = (code: number, problems: Partial<Answers>, form: string, wrong = "") =>
 		show(code, answers, problems, form, wrong, theirs, String(mine?.id ?? ""));
@@ -413,8 +421,9 @@ async function offers(
 			form,
 			t`On these days it costs ${priceIn(its.total, its.currency)}. Nothing was sent yet. To ask for it at this price, send it again.`,
 		);
-	const focus = /^\d{1,3} \d{1,3}$/.test(sent.get("focus") ?? "") ? (sent.get("focus") as string) : "";
-	const file = used.length > 0 ? { bucket, pictures: used, original, focus } : undefined;
+	const focusOf = (name: string) => (/^\d{1,3} \d{1,3}$/.test(sent.get(name) ?? "") ? (sent.get(name) as string) : "");
+	const mail = usedInMail.length > 0 ? { pictures: usedInMail, original: mailOriginal, focus: focusOf("mail_focus") } : undefined;
+	const file = used.length > 0 || mail ? { bucket, pictures: used, original, focus: focusOf("focus"), mail } : undefined;
 	const made = await ask(
 		db,
 		site,
@@ -485,7 +494,9 @@ const markOf = (id: string, { total, currency }: Quote): string => `${id} ${tota
 const sayPrice = (one: Quote): string[] => [t`On these days: ${priceIn(one.total, one.currency)}`, ...sayQuote(one)];
 
 /** Whether a sponsor can send a picture for a package. */
-const pictured = (one: Package, spots: Place[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text");
+const pictured = (one: Package, spots: Place[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text") || isDouble(one, spots);
+/** Whether it takes an ad for the website and one for its emails. */
+const isDouble = (one: Package, spots: Place[]): boolean => emailKindsOf(one, spots) !== null;
 
 /** What the form fills in for a sponsor who was here before: their name, and the words of one of their ads. */
 function again({ sponsor, ads }: Theirs, chosen: string | null): Partial<Answers> {
@@ -524,7 +535,7 @@ export function telling(
 ): Record<"offer" | "what" | "takes" | "free" | "rules" | "pays" | "renews" | "about" | "did", string> {
 	const its = spots.filter((spot) => parts(one.placements).includes(String(spot.id)));
 	// On several websites, their names say more than what each calls its places.
-	const where = isWide(one, spots) ? sayWide(one, spots, sitesFrom(site, spots)) : its.map((spot) => spot.name).join(", ");
+	const where = isWide(one, spots) ? sayWide(one, spots, sitesFrom(site, spots)) : sayPlaces(its);
 	const names = pageNames(site, parts(one.pages)).map((each) => each.name);
 	// With the whole page, nobody else is on it. The share says how often that is.
 	const offers = one.offers_until !== "";
@@ -545,6 +556,7 @@ export function telling(
 	const full = one.choose ? "" : when(one, parts(one.pages));
 	const free = full && offers && sellsShare(one) && one.voice > 1 ? t`with ${one.voice}% of the views, ${full}. A smaller share may fit on more days` : full;
 	const { formats, sizes } = kindsOf(one, spots);
+	const mail = emailKindsOf(one, spots);
 	return {
 		offer: offers
 			? esc(
@@ -552,7 +564,12 @@ export function telling(
 				)
 			: "",
 		what: esc(capital([placed, posted].filter(Boolean).join(t`, and `))),
-		takes: formats.length > 0 ? esc(t`Takes ${sayKinds(formats, sizes)}`) : "",
+		takes:
+			formats.length === 0
+				? ""
+				: mail
+					? esc(t`Takes two ads, one for the website (${sayKinds(formats, sizes)}) and one for emails (${sayKinds(mail.formats, mail.sizes)})`)
+					: esc(t`Takes ${sayKinds(formats, sizes)}`),
 		free: esc(capital(free)),
 		rules: offers ? "" : esc(sayRules(one)),
 		pays: one.prepaid && one.amount !== null ? t`You pay once your request is accepted, and your ad runs once it is paid.` : "",
@@ -618,6 +635,9 @@ function offerForm(
 
 	const kinds = sold.map((one) => kindsOf(one, spots));
 	const offered = Object.keys(FORMATS).filter((format) => kinds.some((one) => one.formats.includes(format)));
+	const both = sold.filter((one) => isDouble(one, spots));
+	// An email has no word of ours over an ad.
+	const inMail = spots.filter((spot) => sold.some((one) => parts(one.placements).includes(String(spot.id)))).every((spot) => channelOf(spot) === "email");
 	const pictures = offered.some((format) => format !== "text");
 	const banners = [...new Set(kinds.flatMap((one) => one.sizes))];
 	const format = filled.format && offered.includes(filled.format) ? filled.format : (offered[0] ?? "text");
@@ -631,14 +651,14 @@ function offerForm(
 	};
 	const problem = (name: keyof Answers) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
 	const field = (
-		name: Exclude<keyof Answers, "package" | "page" | "agree" | "format" | "picture" | "price" | "share">,
+		name: Exclude<keyof Answers, "package" | "page" | "agree" | "format" | "picture" | "mail_picture" | "price" | "share">,
 		label: string,
 		hint = "",
 		more = 'type="text"',
 	) => `<div class="field ${name}">
 			<label for="${name}">${label}</label>
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
-			${name === "desc" || name === "note" || name === "brief" ? `<textarea id="${name}" name="${name}" rows="${name === "brief" ? 5 : 3}" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || (name === "brief" ? !sold.every((one) => one.post) : some(name) || format !== "text") ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) || name === "code" ? "" : " required"}>`}
+			${name === "desc" || name === "note" || name === "brief" ? `<textarea id="${name}" name="${name}" rows="${name === "brief" ? 5 : 3}" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || (name === "brief" ? !sold.every((one) => one.post) : some(name) || format !== "text") ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) || name === "code" || (name === "mail_alt" && both.length < sold.length) ? "" : " required"}>`}
 		</div>`;
 	/** What few people fill in is one line, until it is wanted or something is in it. */
 	const optional = (name: keyof Answers, title: string, drawn: string) =>
@@ -648,9 +668,9 @@ function offerForm(
 		const { offer, what, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
-				<input type="radio" name="package" value="${one.id}"${one.post ? " data-post" : ""}${isPost(one) ? " data-alone" : ""}${pictures ? ` data-cuts="${esc(JSON.stringify(cutsOf(one, spots)))}"` : ""}${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
+				<input type="radio" name="package" value="${one.id}"${one.post ? " data-post" : ""}${isPost(one) ? " data-alone" : ""}${isDouble(one, spots) ? " data-both" : ""}${pictures || both.length > 0 ? ` data-cuts="${esc(JSON.stringify(cutsOf(one, spots)))}"` : ""}${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(asking(one))}</b></span>
-				${[hint(what), hint(offer), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
+				${[hint(what), hint(offer), pictures || both.length > 0 ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
 	};
 	/** The pages to pick from, each with when it is free. Its package is chosen above. */
@@ -707,6 +727,19 @@ function offerForm(
 					<input id="picture" name="picture" type="file" accept="${ACCEPTED}"${sizes.length > 0 ? " multiple" : ""}${marks("picture", "yes")}${some("picture") || theirs?.pictures.length ? "" : " required"}>
 				</div>
 				${field("alt", t`What the picture shows`, t`For people who can’t see it. Say any words that are in it`)}`;
+	/** The picture for emails, where a package is on the website and in emails too. */
+	const mailing = () => {
+		const sizes = [...new Set(both.flatMap((one) => emailKindsOf(one, spots)?.sizes ?? []))];
+		return `<fieldset class="for-mail"><legend>${t`Your ad in emails`}</legend>
+				<p class="hint">${t`An email shows one picture. It opens the same address as your ad on the website.`}</p>
+				<div class="field">
+					<label for="mail_picture">${t`Picture for emails`}</label>
+					<p class="hint" id="mail_picture-hint"><span data-plain>${t`A PNG, JPEG, GIF or WebP of up to 2 MB.`} ${t`Exactly ${esc(saySizes(sizes))}, or twice that for sharp screens.`}${sizes.length > 1 ? t` You can choose several files at once, one for each size.` : ""}</span></p>${problem("mail_picture") || (count > 0 || wrong ? `<p class="problem">${t`Choose your picture again. Browsers don’t keep it.`}</p>` : "")}
+					<input id="mail_picture" name="mail_picture" type="file" accept="${ACCEPTED}"${sizes.length > 1 ? " multiple" : ""}${marks("mail_picture", "yes")}${both.length < sold.length ? "" : " required"}>
+				</div>
+				${field("mail_alt", t`What the picture for emails shows`, t`For people who can’t see it. Say any words that are in it`)}
+			</fieldset>`;
+	};
 	const count = Object.keys(problems).length;
 	const its = quoted(
 		shop,
@@ -717,7 +750,7 @@ function offerForm(
 	);
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? t`One answer needs a change. Nothing was sent yet.` : t`${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
-		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
+		<form method="post" action="/${site.key}/sponsor"${pictures || both.length > 0 ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">${theirs ? `<input type="hidden" name="with" value="${theirs.key}">` : ""}
 			<fieldset${marks("package", "")}><legend>${t`Package`}</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
 			${field("starts", t`First day`, "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
@@ -732,8 +765,8 @@ function offerForm(
 					: ""
 			}</p>
 			${sold.some((one) => one.post) ? `<fieldset class="brief"><legend>${t`Your post or episode`}</legend>${field("brief", t`What it should be about`, t`The points you want in it, and who it is for. ${esc(site.name)} makes it with you. It comes out on the first day, unless you agree on another`)}</fieldset>` : ""}
-			<fieldset><legend>${offered.length > 0 ? `<span class="for-ad">${t`Your ad`}</span><span class="for-post">${t`Your business`}</span>` : t`Your business`}</legend>
-				<p class="hint for-ad">${t`Readers see it under the word “${esc(site.label)}”.`}</p>
+			<fieldset><legend>${offered.length > 0 ? `<span class="for-ad">${both.length > 0 ? `<span class="not-mail">${t`Your ad`}</span><span class="for-mail">${t`Your ad on the website`}</span>` : t`Your ad`}</span><span class="for-post">${t`Your business`}</span>` : t`Your business`}</legend>
+				${inMail ? "" : `<p class="hint for-ad">${t`Readers see it under the word “${esc(site.label)}”.`}</p>`}
 				${
 					offered.length > 1
 						? `<div class="field kinds" role="radiogroup" aria-label="${t`Kind of ad`}"${marks("format", "")}>${problem("format")}${offered
@@ -752,6 +785,7 @@ function offerForm(
 				${field("url", t`Address it opens`, "", 'type="url" placeholder="https://" inputmode="url"')}
 				${canTry(shop) ? see() : ""}
 			</fieldset>
+			${both.length > 0 ? mailing() : ""}
 			<fieldset><legend>${t`About you`}</legend>
 				<p class="hint">${t`Only ${esc(site.name)} sees this.`}</p>
 				${field("website", t`Your website`, "", 'type="url" placeholder="https://" autocomplete="url"')}
@@ -827,7 +861,7 @@ async function status(request: Request, db: D1Database, key: string, link: strin
 	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
 	if (!one || !site || one.site_id !== site.id || replaced)
 		return say(404, t`There is no request here`, t`Check that you have the whole link. It may have been turned off, or the request deleted.`);
-	if (url.searchParams.has("picture")) return showPicture(bucket, [one, ...readSizes(one.sizes)][Number(url.searchParams.get("picture"))]?.img ?? "");
+	if (url.searchParams.has("picture")) return showPicture(bucket, shownIn(one)[Number(url.searchParams.get("picture"))]?.img ?? "");
 	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
 	return bookingPage(request, db, booked, one, site, now, send, bucket);
@@ -1036,16 +1070,23 @@ function box(words: (string | undefined)[], url: string, imgs: string | string[]
 		.join(`<br>`)}</p><p class="hint">${t`Opens ${`<bdi>${esc(url)}</bdi>`}`}</p></div>`;
 }
 
-/** A request's own ad, with its picture from its private page until it is booked. */
-function askedAd(one: SponsorRequest, site: Site | undefined): string {
+/** A request's own ad, and the one for its emails where that is another. */
+function askedAds(one: SponsorRequest, site: Site | undefined): string[] {
+	const mail = emailAdOf(one);
+	return [askedAd(one, site), ...(mail ? [askedAd(mail, site, 1 + readSizes(one.sizes).length)] : [])];
+}
+
+/** One of them, with its pictures from its private page until it is booked. The first of those is this one there (shownIn() in pictures.ts). */
+function askedAd(one: SponsorRequest, site: Site | undefined, first = 0): string {
 	const { sponsored, title, desc, ctatext, alt } = served({ ...one, icon: "" });
-	const pictures = [one, ...readSizes(one.sizes)].map((cut: Cut, at) =>
-		ASKED_KEY.test(cut.img) && site
+	const pictures = [one, ...readSizes(one.sizes)].map((cut: Cut, its) => {
+		const at = first + its;
+		return ASKED_KEY.test(cut.img) && site
 			? `/${site.key}/sponsor/${one.key}?picture${at === 0 ? "" : `=${at}`}`
 			: IMAGE_KEY.test(cut.img)
 				? libraryPicture(cut.img)
-				: "",
-	);
+				: "";
+	});
 	return box([sponsored, title, desc, ctatext], one.url, pictures.filter(Boolean), alt);
 }
 
@@ -1866,12 +1907,14 @@ async function answering(
 }
 
 /** The names of the websites a request is for, the one it was asked on first. */
-async function sitesAsked(db: D1Database, one: SponsorRequest): Promise<string[]> {
+async function sitesAsked(db: D1Database, one: SponsorRequest): Promise<Pick<Site, "name" | "channel">[]> {
 	const { results } = await db
-		.prepare("SELECT name FROM sites WHERE id IN (SELECT site_id FROM placements WHERE instr(',' || ?2 || ',', ',' || id || ',') > 0) ORDER BY id != ?1, id")
+		.prepare(
+			"SELECT name, channel FROM sites WHERE id IN (SELECT site_id FROM placements WHERE instr(',' || ?2 || ',', ',' || id || ',') > 0) ORDER BY id != ?1, id",
+		)
 		.bind(one.site_id, one.placements)
-		.all<{ name: string }>();
-	return results.map((each) => each.name);
+		.all<Pick<Site, "name" | "channel">>();
+	return results;
 }
 
 /** Where a request or a booking stands, for its sponsor. A booking the operator made has no request. */
@@ -1899,7 +1942,7 @@ async function standingPage(
 			: one?.status === "declined"
 				? { is: t`Declined`, means: t`${name} can’t run this one.` }
 				: stageOf(booked, name, now);
-	const ads = booked?.creatives.length ? adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : one ? [askedAd(one, by ? undefined : site)] : [];
+	const ads = booked?.creatives.length ? adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : one ? askedAds(one, by ? undefined : site) : [];
 	const zone = booked?.sites[0]?.time_zone ?? "UTC";
 	const today = dayIn(now, zone);
 	/** What their ad still needs. Each ad gets what they can say about it. */
@@ -1949,9 +1992,10 @@ async function standingPage(
 		change: booked && order ? changeBox(db, booked, order, name, pathname, today, now) : "",
 	});
 	const shared = order?.status === "draft" ? null : links?.results;
-	const all = booked && order ? sitesOf(order, booked).map((each) => each.name) : asked;
+	const all: Pick<Site, "name" | "channel">[] = booked && order ? sitesOf(order, booked) : asked;
 	const several = all.length > 1 ? all : [];
-	const on = several.length > 0 ? sayNames(several) : name;
+	const on = several.length > 0 ? sayNames(several.map((each) => each.name)) : name;
+	const listed = (what: string, some: typeof all) => (some.length > 0 ? `<dt>${what}</dt><dd>${esc(some.map((each) => each.name).join(", "))}</dd>` : "");
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
 	const prices = order && booked ? pricesTold(order, booked) : [];
@@ -1982,7 +2026,13 @@ async function standingPage(
 		${ads.length > 0 ? `<h2>${t`Your ad`}</h2>${ads.join("")}` : ""}
 		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
 		<h2>${t`Booking`}</h2>
-		<dl>${one ? `<dt>${t`Package`}</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>${t`Pages`}</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>${t`Dates`}</dt><dd>${esc(span(starts, ends))}</dd>${several.length > 0 ? `<dt>${t`Websites`}</dt><dd>${esc(several.join(", "))}</dd>` : ""}${
+		<dl>${one ? `<dt>${t`Package`}</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>${t`Pages`}</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>${t`Dates`}</dt><dd>${esc(span(starts, ends))}</dd>${listed(
+			t`Websites`,
+			several.filter((each) => each.channel !== "email"),
+		)}${listed(
+			t`Emails`,
+			several.filter((each) => each.channel === "email"),
+		)}${
 			order?.network || (!order && one?.network) ? `<dt>${t`Network`}</dt><dd>${t`Also on websites that are added while it runs, at no extra cost`}</dd>` : ""
 		}${(booked?.mentions ?? [])
 			.map((each) => `<dt>${each.kind === "post" ? t`Post` : t`Podcast`}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
@@ -2150,6 +2200,8 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		[t`Link text`, it.ctatext],
 		[t`Opens`, it.url],
 		[t`Picture shows`, it.alt ?? ""],
+		[t`Picture for emails`, it.mail?.picture ?? ""],
+		[t`It shows`, it.mail?.alt ?? ""],
 		[t`In the 30 days before`, it.past ?? ""],
 		[t`They added`, it.note],
 	];

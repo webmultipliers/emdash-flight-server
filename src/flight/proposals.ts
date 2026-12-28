@@ -14,7 +14,7 @@ import { parts } from "./pages.ts";
 import { pagesFor, sayShare } from "./past.ts";
 import { isRising, quote, sayQuote } from "./pricing.ts";
 import { isWide, sayNames, sayWhere, sitesOn } from "./reach.ts";
-import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost } from "./requests.ts";
+import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost, emailKindsOf } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
@@ -105,6 +105,8 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 	const ids = parts(one.placements);
 	const did = past && placed ? await lately(db, today, isWide(one, spots) ? 0 : site.id, pagesFor([{ pages: pages.join(), choose: 0 }])) : new Map();
 	const { formats, sizes } = kindsOf(one, spots);
+	const mail = emailKindsOf(one, spots);
+	const kinds = mail ? t`${sayKinds(formats, sizes)} on the website, and ${sayKinds(mail.formats, mail.sizes)} in emails` : sayKinds(formats, sizes);
 	const sites = sitesFrom(site, spots);
 	const free = open(one, pages).some((each) => each.starts <= starts && starts <= each.ends);
 	return {
@@ -126,7 +128,7 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 			[t`Share`, placed && part(one.voice, one.whole === 1)],
 			[t`Dates`, placed ? span(starts, placed) : ""],
 			[t`Post or episode`, one.post && sayPost(one.post, starts)],
-			[t`Kind of ad`, sayKinds(formats, sizes).replace(/^./, (first) => first.toUpperCase())],
+			[t`Kind of ad`, kinds.replace(/^./, (first) => first.toUpperCase())],
 			[t`Payment`, one.prepaid ? t`Before the ad runs` : ""],
 			[t`Renewing`, placed && renewing(renewTime(one.days, one.renew_days))],
 		],

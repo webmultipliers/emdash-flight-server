@@ -1170,6 +1170,11 @@ export const MIGRATIONS: string[][] = [
 	// 0.107.0: an email with placements of its own is kept beside the sites, because everything that names a site names one the same way.
 	// `sold_with` is the site whose terms, invoices and page for sponsors it shares, or 0 for one that has its own.
 	["ALTER TABLE sites ADD COLUMN channel TEXT NOT NULL DEFAULT 'web'", "ALTER TABLE sites ADD COLUMN sold_with INTEGER NOT NULL DEFAULT 0"],
+	// 0.108.0: what is sold on the web and in emails together can have a price for its part in emails, and a request for it brings a picture for the emails too (EmailAd in pictures.ts).
+	[
+		...["packages", "sponsor_requests"].map((table) => `ALTER TABLE ${table} ADD COLUMN email_price INTEGER`),
+		"ALTER TABLE sponsor_requests ADD COLUMN email_ad TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

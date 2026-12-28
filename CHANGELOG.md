@@ -16,6 +16,18 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.108.0
+
+**One package can be on your website and in your emails.** A sponsor asks for it once, for one price, and gets one booking and one invoice.
+
+- **Choosing its places** shows websites and emails in two lists, with one tick for every email. A package for the entire network, which is websites only, can have emails beside it.
+- **A sponsor sends an ad for each.** On your page for sponsors they write or choose the ad for the website as before, and a picture for the emails, which they cut to size there. Booking the request puts each ad where it belongs.
+- **Its part in emails can have a price**, under **Price** on the package. An order booked from it starts with a price for each part, so what a thousand cost is said for the website and for emails too.
+- **The media kit** has a heading for packages on the website, in emails and in both. An ad to try can be looked at in an email. Where a sponsor reads a list of places, the ones in emails say so.
+- A sponsor who sees their booking reads its websites and its emails apart.
+
+Packages you have already don't change. An AI app reads the price of the part in emails, and which ad a request brought for them. Setting that price is in the admin for now.
+
 ## 0.107.0
 
 **Your emails have a place of their own.** Until now a place for an ad in an email was one of the places on a website, so you needed a website to sell one, and nothing said which email it was in. Now an email is something you have, as a website is.

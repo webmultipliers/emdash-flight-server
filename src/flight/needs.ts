@@ -10,7 +10,7 @@ import { type Answer, saidOf } from "./approvals.ts";
 import { type Ad, CODE, isWebAddress } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
-import { readSizes } from "./pictures.ts";
+import { readEmailAd, readSizes } from "./pictures.ts";
 import type { Creative, Order, Records, SponsorRequest } from "./store.ts";
 import { addDays, written } from "./time.ts";
 import { listed, t } from "./words.ts";
@@ -45,13 +45,25 @@ export const adsIn = (order: Order, all: Pick<Records, "creatives" | "flights" |
 			all.mentions.some((one) => one.order_id === order.id && one.creative_id === ad.id),
 	);
 
+/** What a request has for its emails, as an ad of its own, or null. */
+export function emailAdOf(one: SponsorRequest): SponsorRequest | null {
+	const its = readEmailAd(one.email_ad);
+	if (!its || its.cuts.length === 0) return null;
+	const { alt, cuts, original, focus } = its;
+	return { ...one, format: "banner", title: "", desc: "", ctatext: "", alt, ...cuts[0], sizes: JSON.stringify(cuts.slice(1)), original, focus };
+}
+
 /** Whether an ad is still word for word what its sponsor wrote in their request, which needs no second yes. */
 export const isOwn = (order: Order, ad: Creative, requests: SponsorRequest[]): boolean =>
 	requests.some(
 		(one) =>
 			one.order_id === order.id &&
-			(["format", "sponsored", "title", "desc", "ctatext", "url", "alt"] as const).every((name) => one[name] === ad[name]) &&
-			[one.img, ...readSizes(one.sizes).map((cut) => cut.img)].includes(ad.img),
+			[one, emailAdOf(one)].some(
+				(its) =>
+					its !== null &&
+					(["format", "sponsored", "title", "desc", "ctatext", "url", "alt"] as const).every((name) => its[name] === ad[name]) &&
+					[its.img, ...readSizes(its.sizes).map((cut) => cut.img)].includes(ad.img),
+			),
 	);
 
 /** The words an ad has none of yet, by the names a sponsor knows them by. */

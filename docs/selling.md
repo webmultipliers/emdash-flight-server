@@ -6,7 +6,7 @@ For a sponsor you agreed with some other way, [book the ad yourself](admin.md#bo
 
 ## Open the page
 
-1. Under **Inventory**, **Packages**, add what you offer: which places for an ad, for how many days, at what price. The admin calls such a place a placement. With more than one website, a package can have places [on several, or on all of them](network.md#sell-a-package-for-several-websites).
+1. Under **Inventory**, **Packages**, add what you offer: which places for an ad, for how many days, at what price. The admin calls such a place a placement. With more than one website, a package can have places [on several, or on all of them](network.md#sell-a-package-for-several-websites). It can be [in your emails too](email-ads.md#sell-both-in-one-package).
 2. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
 3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen.
 
@@ -16,7 +16,7 @@ When somebody shares a link to one of your public pages, in a chat or on a socia
 
 ### The media kit
 
-A media kit is what a sponsor reads before they ask. Yours opens together with the page, at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone. What a sponsor writes there goes along to the form. What your placements did lately is in it only for packages where you turned that on.
+A media kit is what a sponsor reads before they ask. Yours opens together with the page, at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone, or in an email. What a sponsor writes there goes along to the form. What your placements did lately is in it only for packages where you turned that on.
 
 With several sites, `/?site=<site>` is the address of each, or give each [an address of its own](own-domain.md#several-websites). While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
 

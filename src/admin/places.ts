@@ -4,7 +4,8 @@
 export interface Pick {
 	value: string;
 	label: string;
-	site: { id: number; name: string };
+	/** The website it is on, or the email it is in. */
+	site: { id: number; name: string; email?: boolean };
 	/** The kinds of ad it takes. */
 	hint?: string;
 	/** Whether it is turned off, or its website is. */
@@ -39,5 +40,16 @@ export const tickOf = (ids: string[], picked: string[]): "all" | "some" | "none"
 };
 
 const count = (number: number, one: string): string => `${number} ${one}${number === 1 ? "" : "s"}`;
-/** Such as “3 placements on 2 websites”. */
-export const sayPicked = (chosen: Pick[]): string => `${count(chosen.length, "placement")} on ${count(bySite(chosen).length, "website")}`;
+/** On websites, and in emails: they are picked apart, and never counted as one. */
+export const byChannel = (options: Pick[]): { web: Pick[]; mail: Pick[] } => ({
+	web: options.filter((one) => !one.site.email),
+	mail: options.filter((one) => one.site.email),
+});
+
+/** Such as “3 placements on 2 websites and 1 in 1 email”. */
+export function sayPicked(chosen: Pick[]): string {
+	const { web, mail } = byChannel(chosen);
+	const said = web.length > 0 ? `${count(web.length, "placement")} on ${count(bySite(web).length, "website")}` : "";
+	if (mail.length === 0) return said;
+	return `${said ? `${said} and ${mail.length}` : count(mail.length, "placement")} in ${count(bySite(mail).length, "email")}`;
+}

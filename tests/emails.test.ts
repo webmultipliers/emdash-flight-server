@@ -116,7 +116,7 @@ test("what is in an email counts as the website's that sells it, and as the emai
 	const both = { placements: `${page},${placement}`, network: "" };
 	assert.equal(isWide(both, all.placements), false, "a website and its email are one seller");
 	assert.equal(isWide({ placements: `${page},${there}`, network: "" }, all.placements), true);
-	assert.equal(sayWhere([String(page), String(placement)], all.placements, all.sites, site), "Top, First story");
+	assert.equal(sayWhere([String(page), String(placement)], all.placements, all.sites, site), "Top, First story (in emails)");
 	const shown = async () => (await mediaKit(db, "shop", NOW, "https://ads.example")).text();
 	await add(db, "sites", { selling: true }, site);
 	assert.match(await shown(), /In the email[\s\S]*in First story/);

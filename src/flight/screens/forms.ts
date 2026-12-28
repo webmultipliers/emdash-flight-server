@@ -56,7 +56,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	],
 	packages: [
 		["What it sells", ["network", "placements", "voice", "days"]],
-		["Price", ["amount", "currency"]],
+		["Price", ["amount", "currency", "email_price"]],
 		["With a post or an episode", ["post", "post_price", "site_id"]],
 		["Pages", ["pages", "choose", "whole"]],
 		["Offers and payment", ["offers_until", "prepaid"]],
@@ -115,7 +115,7 @@ function picks(some: Placement[], all: Records, network?: { field: string; none:
 		places: some.map((one) => ({
 			value: String(one.id),
 			label: one.name,
-			site: { id: one.site_id, name: site(one)?.name ?? "" },
+			site: { id: one.site_id, name: site(one)?.name ?? "", ...(isEmail(one.position) && { email: true }) },
 			hint: takes(one),
 			off: !one.enabled || !site(one)?.enabled,
 		})),
@@ -801,7 +801,8 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				...sellers(all.sites).map((one) => ({ value: String(one.id), label: one.name })),
 			]);
 			if (usual && !given.site_id && home.type === "select") home.initial_value = "";
-			const part = (field: "post_price", label: string): FormField => ({
+			const [webs, mails] = [false, true].map((which) => all.placements.some((one) => isEmail(one.position) === which));
+			const part = (field: "post_price" | "email_price", label: string): FormField => ({
 				...{ type: "text_input", action_id: field, label, placeholder: "400.00" },
 				initial_value: given[field] ?? (kept && kept[field] !== null ? fromUnits(kept[field], kept.currency) : ""),
 			});
@@ -822,7 +823,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				{
 					type: "checkbox",
 					action_id: "placements",
-					label: several ? "Placements. The package is on the page for sponsors of each website you choose" : "Placements. Sponsors see their names",
+					label: several
+						? "Placements. The package is on the page for sponsors of each website you choose"
+						: webs && mails
+							? "Placements. One package can be on the website and in emails. Sponsors see their names"
+							: "Placements. Sponsors see their names",
 					...picks(
 						all.placements,
 						all,
@@ -851,6 +856,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"post_price",
 					"What the post or episode costs of that price (optional). With it, price rules and discount codes change only the price of the ad space, and an order booked from it starts with each price",
 				),
+				...(webs && mails
+					? [
+							part(
+								"email_price",
+								"What its part in emails costs of that price (optional), where it is on a website too. An order booked from it starts with each price, so results in emails and on the website each get their own rate",
+							),
+						]
+					: []),
 				date(
 					"offers_until",
 					"Take offers until (leave empty to sell it at its price). Sponsors name their share and price, from the price above on, and you choose after that day",
@@ -885,7 +898,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				toggle("Goes live once it is paid", "You still accept each request. Once its order is paid in full, it is authorized by itself.", "prepaid", "0"),
 				toggle(
 					"Let sponsors send a picture",
-					"For an image ad or a banner, when all of its placements take one. Only you and they see it until you book the request.",
+					"For an image ad or a banner, when all of its placements on websites take one. In emails an ad is always a picture. Only you and they see it until you book the request.",
 					"pictures",
 				),
 				toggle(

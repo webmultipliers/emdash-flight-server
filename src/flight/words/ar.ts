@@ -1243,4 +1243,24 @@ export default {
 	"Each day as a bar: how often your ad’s picture was loaded. The most on one day was {0}.":
 		"كل يوم كعمود: عدد مرات تحميل صورة إعلانك. كان أعلى عدد في يوم واحد {0}.",
 	"Your ad’s picture each day, loaded up to {0} times. The numbers are in the table below.": "صورة إعلانك كل يوم، حُمِّلت حتى {0} مرة. الأرقام في الجدول أدناه.",
+	"On the website and in emails": "على الموقع وفي الرسائل البريدية",
+	"Posts and episodes": "المقالات والحلقات",
+	"Picture for emails": "صورة الرسائل البريدية",
+	"In an email": "في رسالة بريدية",
+	"An email to its readers": "رسالة بريدية إلى قرائه",
+	"Ad space on the website": "المساحة الإعلانية على الموقع",
+	"Ad space in emails": "المساحة الإعلانية في الرسائل البريدية",
+	"{0} on the website, and {1} in emails": "{0} على الموقع، و{1} في الرسائل البريدية",
+	"{0} (in emails)": "{0} (في الرسائل البريدية)",
+	"Takes two ads, one for the website ({0}) and one for emails ({1})": "يتضمن إعلانين، واحد للموقع ({0}) وواحد للرسائل البريدية ({1})",
+	"Your ad in emails": "إعلانك في الرسائل البريدية",
+	"Your ad on the website": "إعلانك على الموقع",
+	"An email shows one picture. It opens the same address as your ad on the website.":
+		"تعرض الرسالة البريدية صورة واحدة. وتفتح العنوان نفسه الذي يفتحه إعلانك على الموقع.",
+	"Exactly {0}, or twice that for sharp screens.": "بمقاس {0} تمامًا، أو ضعفه للشاشات عالية الدقة.",
+	"What the picture for emails shows": "ما تعرضه صورة الرسائل البريدية",
+	"It shows": "تعرض",
+	Emails: "الرسائل البريدية",
+	"<strong>Your ad runs.</strong> It loads each time a reader opens an email it is in.":
+		"<strong>يُعرض إعلانك.</strong> يُحمَّل كلما فتح قارئ رسالة بريدية تتضمنه.",
 } satisfies Words;

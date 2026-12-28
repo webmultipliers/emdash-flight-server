@@ -64,7 +64,7 @@ async function shop(pack: Values) {
 }
 
 const pack: Priced = {
-	...{ amount: 50000, currency: "USD", days: 14, placements: "1", post: "post", post_price: 40000 },
+	...{ amount: 50000, currency: "USD", days: 14, placements: "1", post: "post", post_price: 40000, email_price: null },
 	...{ bundle: 0, seasons: "", rises: "", early_days: 0, early_percent: 0 },
 };
 const code: Discount = { code: "SPRING10", percent: 10, amount: null, currency: "USD" };

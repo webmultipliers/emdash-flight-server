@@ -26,7 +26,7 @@ Card payments from all of them go to the one Stripe account you connect.
 Under **Inventory**, **Packages**, add one. **Where it runs** has the choice:
 
 - **Placements you choose**: tick places on one website or on several.
-- **The entire network**, for text ads, image ads or banners: every place that takes that kind of ad, on every website.
+- **The entire network**, for text ads, image ads or banners: every place that takes that kind of ad, on every website. Emails aren't in it: tick those it should be in too under it.
 
 ![The choice of where a package runs: two websites are ticked, one of them with both of its places, and the line under them says 3 placements on 2 websites](network/network-pick.png)
 

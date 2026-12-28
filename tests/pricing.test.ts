@@ -20,6 +20,7 @@ const plain: Priced = {
 	placements: "1",
 	post: "",
 	post_price: null,
+	email_price: null,
 	bundle: 0,
 	seasons: "",
 	early_days: 0,

@@ -5,13 +5,14 @@
  * placements did where a package says so. Never a sponsor, a tier or a booking.
  */
 
+import { type ChannelKey, channelOf } from "./channels.ts";
 import script from "./client/kit.js?raw";
 import { FORMATS, LIMITS, SHAPE } from "./creative.ts";
 import { parts } from "./pages.ts";
 import { MOST_PICTURE } from "./pictures.ts";
 import { isWide, sayWide } from "./reach.ts";
 import { MAIL_NOTE, NOTE } from "./report.ts";
-import { isPost, kindsOf, LEAST, saySizes } from "./requests.ts";
+import { isPost, kindsOf, LEAST, saySizes, emailKindsOf } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { answering } from "./speaking.ts";
@@ -86,8 +87,33 @@ function kit(shop: Shop): string {
 		</header>`;
 	if (sold.length === 0) return `${head}<p>${t`Nothing is on offer right now.`}</p>`;
 	return `${head}${numbers(shop)}${trying(shop)}
-		<section id="packages"><h2>${t`Packages`}</h2><div class="cards">${sold.map((one) => card(one, shop)).join("")}</div></section>
+		${offering(shop)}
 		${knowing(shop)}`;
+}
+
+/** Where a package is: on the website, in emails, in both, or nowhere, which is a post alone. */
+const partOf = (one: Package, { spots }: Shop): string =>
+	[...new Set(spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map(channelOf))].sort().reverse().join(" ");
+
+/** The packages, under what they are in where that isn't the same for all of them. */
+function offering(shop: Shop): string {
+	const groups = Map.groupBy(shop.sold, (one) => partOf(one, shop));
+	const names: Record<string, string> = {
+		web: t`On the website`,
+		email: t`In emails`,
+		"web email": t`On the website and in emails`,
+		"": t`Posts and episodes`,
+	};
+	const apart = groups.has("email") || groups.has("web email") ? groups.size > 1 : false;
+	const cards = (some: Package[]) => `<div class="cards">${some.map((one) => card(one, shop, apart ? "h4" : "h3")).join("")}</div>`;
+	return `<section id="packages"><h2>${t`Packages`}</h2>${
+		apart
+			? Object.entries(names)
+					.filter(([which]) => groups.has(which))
+					.map(([which, name]) => `<h3 class="part-of">${name}</h3>${cards(groups.get(which) ?? [])}`)
+					.join("")
+			: cards(shop.sold)
+	}</section>`;
 }
 
 /** What the placements of the packages that say so did lately, together. A package that is on other websites too counts for what it has here. */
@@ -143,20 +169,41 @@ function onPages(some: Lately[], today: string): string {
 }
 
 /** Write an ad and see it in place. The button takes the words along to the request form, where nothing is sent before the sponsor says so. */
-function trying({ site, spots, sold: all }: Shop): string {
+function trying(shop: Shop): string {
+	const { site, spots, sold: all } = shop;
 	// A post alone has no ad to try.
 	const sold = all.filter((one) => !isPost(one));
 	if (sold.length === 0) return "";
 	const kinds = new Map(sold.map((one) => [one.id, kindsOf(one, spots)]));
+	const mails = new Map(sold.map((one) => [one.id, emailKindsOf(one, spots)]));
+	const both = [...mails.values()].some((one) => one !== null);
 	const offered = Object.keys(FORMATS).filter((format) => [...kinds.values()].some((one) => one.formats.includes(format)));
 	const pictures = offered.some((format) => format !== "text");
 	const first = kinds.get(sold[0].id)?.formats[0] ?? "text";
+	const placed = (one: Package, channel?: ChannelKey) =>
+		spots
+			.filter((spot) => parts(one.placements).includes(String(spot.id)) && (!channel || channelOf(spot) === channel))
+			.map((spot) => spot.name)
+			.join(", ");
 	const where = (one: Package) => {
 		if (isWide(one, spots)) return capital(sayWide(one, spots, sitesFrom(site, spots)));
-		const names = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
-		return names.length > 0 ? names.join(", ") : t`A post or an episode`;
+		return placed(one) || t`A post or an episode`;
 	};
-	const about = Object.fromEntries(sold.map((one) => [one.id, { ...kinds.get(one.id), where: where(one) }]));
+	const about = Object.fromEntries(
+		sold.map((one) => {
+			const { formats = [], sizes = [] } = kinds.get(one.id) ?? {};
+			const mail = mails.get(one.id);
+			return [
+				one.id,
+				{
+					...{ formats, sizes, where: mail && !isWide(one, spots) ? placed(one, "web") : where(one) },
+					// A mail app shows an ad as nothing but its picture, so the page draws it in an email.
+					...(partOf(one, shop) === "email" && { alone: true }),
+					...(mail && { mail: { sizes: mail.sizes, where: placed(one, "email") } }),
+				},
+			];
+		}),
+	);
 	const field = (name: keyof typeof LIMITS, label: string, example: string) =>
 		`<div class="field ${name}"><label for="try-${name}">${label}</label><p class="hint" data-left="${name}">${t`Up to ${LIMITS[name]} characters`}</p>${
 			name === "desc"
@@ -189,11 +236,14 @@ function trying({ site, spots, sold: all }: Shop): string {
 					${pictures ? `<div class="field picture"><label for="try-picture">${t`Picture`}</label><p class="hint">${t`It stays in your browser. You choose it again when you send your request.`}</p><input id="try-picture" type="file" accept="image/*"></div>` : ""}
 					${offered.includes("image") ? field("title", t`Headline`, words.title) : ""}
 					${offered.some((format) => format !== "banner") ? field("desc", t`Message`, words.desc) + field("ctatext", t`Link text`, words.ctatext) : ""}
+					${both ? `<div class="field" data-mailed hidden><label for="try-mail">${t`Picture for emails`}</label><p class="hint">${t`It stays in your browser. You choose it again when you send your request.`}</p><input id="try-mail" type="file" accept="image/*"></div>` : ""}
 					<button>${t`Go on with this ad`}</button>
 				</form>
-				<div class="stage" data-stage data-format="${first}" data-screen="desktop">
+				<div class="stage" data-stage data-format="${first}" data-screen="desktop" data-in="${partOf(sold[0], shop) === "email" ? "email" : "web"}">
+					${both ? `<p class="screens" data-channels hidden><button type="button" data-channel="web" aria-pressed="true">${t`On the website`}</button> <button type="button" data-channel="email" aria-pressed="false">${t`In an email`}</button></p>` : ""}
 					<p class="screens" data-screens hidden><button type="button" data-width="desktop" aria-pressed="true">${t`Computer`}</button> <button type="button" data-width="phone" aria-pressed="false">${t`Phone`}</button></p>
 					<div class="sheet">
+						<p class="from" aria-hidden="true"><b>${esc(site.name)}</b><span>${t`An email to its readers`}</span></p>
 						<div class="lines" aria-hidden="true"><b></b>${line(100)}${line(92)}</div>
 						<div class="spot"><span class="label">${esc(site.label)}</span>
 							<div class="shown-ad">
@@ -203,13 +253,13 @@ function trying({ site, spots, sold: all }: Shop): string {
 						</div>
 						<div class="lines" aria-hidden="true">${line(97)}${line(100)}${line(64)}</div>
 					</div>
-					<p class="hint">${t`Where:`} <span data-part="where">${esc(where(sold[0]))}</span>${t`. The fonts and colors are the website’s own.`}</p>
+					<p class="hint">${t`Where:`} <span data-part="where">${esc(where(sold[0]))}</span><span class="on-pages">${t`. The fonts and colors are the website’s own.`}</span></p>
 				</div>
 			</div>
 		</section>`;
 }
 
-function card(one: Package, shop: Shop): string {
+function card(one: Package, shop: Shop, title: "h3" | "h4"): string {
 	const { site, when } = shop;
 	const { offer, what, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 	const hint = (words: string) => (words ? `<p class="hint">${words}</p>` : "");
@@ -225,14 +275,15 @@ function card(one: Package, shop: Shop): string {
 				.join("")}</select></div>`
 		: "";
 	return `<form class="box" method="get" action="/${site.key}/sponsor"><input type="hidden" name="package" value="${one.id}">
-			<h3>${esc(one.name)}</h3><p class="price">${esc(asking(one))}</p>${hint(offer)}${hint(rules)}<p>${what}.</p>${about && `<p>${about}</p>`}
+			<${title}>${esc(one.name)}</${title}><p class="price">${esc(asking(one))}</p>${hint(offer)}${hint(rules)}<p>${what}.</p>${about && `<p>${about}</p>`}
 			${hint(free || t`Every day of the next year is free.`)}${hint(takes)}${hint(pays)}${hint(renews)}${hint(did)}${pages}
 			<button>${one.offers_until ? t`Make an offer` : t`Ask for this`}</button></form>`;
 }
 
 /** What each kind of ad needs, how it goes, and where a sponsor finds what is theirs. */
-function knowing({ site, spots, sold }: Shop): string {
-	const kinds = sold.map((one) => kindsOf(one, spots));
+function knowing(shop: Shop): string {
+	const { site, spots, sold } = shop;
+	const kinds = sold.flatMap((one) => [kindsOf(one, spots), emailKindsOf(one, spots) ?? []].flat());
 	const takes = (format: string) => kinds.some((one) => one.formats.includes(format));
 	const sizes = [...new Set(kinds.flatMap((one) => one.sizes))];
 	const words = t`business name up to ${LIMITS.sponsored} characters, message up to ${LIMITS.desc}, link text up to ${LIMITS.ctatext}`;
@@ -253,7 +304,7 @@ function knowing({ site, spots, sold }: Shop): string {
 		<section id="how"><h2>${t`How it goes`}</h2><ol>
 			<li>${t`<strong>You ask.</strong> Choose a package and a first day, and write your ad. You need no account, and asking isn’t a purchase.`}</li>
 			<li>${t`<strong>${esc(site.name)} answers.</strong> Someone reads every request before anything runs.`}</li>
-			<li>${t`<strong>Your ad runs.</strong> Readers see it under the word “${esc(site.label)}”.`}</li>
+			<li>${sold.every((one) => partOf(one, shop) === "email") ? t`<strong>Your ad runs.</strong> It loads each time a reader opens an email it is in.` : t`<strong>Your ad runs.</strong> Readers see it under the word “${esc(site.label)}”.`}</li>
 			<li>${t`<strong>You see what it did.</strong> Your own page shows it day by day, for as long as you have its link.`}</li>
 		</ol></section>
 		<section id="yours"><h2>${t`Already a sponsor?`}</h2><p>${t`Your private page has your booking, your ad and its results, and you can approve the ad, ask for a change or write about it there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.`}</p></section>`;
@@ -266,7 +317,9 @@ h1 { font-size: clamp(2rem, 6vw, 3.25rem); letter-spacing: -0.02em; }
 header p:not(.hint, .buttons) { max-width: 40rem; font-size: 1.125rem; }
 main > section { margin-block: 3.5rem 0; scroll-margin-top: 1rem; }
 main > section > h2 { margin-block-start: 0; font-size: 1.5rem; }
-h3 { margin: 0; font-size: 1.125rem; }
+h3, h4 { margin: 0; font-size: 1.125rem; }
+.cards + .part-of { margin-block-start: 2rem; }
+.part-of { margin-block-end: 0.75rem; }
 #numbers h3 { margin-block-end: 0.5rem; }
 #numbers p + h3 { margin-block-start: 2rem; }
 .bar { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; max-width: 62rem; margin-inline: auto; padding: 1rem 1.25rem 0; }
@@ -293,14 +346,18 @@ label[hidden] { display: none; }
 .screens [aria-pressed=true] { font-weight: 600; box-shadow: inset 0 0 0 2px CanvasText; }
 .sheet { padding: 1.5rem; margin-block-end: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 [data-screen=phone] .sheet { max-width: 22.5rem; padding: 1rem; }
+.from { display: none; margin: 0 0 1.25rem; padding-block-end: 0.75rem; border-block-end: 1px solid var(--line); }
+.from > * { display: block; }
+[data-in=email] .from { display: block; }
+[data-stage][data-in=email] :is(.label, .on-pages) { display: none; }
 .lines { display: grid; gap: 0.625rem; }
 .lines > * { height: 0.625rem; border-radius: 0.25rem; background: var(--line); opacity: 0.5; }
 .lines > b { width: 60%; height: 1.25rem; margin-block-end: 0.25rem; }
 .spot { margin-block: 1.5rem; padding: 0.75em 1em; border: 1px solid currentColor; }
 .spot .label { display: block; font-size: 0.8em; }
 .shown-ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-block-start: 0.25em; }
-.its-picture { display: grid; place-items: center; flex: 1 1 10em; max-width: 20em; aspect-ratio: 1.91; overflow: hidden; background: light-dark(#eee, #333); }
-.its-picture img { width: 100%; height: 100%; object-fit: cover; }
+.its-picture { position: relative; display: grid; place-items: center; flex: 1 1 10em; max-width: 20em; aspect-ratio: 1.91; overflow: hidden; background: light-dark(#eee, #333); }
+.its-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .its-picture [hidden] { display: none; }
 .its-words { flex: 2 1 12em; min-width: 0; }
 .its-words > * { display: block; }

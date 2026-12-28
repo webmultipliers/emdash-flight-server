@@ -55,6 +55,7 @@ import { story, type Talk } from "../talk.ts";
 import { LEFT } from "../days.ts";
 import { dayIn } from "../time.ts";
 import { todayIn } from "../today.ts";
+import { emailAdOf } from "../needs.ts";
 import { LANGUAGES } from "../words.ts";
 
 export interface Desk {
@@ -495,6 +496,7 @@ export const asked = (one: SponsorRequest) => ({
 	renew_days: one.renew_days,
 	post: one.post || undefined,
 	post_price: one.post_price === null ? undefined : fromUnits(one.post_price, one.currency),
+	email_price: one.email_price === null ? undefined : fromUnits(one.email_price, one.currency),
 	brief: one.brief || undefined,
 	offers_until: one.offers_until || undefined,
 	offer_for: one.offer_for || undefined,
@@ -508,6 +510,8 @@ export const asked = (one: SponsorRequest) => ({
 	ctatext: one.ctatext,
 	url: one.url,
 	alt: one.alt || undefined,
+	// Beside the ad above, which is then for the website.
+	email_ad: emailAdOf(one) ? { format: "banner", alt: emailAdOf(one)?.alt, pictures: 1 + readSizes(emailAdOf(one)?.sizes ?? "").length } : undefined,
 	has_picture: one.img !== "",
 	pictures: one.img === "" ? undefined : 1 + readSizes(one.sizes).length,
 	note: one.note,

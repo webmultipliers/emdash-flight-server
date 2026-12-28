@@ -12,6 +12,7 @@ import { ready } from "./schema.ts";
 import { LONGEST_SUBJECT, LONGEST_TEXT } from "./letters.ts";
 import { type Kind as Letter, LETTERS, WORDED } from "./sending.ts";
 import { homeId } from "./sites.ts";
+import { isEmail } from "./positions.ts";
 import { span, written } from "./time.ts";
 
 export const KINDS = { packages: "Package", creatives: "Ad", terms: "Terms", email: "Email" } as const;
@@ -69,6 +70,7 @@ const HOLDS: Record<Kind, string[]> = {
 			"pause_most",
 			"post",
 			"post_price",
+			"email_price",
 			"name",
 			"spots",
 			"network",
@@ -154,7 +156,10 @@ export async function keepTemplate(db: D1Database, view: string, id: number, all
 		case "packages": {
 			const its = all.packages.find((each) => each.id === id);
 			if (!its) throw gone;
-			const spots = its.network ? [] : all.placements.filter((each) => its.placements.split(",").includes(String(each.id))).map((each) => each.key);
+			// The network says itself which websites it has. The emails beside it were chosen.
+			const spots = all.placements
+				.filter((each) => its.placements.split(",").includes(String(each.id)) && (its.network === "" || isEmail(each.position)))
+				.map(called);
 			return add(db, { kind: "packages", name: its.name, values: { ...without("packages", typed("packages", its)), spots: spots.join(",") } }, actor, now);
 		}
 		case "creatives": {
@@ -202,16 +207,19 @@ export const STARTS: Record<string, { name: string; values: Values }> = {
 	},
 };
 
+/** A placement by its key, which one on a website and one in its email can share. */
+const called = (one: Placement): string => (isEmail(one.position) ? `email:${one.key}` : one.key);
+
 /** The placements a package starts with: the ones it had, by their keys, where one site has them all. */
 function placed(spots: string[], whole: boolean, placements: Placement[]): string {
 	const sites = [...new Set(placements.map(homeId))];
 	const on = (site: number) => placements.filter((each) => homeId(each) === site);
 	if (spots.length === 0) return sites.length === 1 && (whole || placements.length === 1) ? placements.map((each) => each.id).join(",") : "";
-	const site = sites.find((each) => spots.every((key) => on(each).some((place) => place.key === key)));
+	const site = sites.find((each) => spots.every((key) => on(each).some((place) => called(place) === key)));
 	return site === undefined
 		? ""
 		: on(site)
-				.filter((each) => spots.includes(each.key))
+				.filter((each) => spots.includes(called(each)))
 				.map((each) => each.id)
 				.join(",");
 }
@@ -233,7 +241,7 @@ export function fill(which: string, view: string, id: number | undefined, templa
 		Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]),
 	);
 	if (view === "packages") {
-		given.placements = given.network ? "" : placed(spots ? spots.split(",") : [], values.whole === true, all.placements);
+		given.placements = given.network && !spots ? "" : placed(spots ? spots.split(",") : [], values.whole === true, all.placements);
 		const known = all.sites.flatMap((site) => site.pages.map((page) => page.key as string));
 		given.pages = (given.pages ?? "")
 			.split(",")

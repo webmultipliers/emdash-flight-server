@@ -17,7 +17,7 @@ import { writePages } from "../pages.ts";
 import { dropPick, openPick, PICK_FRAGMENT, PICK_MINUTES, pickOf } from "../pick.ts";
 import { toLibrary } from "../pictures.ts";
 import { picturesOf } from "../shelf.ts";
-import { homeOf, onSites } from "../sites.ts";
+import { homeOf, isAnEmail, onSites } from "../sites.ts";
 import { archiveOld, dropTags, Problem, save } from "../store.ts";
 import { talkOn, weWrote } from "../talk.ts";
 import { wantOf } from "../load.ts";
@@ -273,6 +273,7 @@ export const ads: Record<string, Tool> = {
 			const before = await load(desk, { now });
 			const site = before.sites.find((one) => one.id === which);
 			if (!site) throw new Problem(`There is no site ${which}.`);
+			if (isAnEmail(site)) throw new Problem(`${which} is an email, which has no pages.`);
 			const more = [...pages];
 			if (from) {
 				if (!onSites([site], from)) throw new Problem("Use the full address of a page on this site, such as https://example.com/page/.");

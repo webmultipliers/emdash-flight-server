@@ -773,6 +773,18 @@ export async function arrived(db: D1Database, { email, placement }: { email?: nu
 	return results.map((one) => ({ ...one, coded: one.coded === 1 }));
 }
 
+/** What is wrong with the codes in a tag that is loaded already. */
+export function uncoded({ loads, unnamed, coded }: Arrived): string {
+	if (loads === 0) return "";
+	const reader = unnamed === loads;
+	if (!reader && coded) return "";
+	const which = reader && !coded ? "The codes for the email and the reader aren’t" : reader ? "The reader’s code isn’t" : "The email’s code isn’t";
+	const so = reader
+		? "every reader of an email gets the same ad"
+		: "nothing is remembered of an email, and a click after a booking changed can open another ad than the reader saw";
+	return `${which} filled in, so ${so}. Paste the code for the service you send with. Some services fill it in only when they really send, so send the test to a list with only you on it.`;
+}
+
 /** Delete readers' marks once their email was first opened long ago, and then the email's own row. */
 export async function forgetMail(db: D1Database, now: number): Promise<void> {
 	await db.batch([

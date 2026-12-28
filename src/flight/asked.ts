@@ -44,7 +44,7 @@ export const KEPT = split(`
 	selector position height fill_1 fill_2 fill_3 autoplay thanks placements network choose about more voice share tier seasons bundle history
 	stops holds tries try_page styled chase chase_tell invoice_first renew_days changing voice_least voice_most pause_most prepaid days post_price
 	rate rises early_percent early_days pictures packages wide touched listed tags ad_due shares turns goal reach device how from_page
-	site_id package_id sponsor_id order_id creative_id placement_id template_id
+	site_id sold_with package_id sponsor_id order_id creative_id email_img email_alt email_price placement_id template_id
 	campaign reports whole post coupon coupon_ends stretches counts_to after silent companies film captions
 	hosting automated blocked networks agents trusted sure flagged
 	plan program payments dates balances income credits received taxed item covers

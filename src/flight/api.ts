@@ -188,7 +188,7 @@ export const CALLS_OF: Record<string, Call> = {
 	overview: {
 		least: "read",
 		reads: true,
-		says: "The sites and placements with their IDs, the flights that are live, those that should run and don’t, and how much waits for the operator.",
+		says: "The sites, emails and placements with their IDs, the flights that are live, those that should run and don’t, and how much waits for the operator.",
 	},
 	list: {
 		least: "read",
@@ -389,7 +389,7 @@ export const NO_CALL: Record<string, string> = {
 	leave_for_revive: "It holds every record.",
 };
 
-/** The kinds of record a key reads, or changes. A site is an administrator’s, so no key changes one. A prospect never asked to be here, so all of it is a contact detail. */
+/** The kinds of record a key reads, or changes. A site or an email is an administrator’s, so no key changes one. A prospect never asked to be here, so all of it is a contact detail. */
 const KINDS = Object.keys(FIELDS) as (keyof typeof FIELDS)[];
 function kindsFor(name: string, { may, people }: Pick<ApiKey, "may" | "people">): string[] | null {
 	const its = KINDS.filter((table) => people === 1 || table !== "prospects");
@@ -418,10 +418,11 @@ const PERSONAL: Record<string, string[]> = {
 	creatives: ["facts"],
 	codes: ["note"],
 	sites: ["reply_to", "business", "pay_to"],
+	emails: ["reply_to", "business", "pay_to"],
 };
 
 /** What is changed that names people, or repeats what is left out of its record. */
-const IN_PEOPLE = ["staff", "account", "waiting", "prospect", "site", "code", "server"];
+const IN_PEOPLE = ["staff", "account", "waiting", "prospect", "site", "email", "code", "server"];
 
 /** An answer without contact details, private links, what sponsors wrote and who works here. */
 export function impersonal(name: string, answer: Sent): Sent {
@@ -441,7 +442,7 @@ export function impersonal(name: string, answer: Sent): Sent {
 	const said = walk(answer) as Sent;
 	const kind = (said.record as { kind?: string } | undefined)?.kind ?? "";
 	// The log of these repeats what is left out of them.
-	const repeats = ["sites", "codes"].includes(kind);
+	const repeats = ["sites", "emails", "codes"].includes(kind);
 	if (Array.isArray(said.changes)) said.changes = said.changes.map((each) => without(each, ["actor", ...(repeats ? ["what"] : [])]));
 	if (repeats && "changed" in said) said.changed = "Saved.";
 	if (name === "get") delete said.links;
@@ -516,11 +517,11 @@ const fieldsOf = (kinds: string[]): string =>
 async function described(db: D1Database, key: ApiKey, sites: number[] | undefined, server: string) {
 	const { results } = await db
 		.prepare(
-			`SELECT s.id AS site_id, s.name AS site, p.id, p.name, p.formats FROM sites s LEFT JOIN placements p ON p.site_id = s.id
+			`SELECT s.id AS site_id, s.name AS site, s.channel, p.id, p.name, p.formats FROM sites s LEFT JOIN placements p ON p.site_id = s.id
 			WHERE ?1 IS NULL OR s.id IN (SELECT value FROM json_each(?1)) ORDER BY s.id, p.id LIMIT 200`,
 		)
 		.bind(sites ? JSON.stringify(sites) : null)
-		.all<{ site_id: number; site: string; id: number | null; name: string; formats: string }>();
+		.all<{ site_id: number; site: string; channel: string; id: number | null; name: string; formats: string }>();
 	const here = [...new Set(results.map((each) => each.site_id))].map((id) => {
 		const its = results.filter((each) => each.site_id === id);
 		const spots = its
@@ -532,7 +533,7 @@ async function described(db: D1Database, key: ApiKey, sites: number[] | undefine
 						.map((one) => FORMATS[one as keyof typeof FORMATS] ?? one)
 						.join(", ")})`,
 			);
-		return [`- site ${id}: ${its[0].site}`, ...spots].join("\n");
+		return [`- ${its[0].channel === "email" ? "email" : "site"} ${id}: ${its[0].site}`, ...spots].join("\n");
 	});
 	const refusal = (description: string) => ({ description, content: { "application/json": { schema: { $ref: "#/components/schemas/Refusal" } } } });
 	return {

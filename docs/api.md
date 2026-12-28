@@ -25,7 +25,7 @@ The key is shown once. The server keeps only a scrambled copy of it, so a key th
 
 **Keep the key secret.** Whoever has it can do what you chose for it. Never put it in a web page or an app that others download: a browser can't call the API from another website, on purpose.
 
-No key changes a site, its script, people, backups, versions or other keys.
+No key changes a site, an email, a script, people, backups, versions or other keys.
 
 ## Call it
 
@@ -38,7 +38,7 @@ curl https://sponsors.example.com/api/v1/overview \
   -d '{}'
 ```
 
-The answer lists the sites and placements with their IDs, and what runs now.
+The answer lists the sites, emails and placements with their IDs, and what runs now.
 
 Two addresses take a `GET`, and tell you about your own server:
 
@@ -94,7 +94,7 @@ They are the same tools an AI app has, except nine that reach further than one k
 
 | Call | Takes a key that can | What it does |
 | --- | --- | --- |
-| `overview` | Read | The sites and placements with their IDs, the flights that are live, those that should run and don’t, and how much waits for the operator. |
+| `overview` | Read | The sites, emails and placements with their IDs, the flights that are live, those that should run and don’t, and how much waits for the operator. |
 | `list` | Read | The records of one kind, 200 on a page, with their IDs and fields. total says how many there are. |
 | `get` | Read | One record with its latest changes, and what belongs to it, such as an order’s flights or a flight’s results by day. |
 | `report` | Read | Results for some days: what was served, seen and clicked, whether each booking got the share it was sold, and what orders are worth. Without days, this month so far. |

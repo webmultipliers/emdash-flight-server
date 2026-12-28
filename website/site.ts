@@ -61,7 +61,7 @@ const SEARCHED: Record<string, string> = {
 	connections: "Connect your ad server to chat, a CRM or a spreadsheet",
 	consent: "Which sponsored ads need a reader’s consent",
 	costs: "What a self-hosted ad server costs",
-	"email-ads": "Sell and show ads in your newsletter",
+	"email-ads": "Sell and show ads in the emails you send",
 	emails: "Set up emails to you and your sponsors",
 	"ghost-and-emdash": "Show sponsors’ ads on Ghost or EmDash",
 	implementation: "Put ads on any website with one script",

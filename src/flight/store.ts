@@ -2395,6 +2395,8 @@ export async function book(
 	if (made) return { id: made.id, again: true };
 
 	const creative = values.creative_id === undefined ? null : chosen(all.creatives, values, "creative_id", "a creative");
+	const mailed = values.email_creative_id === undefined ? null : chosen(all.creatives, values, "email_creative_id", "a creative for its emails");
+	if (mailed && mailed.sponsor_id !== creative?.sponsor_id) throw new Problem("Its ad for emails has to be of the same sponsor as its other one.");
 	const { turns, more } = creative ? others(values, creative, all) : { turns: 1, more: "" };
 	const owner = creative?.sponsor_id ?? (values.sponsor_id === undefined ? undefined : chosen(all.sponsors, values, "sponsor_id", "a sponsor").id);
 	const sponsor = owner === undefined ? text(values, "sponsored") : (all.sponsors.find((one) => one.id === owner)?.name ?? "");
@@ -2506,6 +2508,7 @@ export async function book(
 				),
 			...placements.map((placement, at) => {
 				const [first, ...rest] = adsFor(placement);
+				const its = mailed && isEmail(placement.position) ? mailed : creative;
 				const also = rest.length > 0 ? rest.map((at) => `${madeAs(at)} || ':1'`).join(" || ',' || ") : "''";
 				return db
 					.prepare(
@@ -2513,7 +2516,18 @@ export async function book(
 						VALUES (${ORDER}, COALESCE(?, ${madeAs(first)}), ?, COALESCE(?, ${also}), ?, ?, ?, ?, ?, ?, ?, ${AIMS.map(() => "?").join(", ")}, ?)`,
 					)
 					.bind(
-						...[creative?.id ?? null, turns, creative ? more : null, placement.id, tier, sold, part, count, starts, placed],
+						...[
+							its?.id ?? null,
+							its === creative ? turns : 1,
+							its ? (its === creative ? more : "") : null,
+							placement.id,
+							tier,
+							sold,
+							part,
+							count,
+							starts,
+							placed,
+						],
 						// An email has no pages, so an ad that is only for some would never show in one.
 						...[...AIMS.map((name) => (name === "pages" && isEmail(placement.position) ? "" : aimed[name])), forPlacement[at] ?? null],
 					);

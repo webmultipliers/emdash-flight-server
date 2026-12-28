@@ -43,6 +43,9 @@ async function served() {
 		return { key, call: (name: string, sent: unknown = {}) => ask(key, name, sent), look: (path = "") => ask(key, path) };
 	};
 	const mine = { all: false, sites: [String(world.site)] };
+	// Sold on its own, so that it says for itself what a website does.
+	const about = { name: "SECRET email", key: "mail", sold_with: "", time_zone: "UTC", business: "PERSON", reply_to: "person@mail.example" };
+	world.theirs = { ...world.theirs, emails: await world.put("emails", about) } as typeof world.theirs;
 	return { ...world, env, ask, program, mine };
 }
 
@@ -142,6 +145,7 @@ test("what a program can't send is refused in words, and changes nothing", async
 		[422, call("get", { kind: "orders", id: 999 })],
 		[422, call("save", { kind: "sites", id: 1, fields: { name: "Mine now" } })],
 		[422, call("delete", { kind: "sites", id: 1 })],
+		[422, call("save", { kind: "emails", fields: { name: "Another" } })],
 		[422, call("save", { kind: "orders", id: order, fields: { made_up: 1 } })],
 	];
 	for (const [status, answer] of got) {
@@ -165,11 +169,11 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 	deals: [{ closed: true, proposals: true }],
 	server: [{}],
 	activity: [{}, { kind: "orders" }],
-	website_code: [{ site_id: its.sites }],
+	website_code: [{ site_id: its.sites }, { site_id: its.emails }],
 	check_page: [{ site_id: its.sites, page: "https://elsewhere.example/" }],
 	try_change: [{ placement_id: its.placements }],
-	list: ["sites", "placements", "packages", "codes", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind })),
-	get: ["sites", "placements", "packages", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind, id: its[kind] })),
+	list: ["sites", "emails", "placements", "packages", "codes", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind })),
+	get: ["sites", "emails", "placements", "packages", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind, id: its[kind] })),
 	availability: [{ placement_id: its.placements }, { package_id: its.packages }],
 	test_request: [{ placement_id: its.placements }],
 	book: [

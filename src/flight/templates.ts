@@ -11,6 +11,7 @@ import { type Actor, clean, MOST_TERMS, Problem, typed } from "./store.ts";
 import { ready } from "./schema.ts";
 import { LONGEST_SUBJECT, LONGEST_TEXT } from "./letters.ts";
 import { type Kind as Letter, LETTERS, WORDED } from "./sending.ts";
+import { homeId } from "./sites.ts";
 import { span, written } from "./time.ts";
 
 export const KINDS = { packages: "Package", creatives: "Ad", terms: "Terms", email: "Email" } as const;
@@ -203,8 +204,8 @@ export const STARTS: Record<string, { name: string; values: Values }> = {
 
 /** The placements a package starts with: the ones it had, by their keys, where one site has them all. */
 function placed(spots: string[], whole: boolean, placements: Placement[]): string {
-	const sites = [...new Set(placements.map((each) => each.site_id))];
-	const on = (site: number) => placements.filter((each) => each.site_id === site);
+	const sites = [...new Set(placements.map(homeId))];
+	const on = (site: number) => placements.filter((each) => homeId(each) === site);
 	if (spots.length === 0) return sites.length === 1 && (whole || placements.length === 1) ? placements.map((each) => each.id).join(",") : "";
 	const site = sites.find((each) => spots.every((key) => on(each).some((place) => place.key === key)));
 	return site === undefined

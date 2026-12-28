@@ -38,6 +38,7 @@ import {
 	yoursIn,
 	packageOn,
 } from "./shared.ts";
+import { sellers } from "../sites.ts";
 import { placeOf } from "../positions.ts";
 
 /** One fact in a column, six of them at first, and the others for who chooses them. */
@@ -211,7 +212,7 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 		[
 			opens("Placement"),
 			{ key: "state", label: "Status", format: "badge" },
-			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			...(sellers(all.sites).length > 1 ? [{ key: "site", label: "Site" }] : []),
 			{ key: "takes", label: "Takes" },
 			{ key: "requests", label: `Asked for, ${LATELY} days`, format: "number" },
 			{ key: "flights", label: "Booked", format: "number" },
@@ -250,7 +251,7 @@ export function codeTable(codes: Code[], all: Records, today: Today, list?: List
 		[
 			opens("Code"),
 			{ key: "state", label: "Status", format: "badge" },
-			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			...(sellers(all.sites).length > 1 ? [{ key: "site", label: "Site" }] : []),
 			{ key: "off", label: "Takes off", format: "number" },
 			{ key: "used", label: "Used", format: "number" },
 			{ key: "ends", label: "Last day" },
@@ -289,7 +290,7 @@ export function prospectTable(some: Prospect[], all: Records, today: Today, list
 			{ key: "pitch", label: "To offer", long: true },
 			{ key: "starts", label: "Could start" },
 			{ key: "touched", label: "Last touch" },
-			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			...(sellers(all.sites).length > 1 ? [{ key: "site", label: "Site" }] : []),
 			...extra([
 				{ key: "contact", label: "Contact" },
 				{ key: "source", label: "Came from" },
@@ -327,7 +328,7 @@ export function packageTable(packages: Package[], all: Records, today: Today, li
 		[
 			opens("Package"),
 			{ key: "state", label: "Status", format: "badge" },
-			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			...(sellers(all.sites).length > 1 ? [{ key: "site", label: "Site" }] : []),
 			{ key: "amount", label: "Price", format: "number" },
 			{ key: "days", label: "Days", format: "number" },
 			{ key: "placements", label: "Placements", long: true },

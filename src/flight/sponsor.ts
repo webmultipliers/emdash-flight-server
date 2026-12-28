@@ -102,7 +102,7 @@ import {
 import { askingPrice, isMoving, isRising, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
 import { isWide, sayNames, sayWide, SOLD_ON, toPackages } from "./reach.ts";
 import { ready } from "./schema.ts";
-import { homeOf, type Site, type SiteRow, toSite } from "./sites.ts";
+import { homeOf, type Site, type SiteRow, toSite, homed, homeId, SELLER, sellers, SOLD_BY, websOf } from "./sites.ts";
 import { loadOrder } from "./load.ts";
 import { changeBox, changePage, changeSent } from "./changing.ts";
 import { known } from "./follow.ts";
@@ -129,6 +129,7 @@ import {
 	standing,
 	siteOf,
 	spotIn,
+	sitesOf,
 } from "./store.ts";
 import { isTaken, join, readWish, type Wish } from "./waiting.ts";
 import { addDays, dayIn, isDay, span as days, written as date } from "./time.ts";
@@ -262,9 +263,9 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	const theirs = JSON.stringify([...new Set(packages.flatMap((one) => parts(one.placements)))].map(Number));
 	// The bookings that aren't over yet. A day's slack covers every time zone.
 	const since = addDays(new Date(now * 1000).toISOString().slice(0, 10), -1);
-	const which = "(SELECT id FROM placements WHERE site_id = ?1 OR id IN (SELECT value FROM json_each(?2)))";
+	const which = `(SELECT id FROM placements WHERE site_id IN ${SOLD_BY("?1")} OR id IN (SELECT value FROM json_each(?2)))`;
 	const [placements, booked, coded, others] = await db.batch([
-		db.prepare(`SELECT * FROM placements WHERE id IN ${which} ORDER BY site_id <> ?1, site_id, name`).bind(site.id, theirs),
+		db.prepare(`SELECT * FROM placements WHERE id IN ${which} ORDER BY ${SELLER("placements.site_id")} <> ?1, site_id, name`).bind(site.id, theirs),
 		db
 			.prepare(
 				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.kind, o.status, o.held_until, o.renew_days, ${FOLLOWED} AS followed, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, ${AIMS.map((name) => `f.${name}`).join(", ")}
@@ -276,13 +277,18 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 		db
 			.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE c.enabled = 1 AND c.site_id IN (SELECT value FROM json_each(?))`)
 			.bind(JSON.stringify([site.id, ...packages.map((one) => one.site_id)])),
-		db.prepare(`SELECT id, name, enabled FROM sites WHERE id <> ?1 AND id IN (SELECT site_id FROM placements WHERE id IN ${which})`).bind(site.id, theirs),
+		db
+			.prepare(
+				`SELECT id, name, enabled, sold_with FROM sites WHERE id <> ?1 AND id IN (SELECT site_id FROM placements WHERE id IN ${which} UNION SELECT ${SELLER("placements.site_id")} FROM placements WHERE id IN ${which})`,
+			)
+			.bind(site.id, theirs),
 	]);
 	await speak(site);
 	const today = dayIn(now, site.time_zone);
-	const sites = [site, ...(others.results as Pick<Site, "id" | "name" | "enabled">[])];
-	const spots = (placements.results as Placement[]).map(
-		(one): Place => (sites.length === 1 ? one : { ...one, site: sites.find((each) => each.id === one.site_id)?.name }),
+	const sites = [site, ...(others.results as Pick<Site, "id" | "name" | "enabled" | "sold_with">[])];
+	const several = sellers(sites).length > 1;
+	const spots = homed(placements.results as Placement[], sites).map(
+		(one): Place => (several ? { ...one, site: sites.find((each) => each.id === homeId(one))?.name } : one),
 	);
 	const sold = packages.filter((one) => packageProblems(one, spots, today, sites).length === 0);
 	const bookings: Held[] = holding(booked.results as Sold[], today);
@@ -508,7 +514,7 @@ function pastOf(one: Package, did: Shop["did"], today: string): string {
 /** The sites of what a page for sponsors sells, its own first. */
 export const sitesFrom = (site: Pick<Site, "id" | "name">, spots: Place[]): { id: number; name: string }[] => [
 	{ id: site.id, name: site.name },
-	...[...new Map(spots.filter((one) => one.site_id !== site.id).map((one) => [one.site_id, { id: one.site_id, name: one.site ?? "" }])).values()],
+	...[...new Map(spots.filter((one) => homeId(one) !== site.id).map((one) => [homeId(one), { id: homeId(one), name: one.site ?? "" }])).values()],
 ];
 
 /** What a package is, line by line, as HTML: how an offer goes, where and how long, the kinds of ad, when it is free, when it is paid, and what its placements did. */
@@ -1365,7 +1371,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 					: ""
 				: `<p>${t`Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.${stayed ? t` Once seen, it stayed in view for ${stayed.replace(/[^\d.]/g, "")} seconds on average, where each view counts up to 10 seconds.` : ""}`}</p>`
 		}
-			${websites.length > 1 ? grid(t`Website`, websites) : ""}
+			${websites.length > 1 ? grid(channel === "email" ? t`Email` : t`Website`, websites) : ""}
 			${
 				spots.length > 1
 					? grid(
@@ -1392,7 +1398,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 	return `${
 		rows.length === 0 && !isMail
 			? `<p>${t`Nothing has been counted yet.`}</p>`
-			: `${paged.length > 0 ? named(booked.sites.length > 1 ? t`On the websites` : t`On the website`) + part("web", paged) : ""}${isMail ? named(t`In emails`) + part("email", emailed) : ""}
+			: `${paged.length > 0 ? named(websOf(booked.sites).filter((site) => booked.placements.some((one) => one.site_id === site.id)).length > 1 ? t`On the websites` : t`On the website`) + part("web", paged) : ""}${isMail ? named(t`In emails`) + part("email", emailed) : ""}
 			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1, booked.sites[0]?.time_zone ?? "UTC")).join("")}`
 	}
 	${
@@ -1943,7 +1949,7 @@ async function standingPage(
 		change: booked && order ? changeBox(db, booked, order, name, pathname, today, now) : "",
 	});
 	const shared = order?.status === "draft" ? null : links?.results;
-	const all = booked ? booked.sites.map((each) => each.name) : asked;
+	const all = booked && order ? sitesOf(order, booked).map((each) => each.name) : asked;
 	const several = all.length > 1 ? all : [];
 	const on = several.length > 0 ? sayNames(several) : name;
 	// The names a page has are its own site's.

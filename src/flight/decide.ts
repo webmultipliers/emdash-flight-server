@@ -204,7 +204,9 @@ export type Political = Marked & { notice_key: string; sponsor: string };
  * CROSS JOIN is SQLite's way to keep the tables in this order, whatever it knows of their sizes: the order
  * has to be asked before the ad. Each half of the OR has the placement in it, so that both use flights_running.
  */
-const FLIGHTS = (count: number) => `
+const PAGES = (count: number): string =>
+	`p.site_id = (SELECT id FROM sites WHERE key = ?3) AND p.key IN (${Array.from({ length: count }, (_, at) => `?${at + 4}`).join(", ")})`;
+const FLIGHTS = (which: string) => `
 	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, ${POLITICAL} AS political, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.position, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, ${AIMS.map((name) => `f.${name}`).join(", ")}, f.goal,
 		CASE WHEN f.goal > 0 THEN ${TOTAL("served", "= f.id")} ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
@@ -219,8 +221,7 @@ const FLIGHTS = (count: number) => `
 	CROSS JOIN flights f ON f.enabled = 1 AND ((f.placement_id = p.id AND f.ends = '') OR (f.placement_id = p.id AND f.ends >= ?2))
 	CROSS JOIN orders o ON o.id = f.order_id AND o.status = 'authorized' AND (o.ends = '' OR o.ends >= ?2)
 	CROSS JOIN creatives c ON c.id = f.creative_id AND c.sponsor_id = o.sponsor_id
-	WHERE p.site_id = (SELECT id FROM sites WHERE key = ?3) AND p.enabled = 1
-		AND p.key IN (${Array.from({ length: count }, (_, at) => `?${at + 4}`).join(", ")})
+	WHERE p.enabled = 1 AND ${which}
 	ORDER BY f.id`;
 
 /** One ad of a flight, as the rules see it. */
@@ -283,9 +284,17 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, 
 
 /** The flights that one placement's request is matched against, with the ended ones, to say so. */
 export async function booked(db: D1Database, site: Site, placement: string, today: string, now: number, reader = ANYONE) {
-	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind(openSince(now), "", site.key, placement), db.prepare(CATEGORIES)]);
+	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(PAGES(1))).bind(openSince(now), "", site.key, placement), db.prepare(CATEGORIES)]);
 	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results), site, reader);
 }
+
+/**
+ * In SQL: something of the placement in an email that an address names, by the keys of its site and its own.
+ * The key is the email's own. That of the website it is sold with works too, because emails that were sent before it had
+ * its own still ask with that (repairs.ts).
+ */
+const MAILED = (what: "id" | "site_id", site: string, placement: string): string => `(SELECT m.${what} FROM placements m JOIN sites n ON n.id = m.site_id
+	WHERE m.position = 'email' AND m.key = ${placement} AND (n.key = ${site} OR n.sold_with = (SELECT id FROM sites WHERE key = ${site})) ORDER BY n.key <> ${site}, m.id LIMIT 1)`;
 
 /** A placement in an email, as its row. */
 export interface MailPlacement extends Fills {
@@ -303,19 +312,23 @@ export interface MailPlacement extends Fills {
 export async function mailable(db: D1Database, site: string, placement: string, now: number, unwritten: Map<number, number>) {
 	await ready(db);
 	const [sites, placements, flights] = await db.batch([
-		db.prepare("SELECT * FROM sites WHERE key = ?").bind(site),
 		db
 			.prepare(
-				"SELECT id, key, sizes, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND position = 'email' AND key = ?2 AND site_id = (SELECT id FROM sites WHERE key = ?1)",
+				`SELECT s.*, h.domains AS beside, h.goals AS aims FROM sites s LEFT JOIN sites h ON h.id = s.sold_with WHERE s.id = ${MAILED("site_id", "?1", "?2")}`,
 			)
 			.bind(site, placement),
-		db.prepare(FLIGHTS(1)).bind(openSince(now), dayIn(now - 86400, "UTC"), site, placement),
+		db.prepare(`SELECT id, key, sizes, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND id = ${MAILED("id", "?1", "?2")}`).bind(site, placement),
+		db.prepare(FLIGHTS(`p.id = ${MAILED("id", "?3", "?4")}`)).bind(openSince(now), dayIn(now - 86400, "UTC"), site, placement),
 	]);
-	const row = (sites.results as SiteRow[])[0];
+	const row = (sites.results as (SiteRow & { beside: string | null; aims: string | null })[])[0];
 	const spot = (placements.results as unknown as MailPlacement[])[0];
 	if (!row || !spot) return null;
-	const its = toSite(row);
+	const { beside, aims, ...own } = row;
+	const its = toSite(own);
 	if (!its.enabled) return null;
+	// A click with no ad behind it, and a house ad's, go to the website it is sold with.
+	if (beside !== null && its.domains.length === 0) its.domains = JSON.parse(beside) as string[];
+	if (aims !== null) its.goals = aims;
 	const today = dayIn(now, its.time_zone);
 	const rows = (flights.results as unknown as FlightRow[]).map((one) => ({ ...one, drawn: unwritten.get(one.id) ?? 0 }));
 	return { site: its, placement: spot, today, flights: candidates(rows, today, new Map(), its, ANYONE) };
@@ -375,7 +388,7 @@ export async function decide(
 	const found = await db.batch([
 		db.prepare(`SELECT s.*, ${RULES_OF} FROM sites s WHERE s.key = ?`).bind(asked.site),
 		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
-		db.prepare(FLIGHTS(names.length)).bind(openSince(now), dayIn(now - 86400, "UTC"), asked.site, ...names),
+		db.prepare(FLIGHTS(PAGES(names.length))).bind(openSince(now), dayIn(now - 86400, "UTC"), asked.site, ...names),
 		db
 			.prepare(
 				// A placement in an email is never a page's to ask about (mail.ts).

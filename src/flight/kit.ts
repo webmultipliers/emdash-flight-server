@@ -20,6 +20,7 @@ import { esc, page, paragraphs } from "./shell.ts";
 import type { Person } from "./staff.ts";
 import { type Lately, LATELY, type Package } from "./store.ts";
 import { addDays, brief, written } from "./time.ts";
+import { homeId } from "./sites.ts";
 import { locale, t, told } from "./words.ts";
 
 const SIGN_IN = "/_emdash/admin";
@@ -92,7 +93,7 @@ function kit(shop: Shop): string {
 /** What the placements of the packages that say so did lately, together. A package that is on other websites too counts for what it has here. */
 function numbers({ site, spots, sold, did, today }: Shop): string {
 	const shown = sold.filter((one) => one.history);
-	const here = new Set(spots.filter((one) => one.site_id === site.id).map((one) => one.id));
+	const here = new Set(spots.filter((one) => homeId(one) === site.id).map((one) => one.id));
 	const some = [...new Set(shown.flatMap((one) => parts(one.placements).map(Number)))].filter((id) => here.has(id)).flatMap((id) => did.get(id) ?? []);
 	const [web, mail] = [some.filter((one) => !one.email), some.filter((one) => one.email)];
 	if (some.length === 0) return "";

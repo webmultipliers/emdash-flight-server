@@ -46,7 +46,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "prospects", label: "Prospects", icon: "user-plus" },
 		{ view: "sponsors", label: "Sponsors", icon: "users" },
 		{ view: "accounts", label: "Accounts", icon: "key" },
-		{ view: "letters", label: "Emails", icon: "envelope" },
+		{ view: "letters", label: "Outbox", icon: "envelope" },
 		{ view: "templates", label: "Templates", icon: "copy" },
 	]),
 	...folder("Delivery", [
@@ -60,6 +60,7 @@ export const PAGES: MenuPage[] = [
 	]),
 	...folder("Inventory", [
 		{ view: "sites", label: "Sites", icon: "globe" },
+		{ view: "emails", label: "Emails", icon: "envelope" },
 		{ view: "placements", label: "Placements", icon: "grid" },
 		{ view: "availability", label: "Availability", icon: "calendar" },
 		{ view: "packages", label: "Packages", icon: "tag" },

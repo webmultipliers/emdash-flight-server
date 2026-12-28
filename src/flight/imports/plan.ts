@@ -8,7 +8,7 @@
 import { writeMore } from "../ads.ts";
 import { writePages } from "../pages.ts";
 import { clean, type Order, type Placement, Problem, type Records, type Row, type Sponsor, type Table, type Values } from "../store.ts";
-import { type SiteRow, toSite } from "../sites.ts";
+import { isAnEmail, type SiteRow, toSite } from "../sites.ts";
 import { dayIn, isDay } from "../time.ts";
 import type { PlaceChoices } from "./places.ts";
 import type { SheetAsks, SheetChoices } from "./sheet.ts";
@@ -76,6 +76,7 @@ export function plan(
 	const all = {
 		...here,
 		sites: [...here.sites],
+		emails: here.sites.filter(isAnEmail),
 		placements: [...here.placements],
 		sponsors: [...here.sponsors],
 		creatives: [],

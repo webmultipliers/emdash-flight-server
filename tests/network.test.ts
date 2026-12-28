@@ -19,7 +19,7 @@ import { orderPage, sponsorPage } from "../src/flight/sponsor.ts";
 import { type Person, reaches } from "../src/flight/staff.ts";
 import { type Actor, book, history, remove, save, type Values, wouldSave } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { ACTOR, add, d1, everything, NOW, r2, setUp } from "./helpers.ts";
+import { ACTOR, add, d1, everything, NOW, r2, setUp, emailOf } from "./helpers.ts";
 
 import "./platform.ts";
 const { mediaKit } = await import("../src/flight/kit.ts");
@@ -94,7 +94,7 @@ test("the network is every placement that is a part of it, and SQL and code agre
 	const { db, sqlite, site, placement, news, blog, kept, grow, sell } = await network();
 	const off = await grow("Off", { enabled: false });
 	const pictures = await grow("Pictures", { formats: ["image"] });
-	const mail = await add(db, "placements", { site_id: String(site), name: "Letter", position: "email", formats: ["banner"], sizes: ["300x250"] });
+	const mail = await add(db, "placements", { site_id: String(await emailOf(db, site)), name: "Letter", formats: ["banner"], sizes: ["300x250"] });
 	const leaving = await add(db, "placements", { site_id: String(site), name: "Leaving", position: "leaving" });
 	const closed = await grow("Closed");
 	await add(db, "sites", { enabled: false }, closed.site);

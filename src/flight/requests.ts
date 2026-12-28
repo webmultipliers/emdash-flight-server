@@ -21,7 +21,7 @@ import { askingPrice, POSTS, quote, sayQuote } from "./pricing.ts";
 import { isWide, sayWhere } from "./reach.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
-import type { Site } from "./sites.ts";
+import { homeId, type Site } from "./sites.ts";
 import { load } from "./load.ts";
 import { nameKey, UNSEEN } from "./same.ts";
 import { type Actor, book, type Code, ELSEWHERE, ORDER, type Package, type Placement, Problem, type SponsorRequest, USED_CODE } from "./store.ts";
@@ -508,7 +508,7 @@ export async function ask(
 	};
 	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
 	// A post is on the package's own website, wherever it was asked for.
-	const home = placements.find((each) => each.site_id === chosen.site_id)?.site;
+	const home = placements.find((each) => homeId(each) === chosen.site_id)?.site;
 	const agreed: Agreed = {
 		...{
 			site: site.name,
@@ -526,7 +526,7 @@ export async function ask(
 		where: `${chosen.network ? t`The entire network, with the websites that are added while your ad runs. Today it is ` : ""}${sayWhere(
 			parts(chosen.placements),
 			placements,
-			[site, ...placements.flatMap((one) => (one.site ? [{ id: one.site_id, name: one.site }] : []))],
+			[site, ...placements.flatMap((one) => (one.site ? [{ id: homeId(one), name: one.site }] : []))],
 			site.id,
 		)}`,
 		price: row.amount === null ? t`Price on request` : priceIn(row.amount, row.currency),

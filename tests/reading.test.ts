@@ -7,7 +7,7 @@ import { propose } from "../src/flight/proposals.ts";
 import { audit } from "../src/flight/audit.ts";
 import { save } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { ACTOR, add, NOW, r2, setUp } from "./helpers.ts";
+import { ACTOR, add, NOW, r2, setUp, emailOf } from "./helpers.ts";
 
 const caller =
 	(db: D1Database, sites?: number[]) =>
@@ -79,7 +79,7 @@ test("an ad comes with what could be better, and a placement and a site with wha
 	assert.match(code.script, /^<script async .*\/flight\.js"><\/script>$/);
 	assert.equal(code.placements[0].slot, slot.slot);
 	assert.match(code.pages.for_sponsors, /^Off/);
-	const mail = await add(db, "placements", { site_id: ids.site, name: "Email", key: "email", position: "email", formats: "banner", sizes: "300x250" });
+	const mail = await add(db, "placements", { site_id: String(await emailOf(db, ids.site)), name: "Email", key: "email", formats: "banner", sizes: "300x250" });
 	const tags = (await call("get", { kind: "placements", id: mail })).to_paste.email_tags;
 	assert.ok(Object.values<{ code: string }>(tags).every((one) => one.code.includes("/v1/e/")));
 });

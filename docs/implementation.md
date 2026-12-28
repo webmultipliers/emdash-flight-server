@@ -389,7 +389,7 @@ If **Testing**, **Ads** shows an ad and the page doesn't, check these:
 
 ## In an email
 
-An email runs no script. A placement that is [in an email](email-ads.md) has two addresses of its own instead, which its screen in the admin writes as a tag: `GET /v1/e/<site>/<placement>/img` answers with the picture of the ad that is due, and `GET /v1/e/<site>/<placement>/go` opens its link. Both take `e`, a code for the email, and `r`, one for the reader. They are public, like everything on this page, and only grow.
+An email runs no script. A placement that is [in an email](email-ads.md) has two addresses of its own instead, which its screen in the admin writes as a tag: `GET /v1/e/<email>/<placement>/img` answers with the picture of the ad that is due, and `GET /v1/e/<email>/<placement>/go` opens its link. `<email>` is the email's key. The key of the website it is sold with works too, as in tags from before 0.107.0. Both take `e`, a code for the email, and `r`, one for the reader. They are public, like everything on this page, and only grow.
 
 ## What next
 

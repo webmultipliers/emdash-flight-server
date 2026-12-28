@@ -146,7 +146,7 @@ test("a package picks its placements and the entire network in one place", () =>
 		...{ id, site_id, name: `P${id}`, key: `p${id}`, formats: "text,banner", sizes: "300x250", position: "", enabled: 1, network: 1 },
 		...more,
 	});
-	const site = (id: number) => ({ id, name: `S${id}`, key: `s${id}`, enabled: 1, pages: [] });
+	const site = (id: number) => ({ id, name: `S${id}`, key: `s${id}`, enabled: 1, pages: [], channel: "web", sold_with: 0 });
 	const none = { sponsors: [], creatives: [], orders: [], flights: [], packages: [], codes: [], mentions: [], prospects: [], requests: [] };
 	const form = (sites: number[], placements: object[]) =>
 		fields("packages", { ...none, sites: sites.map(site), placements } as unknown as Records, "new", {}, "2027-01-01", []) as any[];

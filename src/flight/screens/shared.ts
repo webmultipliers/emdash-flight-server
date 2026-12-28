@@ -21,6 +21,7 @@ import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
 import type { Creative, Flight, Mention, Order, Package, Placement, Records, Standing } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
+import { sellers, type Site } from "../sites.ts";
 import { asWords, t, told } from "../words.ts";
 
 /** The most letters of a record's name in a list. */
@@ -449,6 +450,10 @@ const VIEWS: Partial<Record<Listed, [key: string, label: string, rare?: true][]>
 		["booked", "Booked"],
 		["declined", "Declined"],
 	],
+	placements: [
+		["web", CHANNELS.web.name],
+		["email", CHANNELS.email.name],
+	],
 	prospects: [
 		["due", "Follow up"],
 		["planned", "Planned"],
@@ -467,14 +472,23 @@ export function listing(all: Records): Listing | undefined {
 	const { part } = all;
 	if (!part) return undefined;
 	const { table: view, page, total: many, search, show, sort, sorts, site, shows, saved, shares, tag, tags, ticks } = part;
-	const others = (VIEWS[view] ?? [])
+	// Which channel a placement is on is worth a tab once both are in use.
+	const single = view === "placements" && (shows.web === 0 || shows.email === 0);
+	const others = (single ? [] : (VIEWS[view] ?? []))
 		.filter(([key, , rare]) => !rare || shows[key] > 0 || show === key)
 		.map(([key, label]) => ({ key, label, many: shows[key] ?? 0 }));
 	return {
 		...{ view, page, total: many, search, show, sort, sorts, site, size: PAGE, saved, shares, tag, tags, ticks },
 		shows: others.length > 0 ? [{ key: "", label: "All", many: shows.all }, ...others] : [],
-		sites: view !== "sites" && all.sites.length > 1 ? all.sites.map(({ id, name }) => ({ id, name })) : [],
+		sites: siteChoices(view, all).map(({ id, name }) => ({ id, name })),
 	};
+}
+
+/** The sites a list can be narrowed down to, where that says something. What is sold and invoiced is kept with whoever sells it. */
+function siteChoices(view: Listed, all: Records): Site[] {
+	if (view === "sites" || view === "emails") return [];
+	const some = ["packages", "requests", "codes", "prospects"].includes(view) ? sellers(all.sites) : all.sites;
+	return some.length > 1 ? some : [];
 }
 
 /** The placements that can be sold: those that are on, on a site that is. */

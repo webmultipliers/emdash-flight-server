@@ -24,7 +24,7 @@ export const BY_AD = `(
 const SETTLED = 3;
 
 /** In SQL: the last day that is added up. */
-const SUMMED = "(SELECT COALESCE(MAX(value), '') FROM meta WHERE key = 'summed')";
+export const SUMMED = "(SELECT COALESCE(MAX(value), '') FROM meta WHERE key = 'summed')";
 
 /** In SQL: all that some flights ever counted of served, seen or clicks. Which ones is `= f.id`, or `IN (...)`. */
 export const TOTAL = (what: "served" | "seen" | "clicks", flights: string): string =>

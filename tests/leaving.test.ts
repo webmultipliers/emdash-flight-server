@@ -10,7 +10,7 @@ import { mock, test } from "node:test";
 import { decide } from "../src/flight/decide.ts";
 import { codeOf, keyOf, ours, replaceKey } from "../src/flight/key.ts";
 import { picture, pressed, type Sender, WAIT, write } from "../src/flight/mail.ts";
-import { add, NOW, r2, setUp } from "./helpers.ts";
+import { add, NOW, r2, setUp, emailOf } from "./helpers.ts";
 
 const READER: Sender = { bot: false, ahead: false, hosted: false, flood: false, only: false };
 const IMG = `${"A".repeat(26)}.png`;
@@ -66,7 +66,7 @@ test("an ad on a page is chosen after another reader left at any moment", async 
 async function mailing() {
 	const world = await setUp();
 	const { bucket } = r2();
-	const news = await add(world.db, "placements", { site_id: String(world.site), name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	const news = await add(world.db, "placements", { site_id: String(await emailOf(world.db, world.site)), name: "Newsletter", key: "news", sizes: ["600x100"] });
 	await bucket.put(IMG, new TextEncoder().encode("the ad"));
 	const creative = await add(world.db, "creatives", {
 		sponsor_id: String(world.sponsor),

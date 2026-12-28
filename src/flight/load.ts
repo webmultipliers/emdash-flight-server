@@ -12,7 +12,7 @@ import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
 import { TOTAL } from "./sums.ts";
 import type { Letter } from "./sending.ts";
-import { type SiteRow, toSite } from "./sites.ts";
+import { homed, isAnEmail, type SiteRow, toSite } from "./sites.ts";
 import type { Code, Creative, Flight, Mention, Order, Placement, Prospect, Records, Sponsor, SponsorRequest, Table, Waiting } from "./store.ts";
 import { LATELY, siteOf, USED_CODE } from "./store.ts";
 import { addDays } from "./time.ts";
@@ -29,7 +29,7 @@ export const isListed = (view: string): view is Listed => Object.hasOwn(LISTS, v
 /** How many rows a list shows at a time. */
 export const PAGE = 25;
 /** What there are few of comes as one page, and the browser sorts it. */
-const FEW: Listed[] = ["sites", "placements", "packages", "codes"];
+const FEW: Listed[] = ["sites", "emails", "placements", "packages", "codes"];
 const ALL = 1000;
 /** How many of the newest records a form offers to choose from. */
 export const CHOICES = 200;
@@ -149,7 +149,12 @@ const READ: Record<Many, (which: string) => string> = {
 	prospects: (which) => `SELECT * FROM prospects ${which}`,
 	letters: (which) => `SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent, returned FROM letters ${which}`,
 };
-const TABLE = (table: Listed): string => (table === "requests" ? "sponsor_requests" : table);
+const TABLE = (table: Listed): string =>
+	table === "requests"
+		? "sponsor_requests"
+		: table === "sites" || table === "emails"
+			? `(SELECT * FROM sites WHERE channel = '${table === "emails" ? "email" : "web"}')`
+			: table;
 /** How a kind is read, given which ones: of these sites only, if there are any. */
 const only = (table: Many, which: string, sites?: number[]): string =>
 	sites ? `SELECT * FROM (${READ[table](which)}) WHERE id IN (${within(table, sites)})` : READ[table](which);
@@ -199,7 +204,12 @@ interface List {
 }
 const LISTS: Record<Listed, List> = {
 	sites: { search: ["name", "key", "domains"], by: "name" },
-	placements: { search: ["name", "key", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, name" },
+	emails: { search: ["name", "key", "(SELECT name FROM sites WHERE id = x.sold_with)"], by: "name" },
+	placements: {
+		search: ["name", "key", "(SELECT name FROM sites WHERE id = x.site_id)"],
+		by: "site_id, name",
+		shows: { web: "position <> 'email'", email: "position = 'email'" },
+	},
 	packages: { search: ["name", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, id" },
 	codes: { search: ["code", "note"], by: "id DESC" },
 	// The ones to follow up first. The month of the pitch can be searched for by its name.
@@ -400,7 +410,7 @@ export async function firstOf(db: D1Database, { list, sites, now }: Want, many: 
 }
 
 /** What can be found by its name from anywhere, in the order it is listed. */
-export const FINDS = ["sponsors", "orders", "flights", "creatives", "requests", "prospects", "packages", "placements", "sites", "codes"] as const;
+export const FINDS = ["sponsors", "orders", "flights", "creatives", "requests", "prospects", "packages", "placements", "sites", "emails", "codes"] as const;
 export type Finds = (typeof FINDS)[number];
 /** How many of each kind are listed. */
 const FOUND = 5;
@@ -523,8 +533,9 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 	}
 	const placed = want.booked ?? (part?.table === "placements" ? part.ids : []);
 	if (placed.length > 0) add("flights", `WHERE f.placement_id ${IN("?2")} AND ${BOOKED}`, addDays(today, -1), json(placed));
-	if (want.whole?.sites)
-		add("flights", `WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id ${IN("?2")}) AND ${BOOKED}`, addDays(today, -1), json(want.whole.sites));
+	const whole = [...(want.whole?.sites ?? []), ...(want.whole?.emails ?? [])];
+	if (whole.length > 0)
+		add("flights", `WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id ${IN("?2")}) AND ${BOOKED}`, addDays(today, -1), json(whole));
 	for (const table of want.choices ?? []) {
 		const which = [...(ARCHIVED.includes(table) ? ["archived = 0"] : []), ...(want.sites ? [`id IN (${within(table, want.sites)})`] : [])];
 		add(table, `${which.length > 0 ? `WHERE ${which.join(" AND ")} ` : ""}ORDER BY id DESC LIMIT ${CHOICES}`);
@@ -649,9 +660,11 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 /** What every screen needs, whatever it shows, in the order that load() asks for it. */
 function forAll([sites, placements, packages, codes, waiting, refused, proposed, amending, missed, facts]: D1Result[]) {
 	const { version, ...has } = (facts.results as (Records["has"] & { version: number })[])[0];
+	const both = (sites.results as SiteRow[]).map(toSite);
 	return {
-		sites: (sites.results as SiteRow[]).map(toSite),
-		placements: placements.results as Placement[],
+		sites: both,
+		emails: both.filter(isAnEmail),
+		placements: homed(placements.results as Placement[], both),
 		packages: toPackages(packages.results),
 		codes: codes.results as Code[],
 		waiting: waiting.results as Waiting[],
@@ -714,7 +727,9 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 	const all = await loadOrders(db, [id]);
 	// The website it is kept with comes first: its language, its look and its time zone are the ones its sponsor sees.
 	const first = all.orders[0] && siteOf(all.orders[0], all);
-	return first ? { ...all, sites: [first, ...all.sites.filter((one) => one !== first)] } : all;
+	if (!first) return all;
+	// One that is only here because an email is sold with it is on none of the order's flights, but it is who sold them.
+	return { ...all, sites: [first, ...all.sites.filter((one) => one !== first)] };
 }
 
 /** What was read of several orders, for one of them. */
@@ -722,12 +737,14 @@ export function onlyOrder(all: Records, id: number): Records {
 	const flights = all.flights.filter((one) => one.order_id === id);
 	const mentions = all.mentions.filter((one) => one.order_id === id);
 	const placements = all.placements.filter((one) => flights.some((each) => each.placement_id === one.id));
-	const sites = [...placements, ...mentions].map((one) => one.site_id);
+	const on = new Set([...placements, ...mentions].map((one) => one.site_id));
+	const sites = all.sites.filter((one) => on.has(one.id) || all.sites.some((each) => on.has(each.id) && each.sold_with === one.id));
 	return {
 		...all,
 		...{ flights, mentions, placements },
 		orders: all.orders.filter((one) => one.id === id),
-		sites: all.sites.filter((one) => sites.includes(one.id)),
+		sites,
+		emails: sites.filter(isAnEmail),
 		creatives: all.creatives.filter((one) => flights.some((each) => holds(each, one.id)) || mentions.some((each) => each.creative_id === one.id)),
 	};
 }
@@ -738,6 +755,7 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 	const these = "IN (SELECT value FROM json_each(?1))";
 	const id = JSON.stringify(ids);
 	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id ${these})`;
+	const on = `(SELECT site_id FROM placements WHERE id IN ${its("placement_id")} UNION SELECT site_id FROM mentions WHERE order_id ${these})`;
 	const [orders, flights, creatives, placements, sites, mentions] = await db.batch([
 		db.prepare(billed(`WHERE id ${these}`)).bind(id),
 		db.prepare(counted(`WHERE f.order_id ${these}`)).bind(id),
@@ -746,15 +764,16 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 			.bind(id),
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
 		db
-			.prepare(
-				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM mentions WHERE order_id ${these})`,
-			)
+			// With each email comes the website it is sold with.
+			.prepare(`SELECT * FROM sites WHERE id IN ${on} OR id IN (SELECT sold_with FROM sites WHERE id IN ${on})`)
 			.bind(id),
 		db.prepare(`SELECT * FROM mentions WHERE order_id ${these} ORDER BY id`).bind(id),
 	]);
+	const both = (sites.results as SiteRow[]).map(toSite);
 	return {
-		sites: (sites.results as SiteRow[]).map(toSite),
-		placements: placements.results as Placement[],
+		sites: both,
+		emails: both.filter(isAnEmail),
+		placements: homed(placements.results as Placement[], both),
 		packages: [],
 		codes: [],
 		prospects: [],

@@ -64,7 +64,7 @@ export const places = (now: string): Record<string, string> =>
 				...Object.keys(BESIDE),
 				...PARAGRAPHS.map((one) => `paragraph:${one}`),
 				...ITEMS.map((one) => `every:${one}`),
-				...Object.keys(ALONE),
+				...Object.keys(ALONE).filter((one) => !isEmail(one)),
 				...(now ? [now] : []),
 			]),
 		].map((one) => [one, whereTo(one)]),

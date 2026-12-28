@@ -16,6 +16,17 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.107.0
+
+**Your emails have a place of their own.** Until now a place for an ad in an email was one of the places on a website, so you needed a website to sell one, and nothing said which email it was in. Now an email is something you have, as a website is.
+
+- **Inventory** has **Emails**. Add each email you send, whether that is a newsletter, a digest or an announcement. Its screen has its placements, the code to paste, what they did, and its settings.
+- **No website is needed.** [An email is sold with one of your websites](docs/email-ads.md#with-your-website-or-on-its-own), and then has its terms, invoices, time zone and page for sponsors, or it is sold on its own and has all of that itself.
+- **Adding a placement** in an email asks only what an email needs: a name, a size, and what shows when nobody bought it. **Placements** has a tab for the web and one for email.
+- **What is written to your sponsors** moved from **Sales**, **Emails** to **Sales**, **Outbox**, so that the two aren't mixed up. Its address is the same.
+- **For placements in emails you have already**, the server makes an email for each website that had some, sold with that website, with all bookings and results. Rename it as you like. The code in your emails keeps working, and nothing has to be pasted again. In the links of those ads, `utm_source` is now the email's own key and no longer the website's.
+- An AI app reads placements in emails as before, and adds one with the email's ID as its `site_id`. An email itself is added in the admin for now.
+
 ## 0.106.0
 
 **Results keep websites and emails apart.** An email only says that its picture was loaded, never that someone saw it. Those loads were counted among the ads served, which made the numbers of both wrong.

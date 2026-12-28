@@ -18,7 +18,7 @@ import { ready } from "./schema.ts";
 import { takeSight, type Unseen } from "./sight.ts";
 import { channelOf } from "./channels.ts";
 import { type Hush, hushed, type Loaded, LOOKS_BACK } from "./hush.ts";
-import { type Site, type SiteRow, toSite } from "./sites.ts";
+import { type Site, type SiteRow, toSite, isAnEmail } from "./sites.ts";
 import { type Creative, type Flight, type Order, type Placement, type Records, type Mention, RUNNING, sayOn, siteOf, type Sponsor, standing } from "./store.ts";
 import { addDays, dayIn, written } from "./time.ts";
 import { shopOf } from "./sponsor.ts";
@@ -39,8 +39,10 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		db.prepare(`SELECT * FROM orders WHERE status <> 'cancelled' AND follows IN (${orders})`).bind(day),
 		db.prepare(`SELECT * FROM mentions WHERE order_id IN (${orders})`).bind(day),
 	]);
+	const both = (sites.results as SiteRow[]).map(toSite);
 	return {
-		sites: (sites.results as SiteRow[]).map(toSite),
+		sites: both,
+		emails: both.filter(isAnEmail),
 		placements: placements.results as Placement[],
 		packages: [],
 		codes: [],

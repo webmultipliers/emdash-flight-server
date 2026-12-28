@@ -19,11 +19,13 @@ import { CLOCKS, DATA, DEVICES, type Page, parts, SOURCES, WEEKDAYS, writePages 
 import { NETWORK_KINDS, networkOf, soldOn } from "../reach.ts";
 import { placesIn } from "../regions.ts";
 import type { Code, Flight, Mention, Order, Package, Placement, Prospect, Records, Table } from "../store.ts";
+import { THE_SELLERS } from "../store.ts";
 import { TAGS } from "../utm.ts";
 import { LEFT } from "../days.ts";
 import { fieldsOf, numbersOf, scatter } from "../inside.ts";
 import { named, options, pageNames } from "./shared.ts";
-import { places } from "../positions.ts";
+import { EMAIL, inEmail, isEmail, places } from "../positions.ts";
+import { sellers, websOf, homeId } from "../sites.ts";
 import { LANGUAGES } from "../words.ts";
 
 /** The part for what is the operator's alone (labels.ts). */
@@ -63,6 +65,12 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["Changes while it runs", ["changing", "voice_least", "voice_most", "pause_most"]],
 	],
 	codes: [["Where and how often it works", ["packages", "wide", "ends", "uses"]]],
+	emails: [
+		["Links and dead pages", ["utm", "stops"]],
+		["Selling", ["selling", "language", "listing", "address", "logo", "color", "share_image", "styles", "styled", "pitch", "terms"]],
+		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
+		["Invoices", ["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"]],
+	],
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "goals", "why", "timing", "stops"]],
 		["Consent", ["holds", "waits"]],
@@ -201,7 +209,79 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		return { ...field, condition: { field: "format", eq: format } };
 	};
 
+	/** A placement in an email: a picture of one size in a link, because an email runs no script. */
+	const inside = (sizes: string[]): FormField[] => {
+		const one = sizes[0] ?? "";
+		const its = {
+			...select(
+				"sizes",
+				"Size. It is written in your email, so an email that was sent keeps the one it had",
+				[...options(SIZES), { value: "", label: "Another size" }],
+				Object.keys(SIZES)[0],
+			),
+			initial_value: one === "" && !record ? Object.keys(SIZES)[0] : one in SIZES ? one : "",
+		} as FormField;
+		const steps = [...options(STEP_NAMES).filter((step) => inEmail(step.value, EMAIL) !== ""), { value: "", label: "Nothing" }];
+		return [
+			...(record ? [] : [records("site_id", "Email", all.emails, (email) => email.name)]),
+			input("name", "Name", { placeholder: "Under the first story" }),
+			...(record ? [] : [input("key", "Key, for its address (left empty, it comes from the name; it can’t be changed later)", { placeholder: "first-story" })]),
+			its,
+			{
+				...input("other_sizes", "Width and height, in pixels", { placeholder: "600x120" }),
+				initial_value: given.other_sizes ?? (one in SIZES ? "" : one),
+				condition: { field: "sizes", eq: "" },
+			} as FormField,
+			toggle("On", "Off shows nothing here: the picture closes to a hairline."),
+			select("fill_1", "First", steps, "house"),
+			{ ...select("fill_2", "If there is none", steps, ""), condition: { field: "fill_1", neq: "" } },
+		];
+	};
+
 	switch (view) {
+		case "emails": {
+			const alone: FormField["condition"] = { field: "sold_with", eq: "" };
+			const webs = websOf(all.sites);
+			// An email that is sold on its own has all that a website has for its sponsors. The words are the same but for what they are about.
+			const own = written("sites", all, id, given, today, images)
+				.filter((one) => ["time_zone", "language", ...THE_SELLERS].includes(one.action_id))
+				.map((one) => {
+					const about = (words: string) => words.replaceAll("this site’s", "this email’s").replaceAll("sponsors this site", "sponsors this email");
+					return {
+						...one,
+						label: about(one.label),
+						...("description" in one && one.description && { description: about(one.description) }),
+						condition: alone,
+					} as FormField;
+				});
+			return [
+				input("name", "Name", { placeholder: "Weekly digest" }),
+				...(record
+					? []
+					: [input("key", "Key, for its address (left empty, it comes from the name; it can’t be changed later)", { placeholder: "weekly-digest" })]),
+				select("sold_with", "Sold with. The website’s terms, invoices, time zone and page for sponsors are used, and one package can sell both", [
+					...webs.map((one) => ({ value: String(one.id), label: one.name })),
+					{ value: "", label: "Nothing: it is sold on its own" },
+				]),
+				{
+					...input("domains", "Website a click opens when no ad shows (optional). Left empty, it is the website it is sold with", {
+						placeholder: "example.com",
+					}),
+					initial_value: given.domains ?? (record as Records["emails"][number] | undefined)?.domains.join(", ") ?? "",
+				} as FormField,
+				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in, and {site} is this email’s key (leave empty for none)", {
+					or: record ? "" : TAGS,
+				}),
+				...own,
+				toggle(
+					"Pause an ad while its link is dead",
+					"Once a day the server opens the link of each ad that runs. When its page is gone on every try for a day, you get an email, and here the ad also stops until the page answers again or you say that the link works.",
+					"stops",
+					"0",
+				),
+				toggle("On", "Off shows nothing in the whole email."),
+			];
+		}
 		case "sponsors": {
 			const known = [...new Set(all.sponsors.flatMap((one) => parts(one.categories)))].sort();
 			return [
@@ -442,7 +522,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					initial_value: Number(value("renew_days", "0")),
 				},
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
-				...(all.sites.length > 1 || value("network") === "1"
+				...(websOf(all.sites).length > 1 || value("network") === "1"
 					? [
 							toggle(
 								"Also on placements that join your network",
@@ -534,8 +614,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		case "placements": {
 			const sizes = parts(value("sizes"));
 			const steps = [...options(STEP_NAMES), { value: "", label: "Nothing" }];
+			const webs = websOf(all.sites);
+			const mailed = given.channel === "email" || isEmail(value("position")) || all.emails.some((one) => String(one.id) === value("site_id"));
+			if (mailed || (webs.length === 0 && all.emails.length > 0)) return inside(sizes);
 			return [
-				...(record ? [] : [records("site_id", "Site", all.sites, (one) => one.name)]),
+				...(record ? [] : [records("site_id", "Site", webs, (one) => one.name)]),
 				input("name", "Name", { placeholder: "Article sidebar" }),
 				...(record
 					? []
@@ -543,7 +626,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("selector", "Element it goes next to, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: "article h2" }),
 				select(
 					"position",
-					"Where: next to that element, in it, at the edge of the window, or in an email, which need no element. After a paragraph is for articles: one that is too short gets no ad. After every few items is for lists: up to five ads in each. In an email it is a banner of one size, and can’t be moved to a page later",
+					"Where: next to that element, in it, or at the edge of the window, which needs no element. After a paragraph is for articles: one that is too short gets no ad. After every few items is for lists: up to five ads in each",
 					options(places(value("position"))),
 					"afterend",
 				),
@@ -583,7 +666,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"0",
 				),
 				toggle("On", "Off shows nothing here."),
-				...(all.sites.length > 1 || value("network") === "0"
+				...(webs.length > 1 || value("network") === "0"
 					? [toggle("Part of your network", "What is sold for your entire network runs here too.", "network")]
 					: []),
 				select("fill_1", "First", steps, "house"),
@@ -603,9 +686,10 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		case "codes": {
 			const kept = record as Code | undefined;
 			const its = all.packages.filter((one) => (kept ? one.site_id === kept.site_id : true));
-			const says = (one: Package) => (kept || all.sites.length < 2 ? one.name : `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`);
+			const says = (one: Package) =>
+				kept || sellers(all.sites).length < 2 ? one.name : `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
 			return [
-				...(kept ? [] : [records("site_id", "Site whose page for sponsors takes it", all.sites, (one) => one.name)]),
+				...(kept ? [] : [records("site_id", "Site whose page for sponsors takes it", sellers(all.sites), (one) => one.name)]),
 				input("code", "Code, as a sponsor types it", { placeholder: "SPRING10" }),
 				input("note", "Who it is for (optional). Only you see it"),
 				percent("percent", "Percent off (0 when it is an amount)", 100),
@@ -636,9 +720,10 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		case "prospects": {
 			const kept = record as Prospect | undefined;
 			const its = kept ? soldOn(all, kept.site_id) : all.packages;
-			const says = (one: Package) => (kept || all.sites.length < 2 ? one.name : `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`);
+			const says = (one: Package) =>
+				kept || sellers(all.sites).length < 2 ? one.name : `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
 			return [
-				...(kept ? [] : [records("site_id", "Site to pitch them for", all.sites, (one) => one.name)]),
+				...(kept ? [] : [records("site_id", "Site to pitch them for", sellers(all.sites), (one) => one.name)]),
 				input("name", "Name of the business"),
 				input("website", "Website", { placeholder: "https://" }),
 				input("contact", "Contacts, one on a line: an email address, then who it is", {
@@ -672,7 +757,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 							records("order_id", "Order", all.orders, (one) => `${name.sponsor(one.sponsor_id)}: ${name.order(one)}`),
 							select("kind", "What it is", options(PLACES)),
 						]),
-				records("site_id", "Site it is for", all.sites, (one) => one.name),
+				records("site_id", "Site it is for", sellers(all.sites), (one) => one.name),
 				input("name", "Its title or number, as the sponsor sees it", { placeholder: "Episode 12" }),
 				date("day", "Day it is out", today),
 				input("url", "Its own address, once it is out (optional). The sponsor gets a link to it", { placeholder: "https://" }),
@@ -692,7 +777,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		case "packages": {
 			const names = pageNames(all);
 			// With one website, its placements are the entire network.
-			const several = all.sites.length > 1 || value("network") !== "";
+			const several = websOf(all.sites).length > 1 || value("network") !== "";
 			const own = several && { condition: { field: "network", eq: "" } };
 			const chosen = parts(value("pages"));
 			for (const key of chosen) if (!names.has(key)) names.set(key, `${key} (no longer on the site’s list)`);
@@ -709,11 +794,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 			];
 			const kept = record as Package | undefined;
 			// Its own website is only worth a word where it isn't the one anybody would expect.
-			const first = all.placements.find((one) => parts(value("placements")).includes(String(one.id)))?.site_id;
-			const usual = !kept || kept.site_id === first;
+			const first = all.placements.find((one) => parts(value("placements")).includes(String(one.id)));
+			const usual = !kept || kept.site_id === (first && homeId(first));
 			const home = select("site_id", "Its own website. A post or an episode in it is out there, and its discount codes and waiting list are that website’s", [
 				...(usual ? [{ value: "", label: "The one of its first placement" }] : []),
-				...all.sites.map((one) => ({ value: String(one.id), label: one.name })),
+				...sellers(all.sites).map((one) => ({ value: String(one.id), label: one.name })),
 			]);
 			if (usual && !given.site_id && home.type === "select") home.initial_value = "";
 			const part = (field: "post_price", label: string): FormField => ({
@@ -759,7 +844,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					{ value: "", label: "None" },
 					...Object.entries(POSTS).map(([kind, label]) => ({ value: kind, label })),
 				]),
-				...(all.sites.length > 1 ? [home] : []),
+				...(sellers(all.sites).length > 1 ? [home] : []),
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				part(
@@ -1093,7 +1178,7 @@ export function booking(all: Records, today: string): Block {
 					{ type: "text_input", action_id: "desc", label: `Message (${LIMITS.desc} characters)`, multiline: true },
 					{ type: "text_input", action_id: "ctatext", label: `Link text (${LIMITS.ctatext} characters)` },
 					{ type: "text_input", action_id: "url", label: "Link", placeholder: "https://" },
-					...(all.sites.length > 1
+					...(websOf(all.sites).length > 1
 						? [
 								{
 									type: "toggle",
@@ -1112,7 +1197,7 @@ export function booking(all: Records, today: string): Block {
 						...picks(
 							all.placements.filter((one) => parts(one.formats).includes("text")),
 							all,
-							all.sites.length > 1 ? { field: "network", none: false, kinds: [{ value: true, kind: "text" }] } : undefined,
+							websOf(all.sites).length > 1 ? { field: "network", none: false, kinds: [{ value: true, kind: "text" }] } : undefined,
 						),
 					} as FormField,
 					{ type: "select", action_id: "kind", label: "Kind", options: options(KINDS), initial_value: "paid" },

@@ -8,6 +8,7 @@ import { FILES } from "../feeds.ts";
 import type { PayAccount } from "../pay.ts";
 import type { Records } from "../store.ts";
 import { PERMISSIONS } from "../stripe.ts";
+import { sellers } from "../sites.ts";
 import { heading, options, typed } from "./shared.ts";
 
 const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/connections.md";
@@ -130,13 +131,13 @@ function keyForm(all: Records, given: Record<string, string>, one?: ApiKey): Blo
 				initial_value: was("name", one?.name ?? ""),
 			},
 			{ type: "select", action_id: "may", label: "What it may do", options: options(MAY), initial_value: was("may", one?.may ?? "read") },
-			...(all.sites.length > 1
+			...(sellers(all.sites).length > 1
 				? [
 						{
 							type: "checkbox" as const,
 							action_id: "sites",
 							label: "On these sites",
-							options: all.sites.map((site) => ({ value: String(site.id), label: site.name })),
+							options: sellers(all.sites).map((site) => ({ value: String(site.id), label: site.name })),
 							initial_value: was("sites", one?.sites ?? "")
 								.split(",")
 								.filter(Boolean),

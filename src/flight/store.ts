@@ -53,7 +53,7 @@ import { isMadeFor, within } from "./scope.ts";
 import { nameKey } from "./same.ts";
 import { dated, type Part as PagePart, partsOn } from "./traffic.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { allows, offerProblems, COLOR, KEY, PAPER, type Site, homeOf, readHost } from "./sites.ts";
+import { allows, offerProblems, COLOR, isAnEmail, KEY, PAPER, sellerOf, sellers, type Site, homeOf, readHost, homeId, SOLD_BY } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
@@ -64,7 +64,7 @@ import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.t
 import { readCountries } from "./countries.ts";
 import { readGoals } from "./goals.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
-import { EMAIL_FORMAT, HOUSE_ONLY, inEmail, isAlone, isBeside, isEmail, mailProblems, takesHouseOnly } from "./positions.ts";
+import { EMAIL as EMAIL_PLACE, EMAIL_FORMAT, HOUSE_ONLY, inEmail, isAlone, isBeside, isEmail, mailProblems, takesHouseOnly } from "./positions.ts";
 import { LANGUAGES, locale, t } from "./words.ts";
 
 /** Something the operator has to put right before it can be saved. */
@@ -81,7 +81,7 @@ export interface Actor {
 	sites?: number[];
 }
 
-export type Table = "sites" | "placements" | "packages" | "codes" | "prospects" | "sponsors" | "creatives" | "orders" | "flights" | "mentions";
+export type Table = "sites" | "emails" | "placements" | "packages" | "codes" | "prospects" | "sponsors" | "creatives" | "orders" | "flights" | "mentions";
 
 /** Why a sponsor can't be booked by someone who can't see them. */
 export const ELSEWHERE = "A sponsor with that name belongs to a site you don’t work on. Ask an administrator to book this.";
@@ -92,6 +92,7 @@ export const ALL_SITES = "The entire network has sites you don’t work on. Ask 
 /** What one of each is called, in the change log and on the screens. */
 export const ONE: Record<Table, string> = {
 	sites: "site",
+	emails: "email",
 	placements: "placement",
 	packages: "package",
 	codes: "discount code",
@@ -102,6 +103,8 @@ export const ONE: Record<Table, string> = {
 	flights: "flight",
 	mentions: "mention",
 };
+/** The table that keeps them. An email is a row beside the sites, on its own channel (sites.ts). */
+export const rowsOf = (table: Table): string => (table === "emails" ? "sites" : table);
 export const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 
 export interface Placement {
@@ -129,6 +132,8 @@ export interface Placement {
 	/** Whether it is a part of the network, for what is sold on all of it (reach.ts). */
 	network: number;
 	enabled: number;
+	/** Who sells it, where that isn't the site it is on: the website that its email is sold with. It is never stored (homed in sites.ts). */
+	home?: number;
 }
 
 /** Something sites sell on their pages for sponsors: some placements for some days, a post, or both. */
@@ -516,7 +521,10 @@ export interface Waiting {
 
 /** Every record, by its table. */
 export interface Records {
+	/** Every website and every email with placements, because a placement names either as its site. */
 	sites: Site[];
+	/** Only the emails, which are among the sites too. */
+	emails: Site[];
 	placements: Placement[];
 	packages: Package[];
 	codes: Code[];
@@ -560,13 +568,16 @@ export interface Records {
 	version: number;
 }
 
-/** The site an order is on: the one of its first flight, or of its first mention. */
+/** The site an order is kept with: the one of its first flight, or of its first mention, or the website that email is sold with. */
 export function siteOf(order: Order, all: Records): Site | undefined {
 	const first = <T extends { id: number; order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id)[0];
 	const flight = first(all.flights);
 	const mention = first(all.mentions);
 	const site = flight ? all.placements.find((one) => one.id === flight.placement_id)?.site_id : mention?.site_id;
-	return all.sites.find((one) => one.id === site);
+	return sellerOf(
+		all.sites.find((one) => one.id === site),
+		all.sites,
+	);
 }
 
 /** Every site an order is on, the one it is kept with first. */
@@ -583,20 +594,29 @@ export function sitesOf(order: Pick<Order, "id">, all: Pick<Records, "flights" |
 export const sayOn = (order: Pick<Order, "id">, all: Pick<Records, "flights" | "mentions" | "placements" | "sites">): string =>
 	sayNames(sitesOf(order, all).map((one) => one.name));
 
-/** What a placement of an order is called to its sponsor, with its website in front where the order is on several. All is of that one order. */
+/** What a placement of an order is called to its sponsor, with its website or its email in front where the order is on several. All is of that one order. */
 export function spotIn(id: number, all: Pick<Records, "placements" | "sites">): string | undefined {
 	const its = all.placements.find((one) => one.id === id);
-	const site = all.sites.length > 1 ? all.sites.find((one) => one.id === its?.site_id)?.name : undefined;
+	const several = new Set(all.placements.map((one) => one.site_id)).size > 1;
+	const site = several ? all.sites.find((one) => one.id === its?.site_id)?.name : undefined;
 	return its && (site ? `${site}: ${its.name}` : its.name);
 }
 
 /** Where the links of an order's sponsor lead: its site's own address, or the main one when it is for several sites. */
 export function homeFor(order: Pick<Order, "id"> | undefined, all: Pick<Records, "flights" | "mentions" | "placements" | "sites">, server: string): string {
 	const its = <T extends { order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order?.id);
-	const on = new Set([
-		...its(all.flights).map((one) => all.placements.find((each) => each.id === one.placement_id)?.site_id),
-		...its(all.mentions).map((one) => one.site_id),
-	]);
+	const on = new Set(
+		[
+			...its(all.flights).map((one) => all.placements.find((each) => each.id === one.placement_id)?.site_id),
+			...its(all.mentions).map((one) => one.site_id),
+		].map(
+			(id) =>
+				sellerOf(
+					all.sites.find((one) => one.id === id),
+					all.sites,
+				)?.id,
+		),
+	);
 	const [only] = on;
 	return on.size === 1
 		? homeOf(
@@ -691,7 +711,7 @@ export async function lately(db: D1Database, today: string, site = 0, pages?: st
 				`SELECT placement_id AS id, day, (SELECT position FROM placements p WHERE p.id = placement_id) = 'email' AS email, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
 				SELECT placement_id, day, requests, 0 AS served, 0 AS seen, 0 AS clicks FROM requests WHERE day >= ?1 AND requests > 0
 				UNION ALL SELECT placement_id, day, 0, served, seen, clicks FROM totals WHERE day >= ?1 AND served > 0
-			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id = ?2) GROUP BY placement_id, day`,
+			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id IN ${SOLD_BY("?2")}) GROUP BY placement_id, day`,
 			)
 			.bind(first, site),
 		// A week is enough to see that it was in use, and reads little.
@@ -791,7 +811,7 @@ function key(values: Values, what: string, others: { id: number }[]): string {
 		`${what}-${Math.max(0, ...others.map((one) => one.id)) + 1}`;
 	if (!KEY.test(value)) throw new Problem(`The ${what}’s key must start with a letter and hold only small letters, numbers and dashes.`);
 	// This server's own guide is at /guide, and a site's pages are at /<key>.
-	if (what === "site" && value === "guide") throw new Problem("Choose another key: this server’s own guide is at /guide.");
+	if (what !== "placement" && value === "guide") throw new Problem("Choose another key: this server’s own guide is at /guide.");
 	return value;
 }
 
@@ -917,8 +937,8 @@ function several(values: Values, name: string, known: (one: string) => boolean):
 export function typed(table: Table, record: Records[Table][number]): Values {
 	const values: Values = Object.fromEntries(Object.entries(record).map(([name, value]) => [name, value === null ? "" : String(value)]));
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
-	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
-	if (table === "sites")
+	if (rowsOf(table) === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
+	if (rowsOf(table) === "sites")
 		Object.assign(values, {
 			selling: (record as Site).selling,
 			listing: (record as Site).listing,
@@ -926,7 +946,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 			timing: (record as Site).timing,
 			stops: (record as Site).stops,
 		});
-	if (table === "sites")
+	if (rowsOf(table) === "sites")
 		Object.assign(values, {
 			holds: (record as Site).unasked ? undefined : (record as Site).holds,
 			waits: (record as Site).waits,
@@ -974,120 +994,143 @@ function labeled(values: Values): { labels: string; facts: string } {
 
 const on = (values: Values): number => (values.enabled === false ? 0 : 1);
 
+/** What only a page has: an email's row keeps none of it. */
+const NOT_IN_EMAILS = ["pages", "label", "why", "timing", "holds", "waits", "tries", "try_page", "goals"];
+/** What the website has that an email is sold with. */
+export const THE_SELLERS = [
+	...["selling", "listing", "pitch", "terms", "logo", "color", "share_image", "address", "styles", "styled", "letters", "reply_to", "chase", "chase_tell"],
+	...["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"],
+];
+
+/** A website’s row, or that of an email, which needs no domain. */
+function siteRow(values: Values, all: Records, old: Site | undefined, its: "site" | "email"): Row {
+	const name = text(values, "name");
+	if (name === "") throw new Problem(`The ${its} needs a name.`);
+	const domains = [
+		...new Set(
+			text(values, "domains")
+				.split(/[\s,]+/)
+				.filter(Boolean)
+				.map(domain),
+		),
+	];
+	if (domains.length === 0 && its === "site") throw new Problem("The site needs at least one domain.");
+	const timeZone = text(values, "time_zone");
+	if (!isTimeZone(timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
+	const { tags, bad: odd } = readTags(values.utm === undefined ? TAGS : text(values, "utm"));
+	if (odd)
+		throw new Problem(
+			`The UTM tag “${odd}” can’t be used. Write a name and a value, such as utm_source={site}. Only {site}, {placement} and {order} are filled in.`,
+		);
+	const terms = text(values, "terms").replace(/\r\n?/g, "\n");
+	const logo = text(values, "logo");
+	if (logo !== "" && !IMAGE_KEY.test(logo)) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library as the logo.");
+	const shared = text(values, "share_image");
+	if (shared !== "" && !IMAGE_KEY.test(shared))
+		throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library as the picture for shared links.");
+	const color = text(values, "color")
+		.toLowerCase()
+		.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3")
+		.replace(/^(?=[0-9a-f]{6}$)/, "#");
+	if (color !== "" && !COLOR.test(color)) throw new Problem("Write the color as # and six letters or numbers, such as #0a7d4b.");
+	const address = readHost(text(values, "address"));
+	if (address === null) throw new Problem("Write its own address as a name, such as sponsors.example.com, without anything after it.");
+	const other = address && all.sites.find((one) => one.address === address && one.id !== old?.id);
+	if (other) throw new Problem(`${address} is the address of ${other.name} already. Each site needs its own.`);
+	if (address && [...domains, ...all.sites.flatMap((one) => one.domains)].some((one) => [one, `www.${one}`].includes(address)))
+		throw new Problem(`${address} is the website itself. Use a name beside it that leads to this server, such as sponsors.${address.replace(/^www\./, "")}.`);
+	const language = text(values, "language") || "en";
+	if (!Object.hasOwn(LANGUAGES, language)) throw new Problem(`Choose the language for sponsors: ${Object.keys(LANGUAGES).join(", ")}.`);
+	const { css: styles, bad: unsafe } = readStyles(text(values, "styles"));
+	if (unsafe) throw new Problem(`Your own styles can’t be used. ${unsafe}`);
+	const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
+	if (!Object.hasOwn(SENDING, letters)) throw new Problem("Choose whether this site’s sponsors are emailed.");
+	if (reply !== "" && !EMAIL.test(reply)) throw new Problem("The address for replies isn’t an email address, such as name@example.com.");
+	const steps = text(values, "chase")
+		.split(/[\s,]+/)
+		.filter(Boolean);
+	if (steps.length > MOST_STEPS || steps.some((one) => !/^\d{1,3}$/.test(one) || Number(one) < 1 || Number(one) > LATEST_STEP))
+		throw new Problem(`Write the days after a payment was due as up to ${MOST_STEPS} numbers from 1 to ${LATEST_STEP}, such as 1, 7, 14.`);
+	const start = text(values, "invoice_prefix").toUpperCase();
+	if (start.length > PAPER.invoice_prefix || /[^A-Z0-9/.-]/.test(start))
+		throw new Problem(`Start invoice numbers with up to ${PAPER.invoice_prefix} letters, numbers, dashes, dots and slashes, such as INV-.`);
+	if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
+	const tryPage = text(values, "try_page").split("#")[0];
+	if (tryPage && !(isWebAddress(tryPage) && allows({ domains }, new URL(tryPage).origin)))
+		throw new Problem("The page where sponsors see their ad has to be on one of the site’s own domains, such as https://example.com/an-article.");
+	const { goals, bad: wrong } = readGoals(text(values, "goals"));
+	if (wrong)
+		throw new Problem(
+			`“${wrong}” can’t be a result of your own ads. Write up to ten, each once: a name for the code in small letters, then what to call it, such as signup Sign-ups.`,
+		);
+	const { pages, bad } = readPages(text(values, "pages"));
+	if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
+	return {
+		key: old?.key ?? key(values, its, all.sites),
+		name,
+		domains: JSON.stringify(domains),
+		pages: JSON.stringify(pages),
+		time_zone: timeZone,
+		label: text(values, "label") || "Sponsored",
+		enabled: on(values),
+		selling: values.selling === true ? 1 : 0,
+		listing: values.listing === true ? 1 : 0,
+		why: values.why === true ? 1 : 0,
+		timing: values.timing === true ? 1 : 0,
+		stops: values.stops === true ? 1 : 0,
+		// A site made from now on waits. One from before does what it did, until someone says.
+		holds: values.holds === undefined && old?.unasked ? 2 : (values.holds ?? !old) === true ? 1 : 0,
+		waits: values.waits === true ? 1 : 0,
+		// On from the start: only whoever types an ad can see it.
+		tries: values.tries === false ? 0 : 1,
+		try_page: tryPage,
+		pitch: text(values, "pitch"),
+		utm: tags,
+		goals,
+		terms,
+		logo,
+		color,
+		share_image: shared,
+		address,
+		language,
+		styles,
+		styled: values.styled === false ? 0 : 1,
+		letters,
+		reply_to: reply,
+		chase: [...new Set(steps.map(Number))].sort((a, b) => a - b).join(","),
+		chase_tell: whole({ chase_tell: 0, ...values }, "chase_tell", 0, LATEST_STEP, "The days until you are told"),
+		business: paper(values, "business", "Your business"),
+		pay_to: paper(values, "pay_to", "How to pay"),
+		tax_label: paper(values, "tax_label", "The name of the tax"),
+		invoice_prefix: start,
+		invoice_first: whole({ invoice_first: 1, ...values }, "invoice_first", 1, 99_999_999, "The next invoice number"),
+	};
+}
+
 /**
  * What each record's form becomes in its table. It refuses only what can't be
  * stored or would break another record. Anything else, such as a message that
  * is too long, is saved and named as a problem on the screens.
  */
 const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][number] | undefined) => Row } = {
-	sites(values, all, old) {
-		const name = text(values, "name");
-		if (name === "") throw new Problem("The site needs a name.");
-		const domains = [
-			...new Set(
-				text(values, "domains")
-					.split(/[\s,]+/)
-					.filter(Boolean)
-					.map(domain),
-			),
-		];
-		if (domains.length === 0) throw new Problem("The site needs at least one domain.");
-		const timeZone = text(values, "time_zone");
-		if (!isTimeZone(timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
-		const { tags, bad: odd } = readTags(values.utm === undefined ? TAGS : text(values, "utm"));
-		if (odd)
-			throw new Problem(
-				`The UTM tag “${odd}” can’t be used. Write a name and a value, such as utm_source={site}. Only {site}, {placement} and {order} are filled in.`,
-			);
-		const terms = text(values, "terms").replace(/\r\n?/g, "\n");
-		const logo = text(values, "logo");
-		if (logo !== "" && !IMAGE_KEY.test(logo)) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library as the logo.");
-		const shared = text(values, "share_image");
-		if (shared !== "" && !IMAGE_KEY.test(shared))
-			throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library as the picture for shared links.");
-		const color = text(values, "color")
-			.toLowerCase()
-			.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3")
-			.replace(/^(?=[0-9a-f]{6}$)/, "#");
-		if (color !== "" && !COLOR.test(color)) throw new Problem("Write the color as # and six letters or numbers, such as #0a7d4b.");
-		const address = readHost(text(values, "address"));
-		if (address === null) throw new Problem("Write its own address as a name, such as sponsors.example.com, without anything after it.");
-		const other = address && all.sites.find((one) => one.address === address && one.id !== old?.id);
-		if (other) throw new Problem(`${address} is the address of ${other.name} already. Each site needs its own.`);
-		if (address && [...domains, ...all.sites.flatMap((one) => one.domains)].some((one) => [one, `www.${one}`].includes(address)))
-			throw new Problem(`${address} is the website itself. Use a name beside it that leads to this server, such as sponsors.${address.replace(/^www\./, "")}.`);
-		const language = text(values, "language") || "en";
-		if (!Object.hasOwn(LANGUAGES, language)) throw new Problem(`Choose the language for sponsors: ${Object.keys(LANGUAGES).join(", ")}.`);
-		const { css: styles, bad: unsafe } = readStyles(text(values, "styles"));
-		if (unsafe) throw new Problem(`Your own styles can’t be used. ${unsafe}`);
-		const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
-		if (!Object.hasOwn(SENDING, letters)) throw new Problem("Choose whether this site’s sponsors are emailed.");
-		if (reply !== "" && !EMAIL.test(reply)) throw new Problem("The address for replies isn’t an email address, such as name@example.com.");
-		const steps = text(values, "chase")
-			.split(/[\s,]+/)
-			.filter(Boolean);
-		if (steps.length > MOST_STEPS || steps.some((one) => !/^\d{1,3}$/.test(one) || Number(one) < 1 || Number(one) > LATEST_STEP))
-			throw new Problem(`Write the days after a payment was due as up to ${MOST_STEPS} numbers from 1 to ${LATEST_STEP}, such as 1, 7, 14.`);
-		const start = text(values, "invoice_prefix").toUpperCase();
-		if (start.length > PAPER.invoice_prefix || /[^A-Z0-9/.-]/.test(start))
-			throw new Problem(`Start invoice numbers with up to ${PAPER.invoice_prefix} letters, numbers, dashes, dots and slashes, such as INV-.`);
-		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
-		const tryPage = text(values, "try_page").split("#")[0];
-		if (tryPage && !(isWebAddress(tryPage) && allows({ domains }, new URL(tryPage).origin)))
-			throw new Problem("The page where sponsors see their ad has to be on one of the site’s own domains, such as https://example.com/an-article.");
-		const { goals, bad: wrong } = readGoals(text(values, "goals"));
-		if (wrong)
-			throw new Problem(
-				`“${wrong}” can’t be a result of your own ads. Write up to ten, each once: a name for the code in small letters, then what to call it, such as signup Sign-ups.`,
-			);
-		const { pages, bad } = readPages(text(values, "pages"));
-		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
-		return {
-			key: old?.key ?? key(values, "site", all.sites),
-			name,
-			domains: JSON.stringify(domains),
-			pages: JSON.stringify(pages),
-			time_zone: timeZone,
-			label: text(values, "label") || "Sponsored",
-			enabled: on(values),
-			selling: values.selling === true ? 1 : 0,
-			listing: values.listing === true ? 1 : 0,
-			why: values.why === true ? 1 : 0,
-			timing: values.timing === true ? 1 : 0,
-			stops: values.stops === true ? 1 : 0,
-			// A site made from now on waits. One from before does what it did, until someone says.
-			holds: values.holds === undefined && old?.unasked ? 2 : (values.holds ?? !old) === true ? 1 : 0,
-			waits: values.waits === true ? 1 : 0,
-			// On from the start: only whoever types an ad can see it.
-			tries: values.tries === false ? 0 : 1,
-			try_page: tryPage,
-			pitch: text(values, "pitch"),
-			utm: tags,
-			goals,
-			terms,
-			logo,
-			color,
-			share_image: shared,
-			address,
-			language,
-			styles,
-			styled: values.styled === false ? 0 : 1,
-			letters,
-			reply_to: reply,
-			chase: [...new Set(steps.map(Number))].sort((a, b) => a - b).join(","),
-			chase_tell: whole({ chase_tell: 0, ...values }, "chase_tell", 0, LATEST_STEP, "The days until you are told"),
-			business: paper(values, "business", "Your business"),
-			pay_to: paper(values, "pay_to", "How to pay"),
-			tax_label: paper(values, "tax_label", "The name of the tax"),
-			invoice_prefix: start,
-			invoice_first: whole({ invoice_first: 1, ...values }, "invoice_first", 1, 99_999_999, "The next invoice number"),
-		};
+	/** An email has no page, so what a website says about its pages isn't asked. Sold with a website, it has that one's terms, invoices and day too. */
+	emails(values, all, old) {
+		const home = Number(values.sold_with ?? 0) === 0 ? undefined : chosen(all.sites, values, "sold_with", "the website it is sold with");
+		if (home && isAnEmail(home)) throw new Problem("An email is sold with a website, or on its own.");
+		if (home && old && all.sites.some((one) => one.sold_with === old.id)) throw new Problem("Other emails are sold with this one.");
+		const kept = Object.fromEntries(Object.entries(values).filter(([name]) => !(NOT_IN_EMAILS.includes(name) || (home && THE_SELLERS.includes(name)))));
+		const row = siteRow({ ...kept, ...(home && { time_zone: home.time_zone, language: home.language }) }, all, old, "email");
+		return { ...row, channel: "email", sold_with: home?.id ?? 0, holds: 0, tries: 0 };
 	},
+	sites: (values, all, old) => siteRow(values, all, old, "site"),
 	placements(values, all, old) {
 		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The placement needs a name.");
-		const position = text(values, "position");
+		// All of an email's placements are in the email, and none of a website's is.
+		const inside = all.sites.some((one) => one.id === site && isAnEmail(one));
+		const position = inside ? text(values, "position") || EMAIL_PLACE : text(values, "position");
+		if (!inside && isEmail(position) && !old) throw new Problem("A website’s placements are on its pages. Add the email first, and put the placement in that.");
 		// The window's edge is beside no element.
 		const selector = isAlone(position) ? "" : text(values, "selector");
 		if (selector !== "" && !isBeside(position)) throw new Problem("Choose where the placement goes, next to its element.");
@@ -1102,11 +1145,13 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			.toLowerCase()
 			.split(/[\s,]+/)
 			.filter(Boolean);
-		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
+		const picked = parts(several(values, "sizes", (one) => SIZE.test(one)));
+		// An email's form asks for one size: another one is typed only where none is picked.
+		const sizes = several({ sizes: isEmail(position) && picked.length > 0 ? picked : [...picked, ...others] }, "sizes", (one) => SIZE.test(one));
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
 		// The picture's size is written in the email, which can't be changed once it is sent.
 		if (isEmail(position) && parts(sizes).length !== 1) throw new Problem("A placement in an email takes one size. Choose only that one.");
-		if (old && isEmail(old.position) !== isEmail(position))
+		if (old ? isEmail(old.position) !== isEmail(position) : inside && !isEmail(position))
 			throw new Problem(
 				isEmail(position)
 					? "A placement on a website can’t move into an email. Add a new one."
@@ -1143,11 +1188,19 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 				: networkOf(network, all.placements, all.sites)
 						.map((one) => one.id)
 						.join(",");
-		const sites = new Set(all.placements.filter((one) => parts(placements).includes(String(one.id))).map((one) => one.site_id));
+		// What is sold with a website is on that one's page for sponsors.
+		const seller = (id: number) =>
+			sellerOf(
+				all.sites.find((one) => one.id === id),
+				all.sites,
+			)?.id ?? id;
+		const sites = new Set(all.placements.filter((one) => parts(placements).includes(String(one.id))).map((one) => seller(one.site_id)));
 		const post = text(values, "post");
 		if (post !== "" && !Object.hasOwn(POSTS, post)) throw new Problem("Choose a sponsored post, a podcast episode or neither.");
 		if (post !== "" && sites.size === 0)
-			sites.add(all.sites.length === 1 ? all.sites[0].id : chosen(all.sites, values, "site_id", "the site of its post or episode").id);
+			sites.add(
+				sellers(all.sites).length === 1 ? sellers(all.sites)[0].id : chosen(sellers(all.sites), values, "site_id", "the site of its post or episode").id,
+			);
 		if (sites.size === 0)
 			throw new Problem(
 				network === ""
@@ -1794,7 +1847,7 @@ async function saving(
 	now: number,
 ): Promise<D1PreparedStatement[]> {
 	const old = id === null ? undefined : (all[table] as { id: number; archived?: number }[]).find((one) => one.id === id);
-	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
+	if (id !== null && (!old || (table === "sites" && all.emails.some((one) => one.id === id)))) throw new Problem(`That ${ONE[table]} is gone.`);
 	if (old?.archived) throw new Problem(`This ${ONE[table]} is archived. Bring it back first.`);
 	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(
 		old ? { ...typed(table, old as Records[Table][number]), ...values } : values,
@@ -1805,9 +1858,9 @@ async function saving(
 	if (actor.sites && (table === "packages" || table === "orders") && row.network && !(old as { network?: unknown } | undefined)?.network)
 		throw new Problem(ALL_SITES);
 	if (id === null && table === "prospects") row.at = now;
-	if (table === "sites")
+	if (rowsOf(table) === "sites")
 		row.pages = JSON.stringify(dated(JSON.parse(String(row.pages)), (old as unknown as Site | undefined)?.pages ?? [], dayIn(now, String(row.time_zone))));
-	if (table === "sites" && row.address) {
+	if (rowsOf(table) === "sites" && row.address) {
 		// At a site's own address there is no admin, so the one people sign in at can't be one.
 		const { results } = await db.prepare("SELECT value FROM meta WHERE key IN ('main', 'server')").all<{ value: string }>();
 		if (results.some((one) => new URL(one.value).host === row.address))
@@ -1852,14 +1905,14 @@ async function saving(
 		id === null
 			? db
 					.prepare(
-						`INSERT INTO ${table} (${Object.keys(made).join(", ")}) VALUES (${Object.keys(made)
+						`INSERT INTO ${rowsOf(table)} (${Object.keys(made).join(", ")}) VALUES (${Object.keys(made)
 							.map(() => "?")
 							.join(", ")})`,
 					)
 					.bind(...Object.values(made))
 			: db
 					.prepare(
-						`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM changes WHERE record = ? AND record_id = ? AND id > ?)`,
+						`UPDATE ${rowsOf(table)} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM changes WHERE record = ? AND record_id = ? AND id > ?)`,
 					)
 					.bind(...Object.values(row), id, ONE[table], id, Math.min(seen, all.version)),
 		db
@@ -1870,12 +1923,16 @@ async function saving(
 		...(table === "creatives" && before ? keepWords(db, before as unknown as Creative, row, now) : []),
 		...(forgotten ? renaming(db, id, was, name) : []),
 		...movedPrices(db, table, id, before as unknown as Row | undefined, row, actor, now),
+		// What is sold with a website has its day and its language.
+		...(table === "sites" && id !== null && (row.time_zone !== before?.["time_zone" as never] || row.language !== before?.["language" as never])
+			? [db.prepare("UPDATE sites SET (time_zone, language) = (SELECT s.time_zone, s.language FROM sites s WHERE s.id = ?1) WHERE sold_with = ?1").bind(id)]
+			: []),
 	];
 }
 
 /** Why a record can't be stored beside the others, in words. */
 function clashed(error: unknown, table: Table): unknown {
-	if (String(error).includes(`UNIQUE constraint failed: ${table}.id`))
+	if (String(error).includes(`UNIQUE constraint failed: ${rowsOf(table)}.id`))
 		return new Outdated("Something else was saved at the same moment, so nothing was saved. Try again.");
 	if (String(error).includes("UNIQUE"))
 		return new Problem(
@@ -1916,7 +1973,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 
 /** The ID the next new record gets. Two at the same moment can read the same one: then only one of them is saved. */
 export const nextId = async (db: D1Database, table: Table): Promise<number> =>
-	((await db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").bind(table).first<{ seq: number }>())?.seq ?? 0) + 1;
+	((await db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").bind(rowsOf(table)).first<{ seq: number }>())?.seq ?? 0) + 1;
 
 /** Right behind a statement of a batch: when that one changed nothing, this one fails, and nothing of the batch is written. */
 export const must = (db: D1Database): D1PreparedStatement => db.prepare("SELECT json(CASE WHEN changes() > 0 THEN '1' ELSE 'nothing changed' END)");
@@ -1955,7 +2012,7 @@ export async function saveAll(
 	try {
 		await allOrNothing(db, statements, gone);
 	} catch (error) {
-		const its = steps.find(({ table }) => String(error).includes(`${table}.`)) ?? steps[0];
+		const its = steps.find(({ table }) => String(error).includes(`${rowsOf(table)}.`)) ?? steps[0];
 		throw its ? clashed(error, its.table) : error;
 	}
 }
@@ -2000,20 +2057,22 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 }
 
 /** What keeps a record from being deleted: anything that uses it, and any count. Each is asked by itself, because D1 joins five queries at most. */
+const USED_SITE = [
+	"placements WHERE site_id = ?1",
+	"traffic_rules WHERE site_id = ?1",
+	"totals WHERE site_id = ?1",
+	"sponsor_requests WHERE site_id = ?1",
+	"codes WHERE site_id = ?1",
+	"waitlist WHERE site_id = ?1",
+	"proposals WHERE site_id = ?1",
+	"prospects WHERE site_id = ?1",
+	"mentions WHERE site_id = ?1",
+	"packages WHERE site_id = ?1",
+	"invoices WHERE site_id = ?1",
+];
 const USED: Record<Table, string[]> = {
-	sites: [
-		"placements WHERE site_id = ?1",
-		"traffic_rules WHERE site_id = ?1",
-		"totals WHERE site_id = ?1",
-		"sponsor_requests WHERE site_id = ?1",
-		"codes WHERE site_id = ?1",
-		"waitlist WHERE site_id = ?1",
-		"proposals WHERE site_id = ?1",
-		"prospects WHERE site_id = ?1",
-		"mentions WHERE site_id = ?1",
-		"packages WHERE site_id = ?1",
-		"invoices WHERE site_id = ?1",
-	],
+	sites: [...USED_SITE, "sites with_it WHERE with_it.sold_with = ?1"],
+	emails: USED_SITE,
 	placements: [
 		"flights WHERE placement_id = ?1",
 		"totals WHERE placement_id = ?1",
@@ -2046,7 +2105,7 @@ const USED: Record<Table, string[]> = {
 };
 
 /** In SQL: whether a record of a table, in a statement about that table, is used or was counted. */
-export const inUse = (table: Table): string => usedAs(table).replaceAll("?1", `${table}.id`);
+export const inUse = (table: Table): string => usedAs(table).replaceAll("?1", `${rowsOf(table)}.id`);
 /** The same for the record with the ID ?1. */
 const usedAs = (table: Table): string => `(${["1 = 0", ...USED[table].map((one) => `EXISTS (SELECT 1 FROM ${one})`)].join(" OR ")})`;
 
@@ -2076,11 +2135,15 @@ export function removing(db: D1Database, table: Table, id: number, actor: Actor,
 						.bind(id, now, actor.name, actor.via, `Line prices changed: ${ONE[table]} #${id} is gone`, PRICES_MOVED),
 				]
 			: []),
-		db.prepare(`DELETE FROM ${table} WHERE id = ?1 AND NOT ${usedAs(table)}`).bind(id),
+		db
+			.prepare(
+				`DELETE FROM ${rowsOf(table)} WHERE id = ?1${table === "emails" ? " AND channel = 'email'" : table === "sites" ? " AND channel = 'web'" : ""} AND NOT ${usedAs(table)}`,
+			)
+			.bind(id),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, ONE[table], id),
-		db.prepare(`DELETE FROM notes WHERE record = ?2 AND record_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id, ONE[table]),
+		db.prepare(`DELETE FROM notes WHERE record = ?2 AND record_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${rowsOf(table)} WHERE id = ?1)`).bind(id, ONE[table]),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders"
 			? ["sales", "tellers", "told_sales", "order_figures", "showcases"].map((its) =>
@@ -2324,7 +2387,7 @@ export async function book(
 	};
 	if (network && ids.size === 0) for (const one of networkOf(room.format, all.placements, all.sites)) if (roomProblems(room, one).length === 0) ids.add(one.id);
 	if (network && ids.size === 0) throw new Problem(`No placement of the network has room for this ${inWords(room.format)}.`);
-	const placements = all.placements.filter((one) => ids.has(one.id)).sort((a, b) => Number(b.site_id === site) - Number(a.site_id === site));
+	const placements = all.placements.filter((one) => ids.has(one.id)).sort((a, b) => Number(homeId(b) === site) - Number(homeId(a) === site));
 	if (placements.length < ids.size || (placements.length === 0 && !post)) throw new Problem("Choose at least one placement.");
 
 	const ad = { format: text(values, "format") || "text", img: text(values, "img") };

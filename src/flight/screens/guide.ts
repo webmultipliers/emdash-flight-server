@@ -5,7 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Checked } from "../check.ts";
 import { parts } from "../pages.ts";
 import type { Place } from "../screens.ts";
-import { homeOf } from "../sites.ts";
+import { homeOf, websOf } from "../sites.ts";
 import type { Placement, Records } from "../store.ts";
 import { isOpen } from "../advertise.ts";
 import { soldOn } from "../reach.ts";
@@ -28,7 +28,7 @@ export const guiding = (all: Records): boolean => all.has.served === 0;
 
 /** The site the guide is about: the first one with a placement. */
 export const guided = (all: Records): Records["sites"][number] | undefined =>
-	all.sites.find((site) => all.placements.some((one) => one.site_id === site.id)) ?? all.sites[0];
+	websOf(all.sites).find((site) => all.placements.some((one) => one.site_id === site.id)) ?? websOf(all.sites)[0];
 
 /** Where a test ad can go: the first placement that takes a text ad. */
 export const testable = (all: Records): Placement | undefined =>
@@ -62,6 +62,34 @@ function finding({ asked, filled, checked }: Guide, site: Records["sites"][numbe
 	];
 }
 
+/** The same where ads only go in emails, or before anything was added. */
+function mailed(all: Records, step: (words: string, label: string, place: Place) => Block[]): Block[] {
+	const [email] = all.emails;
+	const spot = all.placements.find((one) => one.site_id === email?.id);
+	const back = { back: "overview" };
+	if (!email)
+		return [
+			...step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", {
+				view: "sites",
+				id: "new",
+				given: back,
+			}),
+			text("Do your ads only go in emails you send? Then no website is needed."),
+			{ type: "actions", elements: [go("Add an email", { view: "emails", id: "new", given: back }, "secondary")] },
+		];
+	if (!spot)
+		return step(`Next, choose a place for an ad in ${email.name}, such as under the first story.`, "Add a placement", {
+			view: "placements",
+			id: "new",
+			given: { site_id: String(email.id), ...back },
+		});
+	return step(`Paste the code of “${spot.name}” in ${email.name}, and book an ad for it. This goes once a picture was loaded.`, "Get the code", {
+		view: "placements",
+		id: spot.id,
+		tab: "In your email",
+	});
+}
+
 /** The steps, one screen: the script, an ad to test with, and whether it shows. */
 export function guide(all: Records, stood: Stood[], server: string, seen: Guide, given: Record<string, string>): Block[] {
 	const site = guided(all);
@@ -69,12 +97,7 @@ export function guide(all: Records, stood: Stood[], server: string, seen: Guide,
 		text(words),
 		{ type: "actions", elements: [go(label, place, style)] },
 	];
-	if (!site)
-		return step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", {
-			view: "sites",
-			id: "new",
-			given: { back: "overview" },
-		});
+	if (!site) return mailed(all, step);
 	const its = all.placements.filter((one) => one.site_id === site.id);
 	if (its.length === 0)
 		return step(`Next, choose a place for ads on ${site.name}, such as a sidebar or the space under a headline.`, "Add a placement", {

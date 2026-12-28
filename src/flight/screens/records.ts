@@ -31,7 +31,7 @@ import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts"
 import { fromUnits, KINDS, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { disputesOf, renewsOn } from "../billing.ts";
-import { homeOf, offerProblems, type Site, stoppedWord } from "../sites.ts";
+import { homeOf, offerProblems, type Site, stoppedWord, sellerOf, websOf } from "../sites.ts";
 import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
 import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
@@ -143,6 +143,21 @@ const NEEDS: Partial<Record<Table, Table[]>> = {
 
 const an = (table: Table): string => `${/^[aeiou]/.test(ONE[table]) ? "an" : "a"} ${ONE[table]}`;
 
+/** What adds a placement: on a website or in an email, where there are both. */
+function spotting(all: Records): ActionElement[] {
+	const isMail = all.part?.show === "email";
+	const webs = websOf(all.sites).length > 0;
+	const [web, email] = [
+		go(all.emails.length > 0 ? "Add one on a website" : "Add a placement", { view: "placements", id: "new" }, isMail ? "secondary" : "primary"),
+		go(
+			webs ? "Add one in an email" : "Add a placement",
+			{ view: "placements", id: "new", given: { channel: "email" } },
+			isMail || !webs ? "primary" : "secondary",
+		),
+	];
+	return [...(webs ? [web] : []), ...(all.emails.length > 0 ? [email] : [])];
+}
+
 export function list(
 	view: Table,
 	all: Records,
@@ -160,7 +175,10 @@ export function list(
 		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
 		: {
 				type: "actions",
-				elements: [go(`Add ${an(view)}`, { view, id: "new" }, "primary"), ...(view === "creatives" ? [library(server)] : [])],
+				elements: [
+					...(view === "placements" ? spotting(all) : [go(`Add ${an(view)}`, { view, id: "new" }, "primary")]),
+					...(view === "creatives" ? [library(server)] : []),
+				],
 			};
 	const its = listing(all);
 	const rows = {
@@ -215,6 +233,32 @@ export function list(
 				})),
 				"No sites yet.",
 				"sites",
+				its,
+			),
+		emails: () =>
+			table(
+				[
+					opens("Email"),
+					{ key: "state", label: "Status", format: "badge" },
+					{ key: "with", label: "Sold with" },
+					{ key: "placements", label: "Placements", format: "number" },
+					{ key: "loads", label: `Loads, ${LATELY} days`, format: "number" },
+					{ key: "clicks", label: `Clicks, ${LATELY} days`, format: "number" },
+				],
+				onPage(all.emails, all.part).map((one) => {
+					const spots = all.placements.filter((placement) => placement.site_id === one.id);
+					const sum = (what: "served" | "clicks") => spots.reduce((so, spot) => so + (did.get(spot.id)?.[what] ?? 0), 0);
+					return {
+						open: open("emails", one.id, one.name),
+						state: one.enabled ? "On" : "Off",
+						with: one.sold_with ? (all.sites.find((site) => site.id === one.sold_with)?.name ?? "") : "Nothing",
+						placements: spots.length,
+						loads: sum("served"),
+						clicks: sum("clicks"),
+					};
+				}),
+				"No emails yet. Add one for each kind of email you send, such as a weekly digest or a welcome email.",
+				"emails",
 				its,
 			),
 	}[view]();
@@ -762,10 +806,15 @@ function lateness(one: Placement, all: Records, did: Map<number, Lately>, day: s
 					),
 					{
 						type: "context",
-						text: `${beside.days.charAt(0).toUpperCase()}${beside.days.slice(1)}. The usual one is the median of this website’s ${beside.from} placements that have been in use that long, this one too.`,
+						text: `${beside.days.charAt(0).toUpperCase()}${beside.days.slice(1)}. The usual one is the median of the ${beside.from} placements ${isEmail(one.position) ? "in this email" : "on this website"} that have been in use that long, this one too.`,
 					} as Block,
 				]
-			: [{ type: "context", text: "There is nothing to compare it with yet. That takes three placements on this website, each in use for 30 days." } as Block]),
+			: [
+					{
+						type: "context",
+						text: `There is nothing to compare it with yet. That takes three placements ${isEmail(one.position) ? "in this email" : "on this website"}, each in use for 30 days.`,
+					} as Block,
+				]),
 		...(sold.length > 0 ? [{ type: "section", text: sold.join("\n") } as Block] : []),
 	];
 }
@@ -1236,12 +1285,15 @@ function stopped(server: string): Block[] {
 		: [];
 }
 
+/** The tab with the code of a placement in an email. */
+const IN_EMAIL = "In your email";
+
 /** What goes in the email: the tag for each newsletter service, and what to know before a send. */
 function mailPanel(one: Placement, all: Records, server: string): { label: string; blocks: Block[] } {
 	const site = all.sites.find((each) => each.id === one.site_id);
-	const home = homeOf(site, server);
+	const home = homeOf(sellerOf(site, all.sites), server);
 	return {
-		label: "In your email",
+		label: IN_EMAIL,
 		blocks: [
 			{
 				type: "context",
@@ -1643,6 +1695,46 @@ const inShort = (order: Order, all: Records, day: string): Block => {
 	);
 };
 
+/** What a website or an email that is sold on its own has for its sponsors. */
+const selling = (one: Site, all: Records, server: string, today: Today): Block[] => [
+	heading("Packages", go("Add a package", { view: "packages", id: "new" })),
+	packageTable(soldOn(all, one.id), all, today),
+	{
+		type: "section",
+		text:
+			one.enabled && one.selling
+				? "Its page for sponsors is on. Link to it from your website or your emails:"
+				: "Its page for sponsors is off. Once it has a package, turn it on under Settings, Selling.",
+	},
+	...(one.enabled && one.selling ? [{ type: "code", language: "jsonc", code: sponsorAddress(one, server) } as Block] : []),
+	...(one.enabled && one.listing
+		? [
+				{
+					type: "section",
+					text: "Its page that names its sponsors is on. It lists the sponsors whose own screen says to name them. Link to it from the website, such as from your privacy policy:",
+				} as Block,
+				{ type: "code", language: "jsonc", code: namedAddress(one, server) } as Block,
+			]
+		: []),
+	...(one.address
+		? [
+				heading("Its own address"),
+				{
+					type: "section",
+					text: `Its sponsors get links with ${one.address}. The front page there is its media kit${one.enabled && one.selling ? "" : ", once its page for sponsors is on"}. The admin stays where it is.`,
+				} as Block,
+				...stopped(homeOf(one, server)),
+				{
+					type: "actions",
+					elements: [
+						{ type: "link", label: "Open it", appearance: "secondary", target: { kind: "external", url: `${homeOf(one, server)}/` } },
+						{ type: "button", action_id: "address-check", label: "Check that it leads here", value: String(one.id) },
+					],
+				} as Block,
+			]
+		: []),
+];
+
 /** A part of a record's screen, behind its tab. */
 interface Panel {
 	label: string;
@@ -1940,7 +2032,7 @@ function tabbed(
 				],
 				// Until it has a spot or an ad, that is what is left to do.
 				...((details.pick || (isMarked(one) && its.length === 0)) && { first: "Spot" }),
-				...(isEmail(one.position) && its.length === 0 && { first: "In your email" }),
+				...(isEmail(one.position) && its.length === 0 && { first: IN_EMAIL }),
 			};
 		}
 		case "sites": {
@@ -1962,47 +2054,65 @@ function tabbed(
 							...implementation(one, all, server),
 						],
 					},
+					{ label: "For sponsors", blocks: selling(one, all, server, today) },
+					{ label: "Settings", blocks: [form] },
+				],
+			};
+		}
+		case "emails": {
+			const one = all.emails.find((each) => each.id === id) as Records["emails"][number];
+			const its = all.placements.filter((each) => each.site_id === id);
+			const did = its.flatMap((each) => details.lately?.get(each.id) ?? []);
+			const sum = (what: "served" | "clicks") => did.reduce((so, each) => so + each[what], 0);
+			const daily = [
+				...Map.groupBy(
+					did.flatMap((each) => each.days),
+					(each) => each.day,
+				),
+			]
+				.map(([on, some]) => ({
+					day: on,
+					served: some.reduce((so, each) => so + each.served, 0),
+					seen: 0,
+					clicks: some.reduce((so, each) => so + each.clicks, 0),
+				}))
+				.sort((a, b) => a.day.localeCompare(b.day));
+			const add = go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } });
+			return {
+				panels: [
 					{
-						label: "For sponsors",
+						label: "Placements",
+						blocks: [heading("Placements", add), placementTable(its, all, details.lately ?? new Map())],
+					},
+					{
+						label: "Setup",
+						blocks:
+							its.length === 0
+								? [{ type: "section", text: "Add a placement first. Its code is here then, to paste in your email.", accessory: add } as Block]
+								: its.length === 1
+									? mailPanel(its[0], all, server).blocks
+									: [
+											{ type: "section", text: "Each placement has a code of its own:" } as Block,
+											{ type: "actions", elements: its.map((each) => go(each.name, { view: "placements", id: each.id, tab: IN_EMAIL })) } as Block,
+										],
+					},
+					{
+						label: "Results",
 						blocks: [
-							heading("Packages", go("Add a package", { view: "packages", id: "new" })),
-							packageTable(soldOn(all, id), all, today),
-							{
-								type: "section",
-								text:
-									one.enabled && one.selling
-										? "Its page for sponsors is on. Link to it from the website:"
-										: "Its page for sponsors is off. Once the site has a package, turn it on under Settings, Selling.",
-							},
-							...(one.enabled && one.selling ? [{ type: "code", language: "jsonc", code: sponsorAddress(one, server) } as Block] : []),
-							...(one.enabled && one.listing
-								? [
-										{
-											type: "section",
-											text: "Its page that names its sponsors is on. It lists the sponsors whose own screen says to name them. Link to it from the website, such as from your privacy policy:",
-										} as Block,
-										{ type: "code", language: "jsonc", code: namedAddress(one, server) } as Block,
-									]
-								: []),
-							...(one.address
-								? [
-										heading("Its own address"),
-										{
-											type: "section",
-											text: `Its sponsors get links with ${one.address}. The front page there is this site’s media kit${one.enabled && one.selling ? "" : ", once its page for sponsors is on"}. The admin stays where it is.`,
-										} as Block,
-										...stopped(homeOf(one, server)),
-										{
-											type: "actions",
-											elements: [
-												{ type: "link", label: "Open it", appearance: "secondary", target: { kind: "external", url: `${homeOf(one, server)}/` } },
-												{ type: "button", action_id: "address-check", label: "Check that it leads here", value: String(one.id) },
-											],
-										} as Block,
-									]
-								: []),
+							heading(`The last ${LATELY} days`),
+							...(did.length === 0
+								? [{ type: "context", text: "No picture of it was loaded yet." } as Block]
+								: [
+										stats([
+											{ label: "Loads", value: sum("served").toLocaleString("en-US") },
+											{ label: "Clicks", value: sum("clicks").toLocaleString("en-US") },
+										]),
+										...chart(daily, "email"),
+										{ type: "actions", elements: [go("Open reports", { view: "reports" })] } as Block,
+									]),
 						],
 					},
+					...(one.sold_with === 0 ? [{ label: "For sponsors", blocks: selling(one, all, server, today) }] : []),
 					{ label: "Settings", blocks: [form] },
 				],
 			};
@@ -2115,7 +2225,7 @@ export function record(
 	const order = all.orders.find((one) => one.id === (view === "orders" ? id : (flight ?? mention)?.order_id));
 	/** The day it is where the record belongs. */
 	const day =
-		view === "sites"
+		view === "sites" || view === "emails"
 			? today.site(id)
 			: view === "placements"
 				? today.placement(id)
@@ -2130,6 +2240,7 @@ export function record(
 								: today.any;
 	const title = {
 		sites: () => all.sites.find((one) => one.id === id)?.name,
+		emails: () => all.sites.find((one) => one.id === id)?.name,
 		sponsors: () => name.sponsor(id),
 		creatives: () => name.creative(all.creatives.find((one) => one.id === id) as Creative),
 		placements: () => name.placement(all.placements.find((one) => one.id === id) as Placement),
@@ -2148,6 +2259,8 @@ export function record(
 	if (view === "orders" && order?.status === "paused") buttons.push({ type: "button", action_id: "resume", label: "Resume", value: id, style: "primary" });
 	if ((view === "flights" || view === "mentions") && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
+	const mailed = view === "placements" ? all.emails.find((one) => one.id === all.placements.find((each) => each.id === id)?.site_id) : undefined;
+	if (mailed) buttons.push(go("Open its email", { view: "emails", id: mailed.id }));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const missing = creative?.format === "html" && details.code ? codeNotes(details.code.html) : [];
 	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, day, all.sites) : [];

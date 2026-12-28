@@ -30,7 +30,7 @@ import { summarize } from "../src/flight/summary.ts";
 import { watch } from "../src/flight/watch.ts";
 import { takeUsage, usage } from "../src/flight/usage.ts";
 import { remove, type Table, type Values } from "../src/flight/store.ts";
-import { ACTOR, add, everything, fill, NOW, r2, storage } from "./helpers.ts";
+import { ACTOR, add, everything, fill, NOW, r2, storage, emailOf } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
@@ -403,7 +403,7 @@ test("an email to 2,000 readers costs a request for each picture and hardly a ro
 	const { db: watched, did } = counting(db);
 	const { bucket } = r2();
 	const site = await add(db, "sites", { name: "Letters", key: "letters", domains: "letters.example", time_zone: "UTC" });
-	const spot = await add(db, "placements", { site_id: String(site), name: "Letter", key: "letter", position: "email", sizes: ["600x100"] });
+	const spot = await add(db, "placements", { site_id: String(await emailOf(db, site)), name: "Letter", key: "letter", sizes: ["600x100"] });
 	const flights: number[] = [];
 	for (const [letter, tier] of [
 		["A", "paid"],

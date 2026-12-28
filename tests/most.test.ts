@@ -14,7 +14,7 @@ import { openPick } from "../src/flight/pick.ts";
 import { previewToken } from "../src/flight/preview.ts";
 import { linksOf } from "../src/flight/links.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
-import { add, d1, NOW, r2, setUp } from "./helpers.ts";
+import { add, d1, NOW, r2, setUp, emailOf } from "./helpers.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
 
@@ -59,7 +59,7 @@ test("no public address asks the database more than it says here, however full t
 		const placement = await add(world.db, "placements", { site_id: String(world.site), name: `Place ${at}`, key: `place-${at}`, selector: "" });
 		await add(world.db, "flights", { ...world.flightValues, placement_id: String(placement) });
 	}
-	await add(world.db, "placements", { site_id: String(world.site), name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	await add(world.db, "placements", { site_id: String(await emailOf(world.db, world.site)), name: "Newsletter", key: "news", sizes: ["600x100"] });
 	const links = await linksOf(world.db, world.order);
 
 	const house = await add(world.db, "orders", { ...world.orderValues, kind: "house", amount: "" });

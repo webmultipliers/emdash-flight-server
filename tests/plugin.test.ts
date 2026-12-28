@@ -40,7 +40,7 @@ const form = (answer: Answer, view: string) => flat(answer).find((one) => one.ty
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
 	const { pages } = createPlugin().admin;
-	assert.equal(pages?.length, 28);
+	assert.equal(pages?.length, 29);
 	// Where one word needs its folder to be clear, the title says both.
 	const titles: Record<string, string> = { "/test": "Test ads", "/trial": "Test bookings", "/ai": "AI apps", "/asked": "AI activity" };
 	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), titles[path] ?? label);

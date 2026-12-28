@@ -448,9 +448,11 @@ async function act(
 		const known = which === "new" ? null : Number(which);
 		const values = table === "creatives" ? await sized(library, bucket, await coded(db, known, interaction.values, now)) : interaction.values;
 		const was =
-			table === "sites" && known !== null ? await db.prepare("SELECT address FROM sites WHERE id = ?").bind(known).first<{ address: string }>() : null;
+			(table === "sites" || table === "emails") && known !== null
+				? await db.prepare("SELECT address FROM sites WHERE id = ?").bind(known).first<{ address: string }>()
+				: null;
 		const id = await save(db, table, known, values, actor, now, drawnAt(interaction.block_id));
-		if (table === "sites") {
+		if (table === "sites" || table === "emails") {
 			const its = await db.prepare("SELECT address FROM sites WHERE id = ?").bind(id).first<{ address: string }>();
 			if (its?.address && its.address !== was?.address) return { place: { view: table, id }, done: `Saved. ${await sayAnswers(db, its.address)}` };
 		}
@@ -1095,7 +1097,7 @@ export function createPlugin() {
 						changes: one ? history(db, one.view, one.id) : [],
 						days: one?.view === "flights" ? days(db, one.id) : [],
 						images:
-							(view === "creatives" || view === "sites") && id !== undefined
+							(view === "creatives" || view === "sites" || view === "emails") && id !== undefined
 								? Promise.all([images(bindings.DB), view === "creatives" ? films(bindings.DB) : []]).then((both) => both.flat())
 								: [],
 						ads:
@@ -1193,7 +1195,7 @@ export function createPlugin() {
 										.first<MailDid>()
 										.then((sent) => sent ?? undefined)
 								: undefined,
-						lately: ["placements", "packages", "sites", "overview"].includes(view)
+						lately: ["placements", "packages", "sites", "emails", "overview"].includes(view)
 							? lately(
 									db,
 									today,

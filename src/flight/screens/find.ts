@@ -5,6 +5,7 @@ import type { Finds } from "../load.ts";
 import { STATUSES } from "../orders.ts";
 import type { Place } from "../screens.ts";
 import { ONE, type Records, type Table } from "../store.ts";
+import { websOf } from "../sites.ts";
 import { named, packageOn, when } from "./shared.ts";
 
 /** One line of what was found, and where it leads. */
@@ -45,13 +46,14 @@ export function finding(all: Records, ids: Record<Finds, number[]>): Found[] {
 		...its("prospects", all.prospects, (one) => [one.name, "Prospect"]),
 		...its("packages", all.packages, (one) => [one.name, facts("Package", packageOn(one, all))]),
 		...its("placements", all.placements, (one) => [one.name, facts("Placement", site(one.site_id))]),
-		...its("sites", all.sites, (one) => [one.name, "Site"]),
+		...its("sites", websOf(all.sites), (one) => [one.name, "Site"]),
+		...its("emails", all.emails, (one) => [one.name, "Email"]),
 		...its("codes", all.codes, (one) => [one.code, facts("Discount code", site(one.site_id))]),
 	];
 }
 
 /** What can be added from anywhere, the most common first. */
-const ADDS: Table[] = ["orders", "sponsors", "creatives", "flights", "prospects", "packages", "placements", "codes", "sites"];
+const ADDS: Table[] = ["orders", "sponsors", "creatives", "flights", "prospects", "packages", "placements", "codes", "sites", "emails"];
 
 /** What there is to do and to open. Who asks gets only what their job includes. */
 export const commands = (): Found[] => [

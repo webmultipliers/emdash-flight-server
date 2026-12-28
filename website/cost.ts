@@ -47,7 +47,11 @@ export const plans = (tiers: Tiers): { name: string; holds: string; price: strin
 		holds: `Up to ${count(tiers.until)}`,
 		price: `${dollars(tiers.fee)}, and ${dollars(tiers.more)} for each extra million`,
 	},
-	{ name: `${dollars(tiers.fee)} plan and many more ads`, holds: `Past ${count(tiers.until)}`, price: `The same, and ${dollars(tiers.beyond)} for each million past that` },
+	{
+		name: `${dollars(tiers.fee)} plan and many more ads`,
+		holds: `Past ${count(tiers.until)}`,
+		price: `The same, and ${dollars(tiers.beyond)} for each million past that`,
+	},
 ];
 
 /** What so many pageviews cost, each with so many ads. A further rate is only for the ads past its step. */

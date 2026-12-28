@@ -280,7 +280,7 @@ test("the media kit has a heading for each kind of package, and shows an ad in a
 	);
 	assert.match(html, /<h4>Everywhere<\/h4>/);
 
-	const { window } = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ""), { url: SERVER, runScripts: "outside-only" });
+	const { window } = new JSDOM(html, { url: SERVER, runScripts: "outside-only" });
 	pages.push(window);
 	Object.assign(window.URL, { createObjectURL: (file: File) => `blob:${file.name}`, revokeObjectURL() {} });
 	window.eval(smaller(fileURLToPath(new URL("../src/flight/client/kit.js", import.meta.url))));

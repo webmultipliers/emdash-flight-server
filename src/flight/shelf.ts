@@ -72,18 +72,17 @@ export async function theirsBy(db: D1Database, key: string, now: number): Promis
 	const linked = /^[a-f0-9]{32}$/.test(key) ? await orderAt(db, "order", key) : null;
 	const order = linked ?? (await passed(db, key, now));
 	if (order === null) return null;
-	const sponsor = await db
-		.prepare("SELECT id, name, website FROM sponsors WHERE id = (SELECT sponsor_id FROM orders WHERE id = ?)")
-		.bind(order)
-		.first<Theirs["sponsor"]>();
-	if (!sponsor) return null;
-	const [ads, held] = await db.batch([
-		db.prepare("SELECT * FROM creatives WHERE sponsor_id = ? AND format <> 'html' ORDER BY id DESC LIMIT 100").bind(sponsor.id),
+	const WHOSE = "(SELECT sponsor_id FROM orders WHERE id = ?)";
+	const [sponsors, ads, held] = await db.batch([
+		db.prepare(`SELECT id, name, website FROM sponsors WHERE id = ${WHOSE}`).bind(order),
+		db.prepare(`SELECT * FROM creatives WHERE sponsor_id = ${WHOSE} AND format <> 'html' ORDER BY id DESC LIMIT 100`).bind(order),
 		// A draft can hold what the operator is still writing.
 		db
-			.prepare("SELECT f.creative_id, f.turns, f.more FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ? AND o.status <> 'draft'")
-			.bind(sponsor.id),
+			.prepare(`SELECT f.creative_id, f.turns, f.more FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ${WHOSE} AND o.status <> 'draft'`)
+			.bind(order),
 	]);
+	const [sponsor] = sponsors.results as Theirs["sponsor"][];
+	if (!sponsor) return null;
 	const ran = new Set((held.results as { creative_id: number; turns: number; more: string }[]).flatMap((one) => adsOf(one).map((ad) => ad.creative)));
 	const said = new Set<string>();
 	// The sizes of one ad say the same.

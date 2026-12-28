@@ -32,6 +32,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/fills.ts`         | What a placement shows when nobody bought it: its steps in words, and how each is counted. Pure  |
 | `src/flight/mail.ts`          | Ads in emails: the picture an email asks for and where its link goes, which ad a reader gets and still gets after a share changed, their counts, and the tag for each mail service |
 | `src/flight/together.ts`      | One read for many who ask at the same moment, that nobody waits for longer than a moment. Pure  |
+| `src/flight/at-once.ts`       | Asks at the same time what doesn't depend on each other, so that a screen waits less. Pure      |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/consent.ts`       | Whether a reader lets in the companies whose code an ad has: what the script says, what an ad needs, and the words about it. Pure |
 | `src/flight/inside.ts`        | What some ads hold several of, such as cards: as one list in a column, as fields of a form, and in words. Pure |

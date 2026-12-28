@@ -8,6 +8,7 @@
  * the operator's records.
  */
 
+import { atOnce } from "./at-once.ts";
 import { failed } from "./failed.ts";
 import { mainOf } from "./address.ts";
 import {
@@ -1084,13 +1085,21 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const order = booked.orders[0];
 	if (order.status === "draft") return "";
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
-	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today)) : "";
-	const came = cameBox(await outcomes(db, { order: order.id }), booked.flights.length > 0);
-	const own = figureBox(await figuresOf(db, { order: order.id }), booked.sites[0]?.name ?? t`The publisher`);
+	const its = { order: order.id };
+	const linking = booked.mentions.length > 0 ? tracked(db, its, "", today).then(linked) : Promise.resolve("");
 	// One that isn't on the website has nothing served, and that isn't bad news.
-	if (booked.flights.length === 0 && links) return heading + links + came + own;
+	const unserved = linking.then((links) => booked.flights.length === 0 && links !== "");
+	const { links, elsewhere, got, site, came, own } = await atOnce({
+		links: linking,
+		elsewhere: unserved,
+		got: order.shares && booked.flights.length > 0 ? soldAndGot(db, booked, now) : "",
+		site: booked.flights.length > 0 ? onSite(db, booked, now) : unserved.then((none) => (none ? "" : onSite(db, booked, now))),
+		came: outcomes(db, its).then((all) => cameBox(all, booked.flights.length > 0)),
+		own: figuresOf(db, its).then((all) => figureBox(all, booked.sites[0]?.name ?? t`The publisher`)),
+	});
+	if (elsewhere) return heading + links + came + own;
 	// Whether they got what they bought comes first: it is what they open the page for.
-	const placed = (order.shares ? await soldAndGot(db, booked, now) : "") + (await onSite(db, booked, now)) + came;
+	const placed = got + site + came;
 	return heading + (links ? `<h3>${t`On the website`}</h3>${placed}${links}` : placed) + own;
 }
 
@@ -1279,7 +1288,7 @@ function didBox(ad: Creative, acts: Act[], several: boolean, zone: string): stri
 async function onSite(db: D1Database, booked: Records, now: number): Promise<string> {
 	const order = booked.orders[0];
 	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
-	const [counted, left, each, mailed] = await db.batch([
+	const reading = db.batch([
 		db
 			.prepare(
 				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(seconds) AS seconds, SUM(timed) AS timed, SUM(hosted) AS hosted FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
@@ -1297,11 +1306,14 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 		adsDid(db, "order", order.id),
 		mailDid(db, "order", order.id),
 	]);
-	const acts = await actsIn(
-		db,
-		booked.creatives.map((ad) => ad.id),
-		{ order: order.id },
-	);
+	const [[counted, left, each, mailed], acts] = await Promise.all([
+		reading,
+		actsIn(
+			db,
+			booked.creatives.map((ad) => ad.id),
+			{ order: order.id },
+		),
+	]);
 	const ads = each.results as AdDid[];
 	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number; hosted: number })[];
 	const all = sum(rows);
@@ -1870,12 +1882,13 @@ async function standingPage(
 	const ads = booked?.creatives.length ? adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : one ? [askedAd(one, by ? undefined : site)] : [];
 	const zone = booked?.sites[0]?.time_zone ?? "UTC";
 	const today = dayIn(now, zone);
-	let needs: Need[] = [];
-	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
+	/** What their ad still needs. Each ad gets what they can say about it. */
+	const asking = async (): Promise<Need[]> => {
+		if (!booked || !order || !answerable(order) || lapsed(order, today) || (order.ends !== "" && order.ends < today)) return [];
 		const ids = booked.creatives.map((ad) => ad.id);
 		const [answers, talk] = await Promise.all([answersFor(db, ids), talkOn(db, ids)]);
 		const sizes = [...new Set(booked.placements.flatMap((one) => parts(one.sizes)))];
-		needs = needsOf(order, { ...booked, requests: one ? [one] : [] }, answers, today);
+		const needs = needsOf(order, { ...booked, requests: one ? [one] : [] }, answers, today);
 		const all = booked.creatives.map((ad, at) =>
 			answering(
 				db,
@@ -1894,16 +1907,29 @@ async function standingPage(
 			),
 		);
 		ads.splice(0, ads.length, ...(await Promise.all(all)));
-	}
+		return needs;
+	};
 	const { starts, ends } = (order ?? one) as { starts: string; ends: string };
-	const papers = order && (await papersOf(db, order.id));
-	const links = order && (await linksOf(db, order.id));
-	const teller = order && order.kind !== "house" ? await tellerOf(db, order.id) : null;
+	const sold = order && order.kind !== "house" ? order : undefined;
+	const linking = order && linksOf(db, order.id);
+	const again = by ? by.pass : linking?.then((its) => its.order);
+	const { needs, papers, links, teller, theirs, asked, paying, credits, invoices, results, showcase, change } = await atOnce({
+		needs: asking(),
+		papers: order && papersOf(db, order.id),
+		links: linking,
+		teller: sold && tellerOf(db, sold.id),
+		theirs: sold && Promise.resolve(again).then((key) => (key ? theirsBy(db, key, now) : null)),
+		// Until it is booked, it is for the websites of the places it was asked for.
+		asked: !booked && one ? sitesAsked(db, one) : [],
+		paying: order && payingOf(db, order, unsure),
+		credits: sold && creditsOf(db, sold.sponsor_id),
+		invoices: order ? invoiceBox(db, order) : "",
+		results: booked && order ? resultsOf(db, booked, now, `<h2>${t`Results`}</h2>`) : "",
+		showcase: order && showcaseOf(db, order.id),
+		change: booked && order ? changeBox(db, booked, order, name, pathname, today, now) : "",
+	});
 	const shared = order?.status === "draft" ? null : links?.results;
-	const again = by ? by.pass : links?.order;
-	const theirs = order && order.kind !== "house" && again ? await theirsBy(db, again, now) : null;
-	// Until it is booked, it is for the websites of the places it was asked for.
-	const all = booked ? booked.sites.map((each) => each.name) : one ? await sitesAsked(db, one) : [];
+	const all = booked ? booked.sites.map((each) => each.name) : asked;
 	const several = all.length > 1 ? all : [];
 	const on = several.length > 0 ? sayNames(several) : name;
 	// The names a page has are its own site's.
@@ -1926,12 +1952,12 @@ async function standingPage(
 		}
 		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
 		${order && isWaiting(order, needs, today) ? needsBox(order, needs, today) : ""}
-		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
-		${order && booked && order.kind !== "house" ? creditBox(order, await creditsOf(db, order.sponsor_id), name, today) : ""}
-		${order ? await invoiceBox(db, order) : ""}
-		${booked && order ? await resultsOf(db, booked, now, `<h2>${t`Results`}</h2>`) : ""}
+		${order && paying ? payingBox(order, name, today, pathname, paying) : ""}
+		${sold && credits ? creditBox(sold, credits, name, today) : ""}
+		${invoices}
+		${results}
 		${teller ? tellerBox(teller, server) : ""}
-		${order ? showBox(await showcaseOf(db, order.id), name, pathname, server) : ""}
+		${showcase === undefined ? "" : showBox(showcase, name, pathname, server)}
 		${order?.political && order.notice ? `<p class="box">${t`<strong>Your ad is marked as political.</strong> Its label names who is behind it and links to <a href="/notice/${order.notice_key}">a public notice</a>. Tell ${esc(name)} at once if anything there is wrong or has changed.`}</p>` : ""}
 		${ads.length > 0 ? `<h2>${t`Your ad`}</h2>${ads.join("")}` : ""}
 		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
@@ -1943,7 +1969,7 @@ async function standingPage(
 			.join(
 				"",
 			)}${one?.status === "new" ? `<dt>${one.offers_until ? t`Your offer` : t`Price`}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? t`, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join(`<br>`)}</dd>` : ""}${one?.post && !booked ? `<dt>${one.post === "post" ? t`Post` : t`Podcast`}</dt><dd>${esc((one.agreed && (JSON.parse(one.agreed) as Agreed).post) || sayPost(one.post, one.starts))}</dd>` : ""}${one?.brief ? `<dt>${t`What it should be about`}</dt><dd>${esc(one.brief).replaceAll("\n", "<br>")}</dd>` : ""}${prices.length > 0 ? `<dt>${t`Price`}</dt><dd>${prices.map(([line, said]) => `${esc(line)}: ${esc(said)}`).join(`<br>`)}</dd>` : ""}</dl>
-		${booked && order ? await changeBox(db, booked, order, name, pathname, today, now) : ""}
+		${change}
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">${t`What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? t` and agreed to` : ""}, to print or keep`}</a></p>` : ""}`,
 		sites[0],
 	);

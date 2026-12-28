@@ -86,6 +86,8 @@ export interface Want {
 	choices?: Many[];
 	/** Orders with a day in common with these. */
 	during?: { from: string; to: string; sponsor: number };
+	/** What was read for the same sites a moment ago. What every screen needs is taken from there. */
+	known?: Records;
 }
 
 /** The part of a list that was read. */
@@ -579,7 +581,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	const of = (column: string) => (want.sites ? `${column} IN ${listOf(want.sites)}` : "1 = 1");
 	const having = (table: Many, column = "id") => (want.sites ? `${column} IN (${within(table, want.sites)})` : "1 = 1");
 	const reads = first(db, want, part, today);
-	const [sites, placements, packages, codes, waiting, refused, proposed, amending, missed, facts, ...seeds] = await db.batch([
+	const every = [
 		db.prepare(`SELECT * FROM sites WHERE ${of("id")} ORDER BY name`),
 		db.prepare(`SELECT * FROM placements WHERE ${of("site_id")} ORDER BY site_id, name`),
 		db.prepare(`${PACKAGES}${want.sites ? ` WHERE k.id IN (${within("packages", want.sites)})` : ""} ORDER BY k.site_id, k.id`),
@@ -597,8 +599,10 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 			(SELECT COUNT(*) FROM (SELECT 1 FROM orders WHERE ${having("orders")} LIMIT 2)) AS orders, EXISTS (SELECT 1 FROM flights WHERE ${having("flights")}) AS flights, EXISTS (SELECT 1 FROM sponsor_requests WHERE ${of("site_id")}) AS requests,
 			EXISTS (SELECT 1 FROM totals WHERE served > 0 AND ${of("site_id")}) AS served,
 			EXISTS (SELECT 1 FROM sponsor_requests) OR EXISTS (SELECT 1 FROM orders WHERE kind <> 'house') AS sold, EXISTS (SELECT 1 FROM meta WHERE key = 'steps') AS hidden`),
-		...reads.map(([, statement]) => statement),
-	]);
+	];
+	const asking = [...(want.known ? [] : every), ...reads.map(([, statement]) => statement)];
+	const seeds = asking.length > 0 ? await db.batch(asking) : [];
+	const known = want.known ?? forAll(seeds.splice(0, every.length));
 	keep(reads, seeds);
 
 	if (want.beside && found.flights.size > 0) {
@@ -625,29 +629,36 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		keep(missing, await db.batch(missing.map(([, statement]) => statement)));
 	}
 
+	return {
+		...known,
+		prospects: [...found.prospects.values()].sort((a, b) => Number(a.next === "") - Number(b.next === "") || a.next.localeCompare(b.next) || byNewest(a, b)),
+		sponsors: [...found.sponsors.values()].sort(byName),
+		creatives: [...found.creatives.values()].sort(byNewest),
+		orders: [...found.orders.values()].sort(byNewest),
+		flights: [...found.flights.values()].sort(byNewest),
+		requests: [...found.requests.values()].sort((a, b) => Number(b.status === "new") - Number(a.status === "new") || byNewest(a, b)),
+		letters: [...found.letters.values()].sort(
+			(a, b) => Number(["draft", "failed"].includes(b.status)) - Number(["draft", "failed"].includes(a.status)) || byNewest(a, b),
+		),
+		mentions: [...found.mentions.values()].sort(byNewest),
+		part,
+	};
+}
+
+/** What every screen needs, whatever it shows, in the order that load() asks for it. */
+function forAll([sites, placements, packages, codes, waiting, refused, proposed, amending, missed, facts]: D1Result[]) {
 	const { version, ...has } = (facts.results as (Records["has"] & { version: number })[])[0];
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
 		placements: placements.results as Placement[],
 		packages: toPackages(packages.results),
 		codes: codes.results as Code[],
-		prospects: [...found.prospects.values()].sort((a, b) => Number(a.next === "") - Number(b.next === "") || a.next.localeCompare(b.next) || byNewest(a, b)),
 		waiting: waiting.results as Waiting[],
-		sponsors: [...found.sponsors.values()].sort(byName),
-		creatives: [...found.creatives.values()].sort(byNewest),
-		orders: [...found.orders.values()].sort(byNewest),
-		flights: [...found.flights.values()].sort(byNewest),
-		requests: [...found.requests.values()].sort((a, b) => Number(b.status === "new") - Number(a.status === "new") || byNewest(a, b)),
 		refused: refused.results as Records["refused"],
 		proposed: proposed.results as Records["proposed"],
 		amending: amending.results as Records["amending"],
 		missed: (missed.results as { key: string }[]).map((one) => one.key),
-		letters: [...found.letters.values()].sort(
-			(a, b) => Number(["draft", "failed"].includes(b.status)) - Number(["draft", "failed"].includes(a.status)) || byNewest(a, b),
-		),
-		mentions: [...found.mentions.values()].sort(byNewest),
 		has,
-		part,
 		version,
 	};
 }

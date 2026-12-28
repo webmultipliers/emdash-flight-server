@@ -84,7 +84,7 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 How the server itself is set up. Only administrators see this.
 
 - **People**: who else can sign in, and what each can do.
-- **What counts**: [whose views count](costs.md#choose-what-counts), whom to block, the limits you set, and what becomes of flagged views.
+- **Traffic quality**: [whose views count](costs.md#traffic-quality), whom to block, the limits you set, and what becomes of flagged views.
 - **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
 - **AI**: how to let [an AI app](ai.md) run the ad server with you.
 - **AI requests**: [everything an AI app asked for](ai.md#how-it-stays-yours), also what it only read, and what came of it.

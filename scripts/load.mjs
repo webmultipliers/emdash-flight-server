@@ -122,7 +122,7 @@ async function making() {
 		assert.ok((await fetch(`${SERVER}/_emdash/api/media`, { method: "POST", headers, body: form })).ok, "The picture wasn't taken.");
 	}
 	const [, id] = new RegExp(`"${site}"[^]*?"api-delete"[^{}]*"value":"?(\\d+)`).exec(keys) ?? [];
-	const counts = (its) => submit(`counting:${its}`, { hosting: "count" });
+	const counts = (its) => submit(`traffic:${its}`, { hosting: "count" });
 	return { key, site, counts, done: () => (id ? screen({ type: "block_action", action_id: "api-delete", value: id }) : undefined) };
 }
 

@@ -11,7 +11,7 @@ import { fileOf, leaving } from "../leave.ts";
 import { addNote, closeNote, isNoted, notesOf, readersOf } from "../notes.ts";
 import { waiting } from "../screens/import.ts";
 import { dropRules, FATES, keptOut, rulesOf, saveRules, SURE } from "../rules.ts";
-import { LOOKS_BACK } from "../screens/counting.ts";
+import { LOOKS_BACK } from "../screens/traffic.ts";
 import { Problem } from "../store.ts";
 import { addDays } from "../time.ts";
 import { PLANS, setPlan } from "../usage.ts";
@@ -195,7 +195,7 @@ export const office: Record<string, Tool> = {
 			return { result: "Saved." };
 		},
 	}),
-	counting_rules: tool({
+	traffic_quality: tool({
 		description:
 			"What counts as a view: whether views from hosting companies' networks and from browsers that a program runs count, who is blocked (addresses, networks, countries, browsers), which networks always count, the limits there are, and what becomes of flagged views. look says the rules for every website and of each website that has its own, and what was left out in the last 30 days. save changes only what is given, for every website or, with site_id, for one alone, which has its own rules from then on. use_common deletes a website's own. It changes what sponsors' results count from then on, and never what was counted, so ask the operator first and never suggest a limit without a reason from their own numbers.",
 		input: z.object({

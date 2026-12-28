@@ -316,7 +316,7 @@ const telling = (spot: { name: string; site: string }, { networks, came, usual, 
 			: `${unusual(networks, came, usual)}: how soon they were counted, and whether the ad was seen and clicked`
 	}.
 
-So ${many(taken.reduce((so, one) => so + one.served, 0))} of them ${out ? "were taken out of the counts, as you chose. The ads weren’t paused" : "are flagged. They still count, and nothing was paused"}. Reports lists each hour this happens, under Flagged views. There you can ${out ? "put them back" : "take them out of the counts"}, or say that they were readers${limit ? "" : ", so that such readers aren’t flagged again"}. What counts, in the Server folder, has the choices about all of this.
+So ${many(taken.reduce((so, one) => so + one.served, 0))} of them ${out ? "were taken out of the counts, as you chose. The ads weren’t paused" : "are flagged. They still count, and nothing was paused"}. Reports lists each hour this happens, under Flagged views. There you can ${out ? "put them back" : "take them out of the counts"}, or say that they were readers${limit ? "" : ", so that such readers aren’t flagged again"}. Traffic quality, in the Server folder, has the choices about all of this.
 
 You get no other email about this placement while it goes on.`,
 });

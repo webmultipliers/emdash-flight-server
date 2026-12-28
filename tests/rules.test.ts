@@ -196,19 +196,23 @@ test("the page has everyone's rules, and one for each website once there are mor
 		const rules = await rulesOf(db);
 		const counting = { rules, counted: 5, refused: [{ reason: "hosting", refused: 3 }], address: "2001:db8:1:2:3:4:5:6" };
 		return JSON.stringify(
-			screen({ view: "counting", id, given }, await everything(db), { changes: [], days: [], images: [], counting }, "https://flight.example", NOW),
+			screen({ view: "traffic", id, given }, await everything(db), { changes: [], days: [], images: [], traffic: counting }, "https://flight.example", NOW),
 		);
 	};
 	const first = await page();
-	assert.match(first, /"counting:0"/);
+	assert.match(first, /"traffic:0"/);
+	assert.deepEqual(
+		[...first.matchAll(/"label":"(Overview|Visitors|Block and allow|Flagged views|Limits)","blocks"/g)].map((one) => one[1]),
+		["Overview", "Visitors", "Block and allow", "Flagged views", "Limits"],
+	);
 	assert.match(first, /You are at 2001:db8:1:2::\/64/);
 	assert.match(first, /3 came from hosting companies/);
 	assert.doesNotMatch(first, /One website alone/);
-	assert.match(await page(undefined, { "counting:0.addresses": "typed wrong" }), /typed wrong/);
+	assert.match(await page(undefined, { "traffic:0.addresses": "typed wrong" }), /typed wrong/);
 	await add(db, "sites", { name: "Blog", key: "blog", domains: "blog.example", time_zone: "UTC" });
 	await saveRules(db, site, { hosting: "count" }, ACTOR, NOW);
 	assert.match(await page(), /One website alone.*They see ads, and their views count/);
-	assert.match(await page(site), /rules of its own.*"counting:1"/);
-	assert.match(await page(site), /counting-drop/);
-	assert.doesNotMatch(await page(site + 1), /counting-drop/);
+	assert.match(await page(site), /rules of its own.*"traffic:1"/);
+	assert.match(await page(site), /traffic-drop/);
+	assert.doesNotMatch(await page(site + 1), /traffic-drop/);
 });

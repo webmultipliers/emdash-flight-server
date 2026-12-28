@@ -74,7 +74,7 @@ import { firstOf, idsIn, load, isListed, onlyOrder, search, type Want, wantOf } 
 import { changeMany, closedTo, isChangeable, MOST, plan, type Planned, readChange, wantMany, warned } from "./many.ts";
 import { NOTES } from "./screens/activity.ts";
 import type { Many } from "./screens/many.ts";
-import { LOOKS_BACK } from "./screens/counting.ts";
+import { LOOKS_BACK } from "./screens/traffic.ts";
 import { commands, finding, type Found } from "./screens/find.ts";
 import {
 	type Actor,
@@ -243,9 +243,9 @@ async function act(
 			const { done, key } = await saveKey(db, table === "new" ? null : Number(table), interaction.values, actor, now);
 			return { place: { view: "connections" }, done, secret: key };
 		}
-		if (verb === "counting")
+		if (verb === "traffic")
 			return {
-				place: { view: "counting", ...(Number(table) > 0 && { id: Number(table) }) },
+				place: { view: "traffic", ...(Number(table) > 0 && { id: Number(table) }) },
 				done: await saveRules(db, Number(table), interaction.values, actor, now),
 			};
 		if (verb === "connect") {
@@ -658,8 +658,8 @@ async function act(
 				place: { view: "backup" },
 				done: `Undone. Deleted: ${(await undoImport(db, { library, bucket }, Number(value), actor, now)).toLocaleString("en-US")} records.`,
 			};
-		case "counting-drop":
-			return { place: { view: "counting" }, done: await dropRules(db, Number(value), actor, now) };
+		case "traffic-drop":
+			return { place: { view: "traffic" }, done: await dropRules(db, Number(value), actor, now) };
 		case "connect-test":
 			return { place: { view: "connections" }, done: await sendTest(db, Number(value), now) };
 		case "connect-on":
@@ -863,8 +863,8 @@ function same(interaction: BlockInteraction): Place {
 			return { view: "accounts", id: view === "new" ? view : Number(view), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "share" || verb === "books") return { view: "reports", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "api") return { view: "connections", given: typedIn(interaction.action_id, interaction.values) };
-		if (verb === "counting")
-			return { view: "counting", ...(Number(view) > 0 && { id: Number(view) }), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "traffic")
+			return { view: "traffic", ...(Number(view) > 0 && { id: Number(view) }), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "connect" || verb === "stripe") return { view: "connections" };
 		if (verb === "import") return { view: "backup" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
@@ -907,7 +907,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "template-keep") return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("template-")) return { view: "templates", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
-	if (interaction.type === "block_action" && interaction.action_id === "counting-drop") return { view: "counting" };
+	if (interaction.type === "block_action" && interaction.action_id === "traffic-drop") return { view: "traffic" };
 	if (interaction.type === "block_action" && (/^(connect|api)-/.test(interaction.action_id) || interaction.action_id === "stripe-off"))
 		return { view: "connections" };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
@@ -1219,8 +1219,8 @@ export function createPlugin() {
 						staff: view === "staff" ? atOnce({ people: people(db, bindings.DB), log: jobLog(db) }) : undefined,
 						imports: view === "backup" ? importing(db, now) : undefined,
 						size: view === "backup" ? sizeOf(db, bindings.DB, bindings.MEDIA) : undefined,
-						counting:
-							view === "counting"
+						traffic:
+							view === "traffic"
 								? atOnce({ rules: rulesOf(db), kept: keptOut(db, addDays(today, -LOOKS_BACK)) }).then(({ rules, kept }) => ({
 										rules,
 										...kept,

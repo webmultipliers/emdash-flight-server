@@ -277,7 +277,7 @@ test("the tools that can put something live, stop it or lose it say so", () => {
 			"remove_payment",
 			"own_numbers",
 			"notes",
-			"counting_rules",
+			"traffic_quality",
 			"connections",
 			"import_bookings",
 		],

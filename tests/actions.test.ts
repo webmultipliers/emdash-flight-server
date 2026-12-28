@@ -49,7 +49,7 @@ const DONE_BY: Record<string, string> = {
 	pause: "pause resume",
 	"test-ad": "own_ad advertise open-page",
 	"steps-hide": "settings steps-show on-plan",
-	counting: "counting_rules counting-drop",
+	traffic: "traffic_quality traffic-drop",
 	move: "move_booking",
 	"link-new": "order_link link-off teller-new teller-off",
 	"show-ask": "public_results show-off",

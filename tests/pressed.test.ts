@@ -106,7 +106,7 @@ async function full() {
 		["creatives", dead],
 		["accounts", account],
 		["templates", 1],
-		["counting", site],
+		["traffic", site],
 	];
 	return { ...its, tables, more };
 }

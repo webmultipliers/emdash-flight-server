@@ -58,6 +58,8 @@ test("an email that is sold with a website goes by that website's day, language 
 	const after = await emailIn({ db }, id);
 	assert.deepEqual([after.time_zone, after.language], ["Europe/Madrid", "ar"], "a change of the website reaches its emails");
 	assert.equal(sellerOf(after, (await everything(db)).sites)?.id, site);
+	const numbered = await add(db, "emails", { name: "By number", key: "by-number", sold_with: site });
+	assert.equal((await emailIn({ db }, numbered)).sold_with, site, "a program says which website by its number");
 	// On its own again it keeps the day it had, and can have what a website has for its sponsors.
 	await add(db, "emails", { sold_with: "", terms: "Mine" }, id);
 	const alone = await emailIn({ db }, id);

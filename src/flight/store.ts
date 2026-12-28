@@ -1115,8 +1115,7 @@ function siteRow(values: Values, all: Records, old: Site | undefined, its: "site
 const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][number] | undefined) => Row } = {
 	/** An email has no page, so what a website says about its pages isn't asked. Sold with a website, it has that one's terms, invoices and day too. */
 	emails(values, all, old) {
-		const home =
-			text(values, "sold_with") === "" || text(values, "sold_with") === "0" ? undefined : chosen(all.sites, values, "sold_with", "the website it is sold with");
+		const home = Number(values.sold_with ?? 0) === 0 ? undefined : chosen(all.sites, values, "sold_with", "the website it is sold with");
 		if (home && isAnEmail(home)) throw new Problem("An email is sold with a website, or on its own.");
 		if (home && old && all.sites.some((one) => one.sold_with === old.id)) throw new Problem("Other emails are sold with this one.");
 		const kept = Object.fromEntries(Object.entries(values).filter(([name]) => !(NOT_IN_EMAILS.includes(name) || (home && THE_SELLERS.includes(name)))));

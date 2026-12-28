@@ -1175,6 +1175,8 @@ export const MIGRATIONS: string[][] = [
 		...["packages", "sponsor_requests"].map((table) => `ALTER TABLE ${table} ADD COLUMN email_price INTEGER`),
 		"ALTER TABLE sponsor_requests ADD COLUMN email_ad TEXT NOT NULL DEFAULT ''",
 	],
+	// 0.110.0: who stepped aside in an email when it was first opened (letter.ts), as JSON. Empty is nobody.
+	["ALTER TABLE emails ADD COLUMN aside TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

@@ -140,6 +140,14 @@ export const unfinished = (its: Placement[], came: Arrived[]): boolean => its.le
 
 const share = (part: number): string => (part >= 1 ? "Every reader" : `${percent(part, 1)} of readers`);
 
+/** Why a booking shows or not, with what the email's other placements do to it. */
+function sayWhy(reason: Reason | Shut, chance: number, aside: boolean): string {
+	const others = "readers who get a competitor’s ad in another placement of this email, or one that has the whole email";
+	if (chance === 0) return reason === "in" ? `All that could get it are ${others}` : WHY[reason];
+	if (aside) return `Can show, but not to ${others}`;
+	return reason === "in" ? WHY.in : "Shows where another sponsor steps aside for a competitor";
+}
+
 /** Who gets which picture in an email that is opened now. */
 export function testingMail(all: Records, stood: Stood[], mailed: Mailed): Block[] {
 	const name = named(all);
@@ -191,11 +199,11 @@ export function testingMail(all: Records, stood: Stood[], mailed: Mailed): Block
 		heading("Every booking"),
 		table(
 			[opens("Flight"), { key: "result", label: "Result", format: "badge" }, { key: "tier", label: "Share of voice" }, { key: "why", label: "Why" }],
-			mailed.flights.map(({ id, chance, reason, state }) => ({
+			mailed.flights.map(({ id, chance, reason, state, aside }) => ({
 				open: open("flights", id, sponsorOf(id)),
 				result: chance > 0 ? `Shows to ${share(chance).replace("Every", "every")}` : "Out",
 				tier: sells(flightOf(id)),
-				why: state || WHY[reason as Reason | Shut],
+				why: state || sayWhy(reason as Reason | Shut, chance, aside),
 			})),
 			"No flight is booked in this placement, so it stays empty.",
 		),

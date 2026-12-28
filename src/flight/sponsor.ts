@@ -537,14 +537,17 @@ export function telling(
 	// On several websites, their names say more than what each calls its places.
 	const where = isWide(one, spots) ? sayWide(one, spots, sitesFrom(site, spots)) : sayPlaces(its);
 	const names = pageNames(site, parts(one.pages)).map((each) => each.name);
+	const mailed = its.length > 0 && its.every((spot) => inLetter(spot.position));
+	const alone = mailed ? t`, each time with the whole email to yourself` : t`, each time with the whole page to yourself`;
+	const nowhere = mailed ? t`anywhere in the email` : t`anywhere on the page`;
 	// With the whole page, nobody else is on it. The share says how often that is.
 	const offers = one.offers_until !== "";
 	const part =
 		offers && sellsShare(one)
-			? t`in up to ${one.voice}% of the views, as you offer${one.whole ? t`, each time with the whole page to yourself` : ""}`
+			? t`in up to ${one.voice}% of the views, as you offer${one.whole ? alone : ""}`
 			: one.voice === 100
-				? t`with no other sponsor ${one.whole ? t`anywhere on the page` : t`beside you`}`
-				: `${one.voice > 0 ? t`in ${one.voice}% of the views` : t`taking turns with other sponsors`}${one.whole ? t`, each time with the whole page to yourself` : ""}`;
+				? t`with no other sponsor ${one.whole ? nowhere : t`beside you`}`
+				: `${one.voice > 0 ? t`in ${one.voice}% of the views` : t`taking turns with other sponsors`}${one.whole ? alone : ""}`;
 	const on = one.choose ? t`, on one page you pick` : names.length > 0 ? t`, on ${names.join(", ")}` : "";
 	const placed = its.length > 0 ? (isWide(one, spots) ? t`${count(one.days)} on ${where}, ${part}` : t`${count(one.days)} in ${where}${on}, ${part}`) : "";
 	const maker = sitesFrom(site, spots).find((each) => each.id === one.site_id)?.name ?? site.name;

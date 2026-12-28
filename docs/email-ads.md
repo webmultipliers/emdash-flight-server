@@ -67,6 +67,7 @@ Each service has its own way to write those two codes.
 
 - **The ad that is due when they open it.** An email opened three weeks later shows what runs then. A booking that ended doesn't show any more.
 - **The same ad each time, while it runs.** A reader's ad follows from the two codes, not from a cookie or anything kept about them. Opening the email again, on another device too, shows the same ad.
+- **Never two competitors.** Two sponsors who [sell the same kind of thing](admin.md#sales) aren't both shown to one reader of an email, and nobody is shown beside an order that has the whole email. In another placement of it that reader gets somebody else, or your own ad, or nothing. The placement where someone has the largest share of voice chooses first.
 - **The link fits the picture.** The link and the picture are worked out the same way. When an ad stops while an email is still being opened, the readers who had it get another one, and the server remembers for 30 days which one each of them saw last, so that a click still fits.
 - **A link that keeps working.** A click on an ad whose booking is merely over still opens that sponsor's page. A click on one you took away, or whose order you paused, opens the ad that shows now, or when there is none the website the email is sold with. The email's own **Settings** can name another.
 - **The picture as it is.** An email says nothing about dark mode. Pictures with a see-through edge look right on both.

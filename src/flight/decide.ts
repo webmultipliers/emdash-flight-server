@@ -311,17 +311,24 @@ export interface MailPlacement extends Fills {
  */
 export async function mailable(db: D1Database, site: string, placement: string, now: number, unwritten: Map<number, number>) {
 	await ready(db);
-	const [sites, placements, flights] = await db.batch([
+	const ITS = MAILED("site_id", "?1", "?2");
+	const [sites, placements, flights, sponsors] = await db.batch([
+		db
+			.prepare(`SELECT s.*, h.domains AS beside, h.goals AS aims FROM sites s LEFT JOIN sites h ON h.id = s.sold_with WHERE s.id = ${ITS}`)
+			.bind(site, placement),
 		db
 			.prepare(
-				`SELECT s.*, h.domains AS beside, h.goals AS aims FROM sites s LEFT JOIN sites h ON h.id = s.sold_with WHERE s.id = ${MAILED("site_id", "?1", "?2")}`,
+				`SELECT id, key, sizes, fill_1, fill_2, fill_3, id = ${MAILED("id", "?1", "?2")} AS asked FROM placements WHERE enabled = 1 AND position = 'email' AND site_id = ${ITS} ORDER BY id`,
 			)
 			.bind(site, placement),
-		db.prepare(`SELECT id, key, sizes, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND id = ${MAILED("id", "?1", "?2")}`).bind(site, placement),
-		db.prepare(FLIGHTS(`p.id = ${MAILED("id", "?3", "?4")}`)).bind(openSince(now), dayIn(now - 86400, "UTC"), site, placement),
+		db
+			.prepare(FLIGHTS(`p.position = 'email' AND p.site_id = ${MAILED("site_id", "?3", "?4")}`))
+			.bind(openSince(now), dayIn(now - 86400, "UTC"), site, placement),
+		db.prepare(CATEGORIES),
 	]);
 	const row = (sites.results as (SiteRow & { beside: string | null; aims: string | null })[])[0];
-	const spot = (placements.results as unknown as MailPlacement[])[0];
+	const spots = placements.results as unknown as (MailPlacement & { asked: number })[];
+	const spot = spots.find((one) => one.asked === 1);
 	if (!row || !spot) return null;
 	const { beside, aims, ...own } = row;
 	const its = toSite(own);
@@ -331,7 +338,16 @@ export async function mailable(db: D1Database, site: string, placement: string, 
 	if (aims !== null) its.goals = aims;
 	const today = dayIn(now, its.time_zone);
 	const rows = (flights.results as unknown as FlightRow[]).map((one) => ({ ...one, drawn: unwritten.get(one.id) ?? 0 }));
-	return { site: its, placement: spot, today, flights: candidates(rows, today, new Map(), its, ANYONE) };
+	const booked = candidates(rows, today, sellsOf(sponsors.results), its, ANYONE);
+	const inside = (one: MailPlacement) => booked.filter((flight) => flight.placement === one.id);
+	return {
+		site: its,
+		placement: spot as MailPlacement,
+		today,
+		flights: inside(spot),
+		/** Every placement of the email, this one too, because what one gives a reader keeps others out of the next (letter.ts). */
+		letter: spots.map((one) => ({ placement: one as MailPlacement, flights: inside(one) })),
+	};
 }
 export type Mailable = NonNullable<Awaited<ReturnType<typeof mailable>>>;
 

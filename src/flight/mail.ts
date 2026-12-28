@@ -9,11 +9,15 @@
  *
  * The picture and the link ask by themselves, sometimes days apart, and have
  * to come to the same ad. Nobody can be asked which one they saw, so the ad is
- * drawn from the two codes with a key (settle() in engine.ts): the same reader
+ * drawn from the two codes with a key (settle() in engine.ts, deal() in letter.ts): the same reader
  * of the same email always gets the same one, and each ad its part of the
  * readers, as explain() splits them.
  *
- * What is kept: one row for an email, with the split when it was first opened,
+ * An email with several placements is worked out together where it has to be:
+ * two competitors never show to one reader of it, and a placement knows what
+ * the ones before it gave them, because it draws those again.
+ *
+ * What is kept: one row for an email in a placement, with the split when it was first opened,
  * and a mark for a reader only where they got another ad than that split gave
  * them, because the bookings changed after the email went out. The mark is a
  * scrambled name that says which ad they saw last, so the link goes there. An
@@ -32,7 +36,8 @@ import { campaignOf, tagged } from "./utm.ts";
 import { served } from "./creative.ts";
 import { ON_EMAIL } from "./channels.ts";
 import { type Mailable, mailable } from "./decide.ts";
-import { type Part, partsOf, settle, spentBy, stepsOf } from "./engine.ts";
+import { type Part, spentBy, stepsOf } from "./engine.ts";
+import { arrange, type Aside, deal, type Dealt, needed, type Split } from "./letter.ts";
 import { traced } from "./goals.ts";
 import { lastingKey } from "./key.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./limits.ts";
@@ -141,7 +146,9 @@ type Work = (work: Promise<unknown>) => void;
 type AnAd = Pick<Part, "flight" | "creative">;
 
 interface State extends Mailable {
-	/** How the traffic is split at this moment. */
+	/** How the readers of each placement of the email are split at this moment. */
+	splits: Map<number, Split>;
+	/** The same for the one that is asked for. */
 	now: Part[];
 	width: number;
 	/** How often each flight's ad was loaded since this was read. */
@@ -169,12 +176,27 @@ const runningOf = <Value>(of: object): Running<Value> => {
 };
 
 /** What is known of whoever opens an email: the hour, and the size there is room for. */
-export const visitOf = ({ site, placement }: Mailable, now: number): Visit => ({
+export const visitOf = ({ site }: Pick<Mailable, "site">, placement: { sizes: string }, now: number): Visit => ({
 	keys: [],
 	device: "",
 	sizes: parts(placement.sizes),
 	hour: weekHourIn(now, site.time_zone),
 });
+
+/** How the readers of an email are split in each of its placements, in the order those choose. */
+export function splitsOf(found: Mailable, now: number): Map<number, Split> {
+	const spots = found.letter.map((one) => ({
+		id: one.placement.id,
+		flights: one.flights,
+		visit: visitOf(found, one.placement, now),
+		steps: stepsOf(one.placement),
+	}));
+	const short = ({ split, aside }: Split): Split => ({
+		split: split.map(rounded),
+		aside: aside && { by: aside.by, splits: aside.splits.map(([out, one]) => [out, one.map(rounded)]) },
+	});
+	return new Map([...arrange(spots, found.today)].map(([id, one]) => [id, short(one)]));
+}
 
 /** A placement as a started Worker read it a few seconds ago at most. */
 async function stateOf(db: D1Database, { site, placement }: Asked, now: number): Promise<State | null> {
@@ -186,10 +208,12 @@ async function stateOf(db: D1Database, { site, placement }: Asked, now: number):
 	return together(runningOf<State | null>(db), which, async () => {
 		const found = await mailable(db, site, placement, now, unwritten(db));
 		const make = (found: Mailable): State => {
+			const splits = splitsOf(found, now);
 			const sizes = parts(found.placement.sizes);
 			return {
 				...found,
-				now: partsOf(found.flights, found.today, visitOf(found, now), stepsOf(found.placement)).map(rounded),
+				splits,
+				now: splits.get(found.placement.id)?.split ?? [],
 				loaded: new Map(),
 				width: Number(sizes[0]?.split("x")[0]) || USUAL_WIDTH,
 			};
@@ -226,46 +250,56 @@ function keepFirst<Value>(kept: Map<string, Kept<Value>>, which: string, one: Ke
 
 const rounded = (one: Part): Part => ({ ...one, part: Math.round(one.part * 1e6) / 1e6 });
 const written = (split: Part[]): string => JSON.stringify(split.map((one) => [one.flight, one.creative, one.part]));
-const readSplit = (text: string): Part[] => (JSON.parse(text) as number[][]).map(([flight, creative, part]) => ({ flight, creative, part }));
+type Written = [flight: number, creative: number, part: number][];
+const toParts = (some: Written): Part[] => some.map(([flight, creative, part]) => ({ flight, creative, part }));
+/** Who steps aside, as it is stored: empty for nobody, which is most emails. */
+const writtenAside = (aside: Aside | null): string =>
+	aside === null ? "" : JSON.stringify({ ...aside, splits: aside.splits.map(([out, split]) => [out, JSON.parse(written(split))]) });
+function readRow(split: string, aside: string): Split {
+	const its = aside === "" ? null : (JSON.parse(aside) as { by: Aside["by"]; splits: [string, Written][] });
+	return { split: toParts(JSON.parse(split) as Written), aside: its && { by: its.by, splits: its.splits.map(([out, some]) => [out, toParts(some)]) } };
+}
+const sameSplit = (one: Split, other: Split): boolean => written(one.split) === written(other.split) && writtenAside(one.aside) === writtenAside(other.aside);
 const same = (one: AnAd | null, other: AnAd | null): boolean => one?.flight === other?.flight && one?.creative === other?.creative;
 
 /** An email that was opened before: how its readers were split then, and whether any of them has a mark. */
 interface Sent {
 	id: number;
-	start: Part[];
+	start: Split;
 	moved: boolean;
 }
 const sents = new WeakMap<D1Database, Map<string, Kept<Sent | null>>>();
 
 /**
- * An email's row, made at its first opening while the placement may start
- * another one today. Past that, or without a code, there is none: its readers
- * get the split of the moment, and nothing is written.
+ * An email's row for one of its placements, made at its first opening while the
+ * placement may start another one today. Past that, or without a code, there is
+ * none: its readers get the split of the moment, and nothing is written.
  */
-async function sentOf(db: D1Database, state: State, email: string, now: number, make: boolean): Promise<Sent | null> {
+async function sentOf(db: D1Database, state: State, placement: number, email: string, now: number, make: boolean): Promise<Sent | null> {
 	if (email === "") return null;
-	const code = await nameOf(db, state.placement.id, email);
+	const its = state.splits.get(placement);
+	const code = await nameOf(db, placement, email);
 	const kept = sents.get(db) ?? new Map<string, Kept<Sent | null>>();
 	sents.set(db, kept);
-	const which = `${state.placement.id} ${code}`;
+	const which = `${placement} ${code}`;
 	const before = kept.get(which);
 	if (before && isKept(before, now, EMAIL_KEPT)) return before.value;
-	const find = db.prepare("SELECT id, split, moved FROM emails WHERE placement_id = ? AND code = ?").bind(state.placement.id, code);
+	const find = db.prepare("SELECT id, split, aside, moved FROM emails WHERE placement_id = ? AND code = ?").bind(placement, code);
 	const read = (row: unknown): Sent | null => {
-		const found = row as { id: number; split: string; moved: number } | undefined;
-		return found ? { id: found.id, start: readSplit(found.split), moved: found.moved === 1 } : null;
+		const found = row as { id: number; split: string; aside: string; moved: number } | undefined;
+		return found ? { id: found.id, start: readRow(found.split, found.aside), moved: found.moved === 1 } : null;
 	};
 	const look = async (): Promise<Sent | null> => {
 		const found = read((await find.all()).results[0]);
 		// Nothing to split is no beginning: the email starts when an ad does.
-		if (found || !make || state.now.length === 0) return found;
+		if (found || !make || !its || its.split.length === 0) return found;
 		const [, again] = await db.batch([
 			db
 				.prepare(
-					`INSERT INTO emails (placement_id, code, day, split, at) SELECT ?1, ?2, ?3, ?4, ?5
+					`INSERT INTO emails (placement_id, code, day, split, aside, at) SELECT ?1, ?2, ?3, ?4, ?6, ?5
 					WHERE (SELECT COUNT(*) FROM emails WHERE placement_id = ?1 AND day = ?3) < ${MOST_NEW} ON CONFLICT DO NOTHING`,
 				)
-				.bind(state.placement.id, code, state.today, written(state.now), now),
+				.bind(placement, code, state.today, written(its.split), now, writtenAside(its.aside)),
 			find,
 		]);
 		return read(again.results[0]);
@@ -569,16 +603,30 @@ async function asking(db: D1Database, asked: Asked, now: number, make: boolean) 
 	if (!state) return null;
 	const email = readCode(asked.email);
 	const reader = readCode(asked.reader);
-	const [sent, drawn] = await Promise.all([sentOf(db, state, email, now, make), drawOf(db, state.placement.id, email, reader)]);
-	const start = sent?.start ?? state.now;
+	const id = state.placement.id;
+	const [sent, drawn] = await Promise.all([sentOf(db, state, id, email, now, make), drawOf(db, id, email, reader)]);
+	/** What a placement has nothing of now, because it was turned off since. */
+	const none: Split = { split: [], aside: null };
+	const dealt = new Map<number, Dealt>();
+	const put = (placement: number, its: Sent | null, seed: number) => {
+		const split = state.splits.get(placement) ?? none;
+		dealt.set(placement, { start: its?.start ?? split, now: split, seed });
+	};
+	put(id, sent, drawn.seed);
+	// What this reader got in the placements that choose before it, where a competitor of theirs is in this one.
+	for (let more = [id]; more.length > 0; ) {
+		more = needed(id, (one) => [dealt.get(one)?.start.aside, dealt.get(one)?.now.aside]).filter((one) => !dealt.has(one));
+		await Promise.all(more.map(async (one) => put(one, await sentOf(db, state, one, email, now, make), (await drawOf(db, one, email, reader)).seed)));
+	}
 	return {
 		state,
 		sent,
 		reader,
 		...drawn,
+		/** Whether the email was split otherwise when it was first opened, as far as this ad goes. */
+		changed: sent !== null && [...dealt.values()].some((one) => !sameSplit(one.start, one.now)),
 		/** The ad the first split gave this reader, and the one they get now. */
-		first: settle(start, start, drawn.seed),
-		ad: settle(start, state.now, drawn.seed),
+		...deal(id, dealt),
 	};
 }
 
@@ -649,9 +697,8 @@ const OVER = `SELECT c.url, c.tags, o.id AS "order", o.campaign, f.tier FROM fli
  * click goes to the ad the reader would see now, or to the website.
  */
 async function target(db: D1Database, found: NonNullable<Awaited<ReturnType<typeof asking>>>, now: number) {
-	const { state, sent, reader, first, ad } = found;
+	const { state, sent, reader, first, ad, changed } = found;
 	const { site, placement } = state;
-	const changed = sent !== null && written(sent.start) !== written(state.now);
 	const marked =
 		sent && reader !== "" && (sent.moved || changed)
 			? await db

@@ -8,7 +8,7 @@ interface Props {
 	description: string;
 	/** The page's address after the website's own. Without one, search engines leave the page out. */
 	path?: string;
-	/** Whether ads are drawn on it, in frames of its own. Every other page has no script at all. */
+	/** Whether ads are drawn on it, in frames of its own. Every other page has only the script that counts visits. */
 	live?: boolean;
 	/** Where the skip link goes, for a page that begins with a list of others. */
 	skip?: string;
@@ -30,9 +30,11 @@ const links = [
 ];
 /** Where a page belongs that isn't in the menu itself. */
 const within = links.some(([to]) => to === here) ? here : here.split("/")[0];
+/** Counts visits to this website, without cookies. Its script sends each one as a picture, and the time on a page as a beacon. */
+const FATHOM = "https://cdn.usefathom.com";
 const policy = live
-	? "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
-	: `default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; ${frames ? "frame-src 'self'; " : ""}form-action 'none'; base-uri 'none'`;
+	? `default-src 'none'; script-src 'self' 'unsafe-inline' ${FATHOM}/script.js; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: ${FATHOM}; media-src data:; frame-src 'self'; connect-src ${FATHOM}; form-action 'none'; base-uri 'none'`
+	: `default-src 'none'; script-src ${FATHOM}/script.js; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: ${FATHOM}; connect-src ${FATHOM}; ${frames ? "frame-src 'self'; " : ""}form-action 'none'; base-uri 'none'`;
 const icon =
 	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111'/%3E%3Cpath d='M0 6h16v4H0z' fill='%23ff4a1c'/%3E%3C/svg%3E";
 ---
@@ -42,7 +44,7 @@ const icon =
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<!-- No cookie, and nothing from anyone else. -->
+		<!-- No cookie, and nothing from anyone else but Fathom, which counts visits. -->
 		<meta http-equiv="Content-Security-Policy" content={policy} />
 		<title>{title}</title>
 		<meta name="description" content={description} />
@@ -63,6 +65,8 @@ const icon =
 		<link rel="icon" href={icon} />
 		{markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
 		{facts.length > 0 && <script is:inline type="application/ld+json" set:html={JSON.stringify({ "@context": "https://schema.org", "@graph": facts }).replaceAll("<", "\\u003c")} />}
+		<!-- Fathom. It counts only at the website's own address, so no build or test is a visit. -->
+		<script is:inline src="https://cdn.usefathom.com/script.js" data-site="RDKRSLGH" data-included-domains="webmultipliers.github.io" defer></script>
 	</head>
 	<body>
 		<a class="skip" href={`#${skip}`}>Skip to the content</a>

@@ -212,4 +212,5 @@ Paths are from the top of the repository. A new file gets its row here.
 | `.agents/claims.md`           | What the project says about itself in public, where each claim is explained, what shows it, and what it leaves out |
 | `scripts/usable.mjs`          | Opens each kind of ad in the built playground and its gallery, on a light page and a dark one, and checks it with axe (`pnpm usable`) |
 | `scripts/back.mjs`            | Fills a database with this version, starts the oldest one a server can go back to on it, and says what that one shows, counts or chooses otherwise (`pnpm back`) |
-| `scripts/load.mjs`            | Measures how many readers a server keeps up with (`pnpm load`): one on this computer, on a site it makes, or a deployed one, on a site made for it |
+| `scripts/load.mjs`            | Measures how many readers a server keeps up with, and whether it still counts, pauses and chooses as it should (`pnpm load`): one on this computer, or a disposable one at Cloudflare |
+| `scripts/disposable.mjs`      | Makes a throwaway clone deploy to a server of its own, with its limits lifted, for that. Never on main |

@@ -192,28 +192,29 @@ export type Political = Marked & { notice_key: string; sponsor: string };
  * only on days inside both its own dates and its order's, and only when its
  * order and its ads belong to the same sponsor. standing() in store.ts
  * says the same in words: change both. The first value is a minute, from which
- * on what was decided can still be served, and the second a day: flights that ended before it aren't read, so old ones cost nothing. Neither are other ads
- * looked for where a flight has none.
+ * on what was decided can still be served, and the second a day. A flight that ended before it isn't read, so old ones cost nothing. One
+ * without a last day whose order ended before it costs two rows, its own and its order's. Neither are other ads looked for where a flight has none.
+ *
+ * CROSS JOIN is SQLite's way to keep the tables in this order, whatever it knows of their sizes: the order
+ * has to be asked before the ad. Each half of the OR has the placement in it, so that both use flights_running.
  */
 const FLIGHTS = (count: number) => `
 	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, ${POLITICAL} AS political, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.position, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, ${AIMS.map((name) => `f.${name}`).join(", ")}, f.goal,
 		CASE WHEN f.goal > 0 THEN ${TOTAL("served", "= f.id")} ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
-		CASE WHEN f.goal > 0 THEN ${DRAWN("f.id", "?")} ELSE 0 END AS drawn,
+		CASE WHEN f.goal > 0 THEN ${DRAWN("f.id", "?1")} ELSE 0 END AS drawn,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
 		f.turns, f.more, c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon, c.code, c.size, c.found, ${OWN.map((name) => `c.${name}`).join(", ")},
 		CASE WHEN f.more <> '' THEN (SELECT json_group_array(json_patch(${asJson("n", AD, [...OWN])}, json_object('creative', n.id))) FROM creatives n
 			WHERE n.sponsor_id = o.sponsor_id AND n.id IN (SELECT CAST(value AS INTEGER) FROM ${EACH_AD("f")} WHERE key > 0)) END AS others
 	FROM placements p
-	JOIN flights f ON f.enabled = 1 AND f.id IN (
-		SELECT id FROM flights WHERE placement_id = p.id AND ends = ''
-		UNION ALL SELECT id FROM flights WHERE placement_id = p.id AND ends <> '' AND ends >= ?)
-	JOIN orders o ON o.id = f.order_id AND o.status = 'authorized'
-	JOIN creatives c ON c.id = f.creative_id AND c.sponsor_id = o.sponsor_id
-	WHERE p.site_id = (SELECT id FROM sites WHERE key = ?) AND p.enabled = 1
-		AND p.key IN (${Array(count).fill("?").join(", ")})
+	CROSS JOIN flights f ON f.enabled = 1 AND ((f.placement_id = p.id AND f.ends = '') OR (f.placement_id = p.id AND f.ends >= ?2))
+	CROSS JOIN orders o ON o.id = f.order_id AND o.status = 'authorized' AND (o.ends = '' OR o.ends >= ?2)
+	CROSS JOIN creatives c ON c.id = f.creative_id AND c.sponsor_id = o.sponsor_id
+	WHERE p.site_id = (SELECT id FROM sites WHERE key = ?3) AND p.enabled = 1
+		AND p.key IN (${Array.from({ length: count }, (_, at) => `?${at + 4}`).join(", ")})
 	ORDER BY f.id`;
 
 /** One ad of a flight, as the rules see it. */

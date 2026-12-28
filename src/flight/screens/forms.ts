@@ -521,7 +521,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					max: ENDS_SOON,
 					initial_value: Number(value("renew_days", "0")),
 				},
-				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
+				toggle(
+					"The whole page or email: no other sponsor shows on it, in any placement. It needs a flight in each",
+					"One without a flight stays empty.",
+					"whole",
+					"0",
+				),
 				...(websOf(all.sites).length > 1 || value("network") === "1"
 					? [
 							toggle(
@@ -917,7 +922,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				percent("voice_most", "Most share without asking you, in percent. It is made once it is paid through Stripe (0: you answer every one)", 100),
 				percent("pause_most", "Days of break without asking you, in all. The booking ends as many days later (0: you answer every one)", 90),
 				toggle(
-					"The whole page: no other sponsor shows on it, in any placement. Tick every placement those pages have",
+					"The whole page or email: no other sponsor shows on it, in any placement. Tick every placement it has",
 					"One that isn’t ticked stays empty.",
 					"whole",
 					"0",
@@ -1228,7 +1233,7 @@ export function booking(all: Records, today: string): Block {
 					{
 						type: "toggle",
 						action_id: "whole",
-						label: "The whole page: no other sponsor shows on it. Tick every placement those pages have",
+						label: "The whole page or email: no other sponsor shows on it. Tick every placement it has",
 						description: "One that isn’t ticked stays empty.",
 						initial_value: false,
 					},

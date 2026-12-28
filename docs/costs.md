@@ -119,7 +119,7 @@ Ask a developer, or [open an issue](https://github.com/webmultipliers/emdash-fli
 
 [An ad in an email](email-ads.md) is one request each time its picture loads, and one more for a click. The free plan holds about 100,000 loads a day with nothing else running, and a large list is opened within a few hours: 50,000 subscribers of whom most open the email use close to half of that day. On the $5 plan a million loads are a tenth of the month's requests.
 
-Database rows are no limit here, because counts are written together every second or two. Measured with version 0.96.0 on Cloudflare's own database, 2,000 loads wrote 206 rows, and 200 clicks wrote 30. A load that comes alone writes up to 3.
+Database rows are no limit here, because counts are written together every second or two. Measured with version 0.96.0 on Cloudflare's own database, 2,000 loads wrote 206 rows, and 200 clicks wrote 30. A load that comes alone writes up to 3. An email whose placements hold competitors reads a row more for each of them, and writes none.
 
 ## Where the numbers come from
 

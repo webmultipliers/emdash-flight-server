@@ -16,6 +16,17 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.110.0
+
+**One email follows the rules one page does.** Until now each placement of an email chose its ad alone, so two competitors could end up in one email.
+
+- **Two sponsors who sell the same kind of thing never show to one reader of an email.** What they sell is on each sponsor's screen, as for websites. The placement where someone has the largest share of voice chooses first, and in the others whoever competes with that ad steps aside for that reader only.
+- **An order with the whole page has the whole email too.** Where it shows, no other sponsor does, in any placement of that email.
+- **Each link still fits its picture**, though every picture and every link asks for itself. An email that was sent already keeps to it when your bookings change.
+- **A booking says when a competitor is in the same email** on the same days, because then one of the two gets less than it was sold. **Testing**, **Ads** says what part of your readers each one really gets.
+
+Nothing changes for an email with one placement, or whose sponsors don't compete.
+
 ## 0.109.0
 
 **Setting up an email takes three steps, and the server says when it works.**

@@ -11,6 +11,7 @@ import { type ByChannel, byChannel, CHANNELS, type ChannelKey, channels, type Co
 import { countryName } from "../countries.ts";
 import { languageName } from "../languages.ts";
 import { isWide, sayNames, sitesOn } from "../reach.ts";
+import { isEmail } from "../positions.ts";
 import { placesIn, sayPlace } from "../regions.ts";
 import { isFilling, voiceOf } from "../engine.ts";
 import { factsOf, type Labeled, labelsOf } from "../labels.ts";
@@ -301,6 +302,8 @@ export function doubled(flights: Flight[], all: Records, now: number): Block[] {
 		const placement = all.placements.find((one) => one.id === flight.placement_id);
 		return placement ? rivals(flight.id, all, today(placement, all, now)) : [];
 	});
+	const inMail = flights.some((flight) => isEmail(all.placements.find((one) => one.id === flight.placement_id)?.position ?? ""));
+	const where = inMail ? (flights.length > 1 ? "a page or email" : "an email") : "a page";
 	const met = (whole: boolean): Block[] => {
 		const its = found
 			.filter((one) => one.whole === whole)
@@ -311,8 +314,8 @@ export function doubled(flights: Flight[], all: Records, now: number): Block[] {
 			{
 				type: "banner",
 				variant: "alert",
-				title: whole ? "Someone else is on the same pages" : "A competitor has the same days",
-				description: `${each.slice(0, 3).join("; ")}${each.length > 3 ? "; and more" : ""}. ${whole ? "One of the two was sold the whole page, so on" : "On"} a page with both placements only one of the two shows, so one gets less than it was sold.`,
+				title: whole ? (inMail ? "Someone else is in the same place" : "Someone else is on the same pages") : "A competitor has the same days",
+				description: `${each.slice(0, 3).join("; ")}${each.length > 3 ? "; and more" : ""}. ${whole ? `One of the two was sold it whole, so where` : "Where"} ${where} has both placements only one of the two shows, so one gets less than it was sold.`,
 			},
 		];
 	};
@@ -329,11 +332,17 @@ export function besideWhole(order: Order, all: Records): Block[] {
 	const its = all.placements.filter((one) => all.flights.some((flight) => flight.order_id === order.id && flight.placement_id === one.id));
 	const left = all.placements.filter((one) => one.enabled && !its.includes(one) && its.some((other) => other.site_id === one.site_id));
 	if (left.length === 0) return [];
+	const [mail, pages] = [left.some((one) => isEmail(one.position)), left.some((one) => !isEmail(one.position))];
+	const [what, where] = mail
+		? pages
+			? ["page and email", "wherever this order shows"]
+			: ["email", "for the readers who get this order"]
+		: ["page", "on the pages where this order shows"];
 	return [
 		{
 			type: "banner",
 			title: "It isn’t in every placement",
-			description: `It has the whole page, and no flight in ${listed(left.map((one) => one.name))}. That stays empty on the pages where this order shows.`,
+			description: `It has the whole ${what}, and no flight in ${listed(left.map((one) => one.name))}. That stays empty ${where}.`,
 		},
 	];
 }

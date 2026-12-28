@@ -4,8 +4,8 @@ Your sponsors trust you with their money and their name, so you need to know wha
 
 ## Which ad a reader gets
 
-- **Two sponsors of one category never show on a page together.** A flour mill didn't pay to stand beside another flour mill.
-- **Nobody ever shows beside an order that bought the whole page.** Who bought the page alone gets it alone.
+- **Two sponsors of one category never show on a page together, or in one email.** A flour mill didn't pay to stand beside another flour mill.
+- **Nobody ever shows beside an order that bought the whole page or email.** Who bought it alone gets it alone.
 - **A booking never gets another part than it was sold, whatever else is booked.** A sponsor who bought a quarter of the views gets a quarter, give or take what chance does.
 - **A booking for your entire network never takes a place somebody bought.** On a website you add later, it goes only where there is room.
 - **An ad in an email never changes just because a reader opens it again.** A sponsor's picture shouldn't turn into another's while the email lies in the inbox.
@@ -54,6 +54,7 @@ Your sponsors trust you with their money and their name, so you need to know wha
 <summary>The tests by name</summary>
 
 - [rivals.test.ts](../tests/rivals.test.ts): "two sponsors of one category never show on a page together, however it asks", "nobody shows beside a whole page's order, even where it has no flight or asks later".
+- [letter.test.ts](../tests/letter.test.ts): "the pictures and links of an email never give a reader two competitors, in whatever order they ask", "an order with the whole email leaves nothing for others where it shows".
 - [playground.test.ts](../tests/playground.test.ts): "whatever is booked, every reader gets an ad, and the week comes out as it was sold".
 - [settle.test.ts](../tests/settle.test.ts): "a reader always gets the same ad, and each ad its part of the readers", "when an ad comes, only as many readers as it needs get it".
 - [hidden.test.ts](../tests/hidden.test.ts): "a hidden sponsor's ad doesn't show, and the other one does", "nothing kept says who asked".

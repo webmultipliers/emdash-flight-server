@@ -10,7 +10,8 @@ import { countryOf } from "./countries.ts";
 import { booked, mailable } from "./decide.ts";
 import { formatOf } from "./formats.ts";
 import { explain, inTurn, type Reason, stepsOf, THANKS, THANKS_ID, thanks } from "./engine.ts";
-import { leadsTo, visitOf } from "./mail.ts";
+import { overall } from "./letter.ts";
+import { leadsTo, splitsOf, visitOf } from "./mail.ts";
 import { isEmail } from "./positions.ts";
 import { thanked } from "./named.ts";
 import { DEVICES, keysAt, parts, readKeys, SOURCES } from "./pages.ts";
@@ -179,6 +180,8 @@ export interface Mailed {
 		/** The part of the readers who get one of its ads, from 0 to 1. */
 		chance: number;
 		reason: Reason | Shut | null;
+		/** Whether readers who got a competitor's ad above it, or below it, don't get this one. */
+		aside: boolean;
 		state: string;
 		/** Its ads that readers get, the part of all readers each has, and where a click on it goes. */
 		ads: { creative: number; part: number; to: string }[];
@@ -187,39 +190,35 @@ export interface Mailed {
 
 /** The same for an email: who gets which picture now, why the others stay out, and where a click leads. Null when no email has a placement. */
 export async function inspectMail(db: D1Database, all: Records, values: Record<string, unknown>, now: number): Promise<Mailed | null> {
-	const its = all.placements.filter((one) => isEmail(one.position));
-	const placement = its.find((one) => one.id === Number(values.placement)) ?? its[0];
+	const mailed = all.placements.filter((one) => isEmail(one.position));
+	const placement = mailed.find((one) => one.id === Number(values.placement)) ?? mailed[0];
 	const email = all.sites.find((one) => one.id === placement?.site_id);
 	if (!placement || !email) return null;
 	const shut: Shut | undefined = !email.enabled ? "email-off" : !placement.enabled ? "placement-off" : undefined;
 	const found = shut ? null : await mailable(db, email.key, placement.key, now, new Map());
-	const visit = found && visitOf(found, now);
-	const { reasons, chances } =
-		found && visit ? explain(found.flights, found.today, visit, [], stepsOf(found.placement)) : { reasons: new Map(), chances: new Map<number, number>() };
+	const visit = found && visitOf(found, found.placement, now);
+	const splits = found && splitsOf(found, now);
+	const its = splits && (overall(splits).get(placement.id) ?? []);
+	/** Those that some readers don't get here because of what the email gives them before it. */
+	const aside = new Set((splits?.get(placement.id)?.aside?.by ?? []).flatMap(([, outs]) => outs.flatMap(([, out]) => out)));
+	const reasons: Map<number, Reason> = found && visit ? explain(found.flights, found.today, visit, [], stepsOf(found.placement)).reasons : new Map();
 	return {
 		placement: placement.id,
 		...(shut && { shut }),
-		nothing: Math.max(0, 1 - [...chances.values()].reduce((sum, one) => sum + one, 0)),
+		nothing: Math.max(0, 1 - (its ?? []).reduce((sum, one) => sum + one.part, 0)),
 		flights: all.flights
 			.filter((one) => one.placement_id === placement.id)
 			.map((one) => {
 				const reason: Reason | Shut | null = shut ?? reasons.get(one.id) ?? null;
 				const { state, problems } = standing(one, all, now);
-				const flight = found?.flights.find((each) => each.id === one.id);
-				const chance = chances.get(one.id) ?? 0;
+				const ads = (its ?? []).filter((each) => each.flight === one.id);
 				return {
 					id: one.id,
-					chance,
+					chance: ads.reduce((sum, each) => sum + each.part, 0),
 					reason,
+					aside: aside.has(one.id),
 					state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "",
-					ads:
-						found && visit && flight && chance > 0
-							? split(inTurn(flight, visit)).map(({ creative, part }) => ({
-									creative,
-									part: chance * part,
-									to: leadsTo(found, { flight: one.id, creative }, now) ?? "",
-								}))
-							: [],
+					ads: ads.map(({ creative, part }) => ({ creative, part, to: (found && leadsTo(found, { flight: one.id, creative }, now)) ?? "" })),
 				};
 			})
 			.sort((a, b) => b.chance - a.chance),

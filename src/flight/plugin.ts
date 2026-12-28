@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
 import { definePlugin } from "emdash";
 
+import { atOnce } from "./at-once.ts";
 import { accountsOf, addAccount, dropAccount, invite, inviteAddress, linkSponsor, renameAccount, setAccount, unlinkSponsor } from "./accounts.ts";
 import { alertError } from "./alerts.ts";
 import { answerAmendment, readPrice, waitingOn } from "./amend.ts";
@@ -68,7 +69,7 @@ import { toolsOff } from "./agent.ts";
 import { failed, failing } from "./failed.ts";
 import { stuck } from "./jobs.ts";
 import { canSee, fitting, jobLog, people, type Person, permit, may, reaches, setJob, whoIs, works } from "./staff.ts";
-import { firstOf, idsIn, load, isListed, search, type Want, wantOf } from "./load.ts";
+import { firstOf, idsIn, load, isListed, onlyOrder, search, type Want, wantOf } from "./load.ts";
 import { changeMany, closedTo, isChangeable, MOST, plan, type Planned, readChange, wantMany, warned } from "./many.ts";
 import { NOTES } from "./screens/activity.ts";
 import type { Many } from "./screens/many.ts";
@@ -81,6 +82,7 @@ import {
 	history,
 	lately,
 	isTable,
+	type Order,
 	Outdated,
 	Problem,
 	type Records,
@@ -98,6 +100,8 @@ import {
 	viewsOf,
 	siteOf,
 } from "./store.ts";
+import { listOf } from "./scope.ts";
+import type { Site } from "./sites.ts";
 import { addDays } from "./time.ts";
 import { todayIn } from "./today.ts";
 import { run, TOOLS } from "./tools.ts";
@@ -740,7 +744,8 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	}
 	if (view === "flights" && id === undefined) {
 		const want = wantOf({ view, given }, now);
-		return { ...want, list: { table: view, ...want.list, among: viewsOf(await load(db, { now, sites, current: true }), now) } };
+		const known = await load(db, { now, sites, current: true });
+		return { ...want, known, list: { table: view, ...want.list, among: viewsOf(known, now) } };
 	}
 	if (id === "many") return isChangeable(view) ? wantMany(db, view, idsIn(given.ids), now) : { now };
 	if (isListed(view)) return wantOf({ view, id, given }, now);
@@ -750,8 +755,11 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	if (view === "accounts") return { now, choices: ["sponsors"], ids: { sponsors: sponsor("sponsor") } };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
 	if (view === "reports") {
-		const its = await load(db, { now, sites });
-		const { from, to, sponsor: which } = readAsked(given, todayIn(its, now).any);
+		// Which day it is depends on nothing but the websites.
+		const { results } = await db
+			.prepare(`SELECT id, time_zone FROM sites ${sites ? `WHERE id IN ${listOf(sites)}` : ""} ORDER BY name`)
+			.all<Pick<Site, "id" | "time_zone">>();
+		const { from, to, sponsor: which } = readAsked(given, todayIn({ sites: results }, now).any);
 		return { now, choices: ["sponsors"], ids: { sponsors: [which] }, during: { from, to, sponsor: which } };
 	}
 	return { now };
@@ -1001,7 +1009,6 @@ export function createPlugin() {
 						all = await read(place);
 					}
 					if (all.part && isChangeable(all.part.table)) all.part.ticks = may(person, `many:${all.part.table}`);
-					if (all.part && all.part.sorts.length > 0) Object.assign(all.part, { saved: await viewsFor(db, all.part.table, who), shares: who.shares });
 					// Getting the first ad to show, and the first one sold, is an administrator's work.
 					if (person.job) Object.assign(all.has, { served: 1, sold: 1 });
 					const { template = "", ...given } = place.given ?? {};
@@ -1011,214 +1018,203 @@ export function createPlugin() {
 					if (filled) place = { ...place, given: { ...filled.given, ...given } };
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
-					const [changes, counted, pictures, ads] = await Promise.all([
-						one ? history(db, one.view, one.id) : [],
-						one?.view === "flights" ? days(db, one.id) : [],
-						(view === "creatives" || view === "sites") && id !== undefined
-							? Promise.all([images(bindings.DB), view === "creatives" ? films(bindings.DB) : []]).then((both) => both.flat())
-							: [],
-						one?.view === "flights" ? adsDid(db, "flight", one.id).all<AdDid>() : undefined,
-					]);
 					const today = todayIn(all, now).any;
 					const asking = readAsked(place.given ?? {}, today);
-					const shown = view === "reports" ? await report(db, asking, sites) : undefined;
-					const byMonth = view === "reports" ? await earned(db, asking, now, sites) : undefined;
-					// What others are paid is between them and the administrators.
-					const shared = view === "reports" && !person.job ? await sharing(db, openMonth(now), now) : undefined;
-					const kept = shared ? await bookish(db, now) : undefined;
-					const audits =
-						view === "reports"
-							? await audit(db, asking, now, sites)
-							: one?.view === "orders"
-								? await audit(db, { order: one.id }, now, sites)
-								: one?.view === "flights"
-									? await audit(db, { flight: one.id }, now, sites)
-									: undefined;
-					const mine = view === "overview" && who.id ? await waitingFor(db, who.id, sites) : undefined;
-					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
-					const tried = view === "trial" ? await trial(db, all, place.given ?? {}, now) : undefined;
-					const emails =
-						view === "requests" || view === "letters" || (view === "overview" && !person.job)
-							? { on: ctx.email !== undefined, error: await alertError(db) }
-							: undefined;
-					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
-					const said =
+					const order = one?.view === "orders" ? all.orders.find((each) => each.id === one.id) : undefined;
+					const ad = one?.view === "creatives" ? all.creatives.find((each) => each.id === one.id) : undefined;
+					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
+					const tells = person.job !== "read";
+					const administers = !person.job;
+					const reports = view === "reports";
+					const overview = view === "overview" && administers;
+					const versions = overview || view === "version";
+					// What is also used elsewhere is only read here, and its results are for both. Its sponsor's own page can answer for them.
+					const closing = typeof id === "number" ? reaches(db, person, view, id) : false;
+					const unlessClosed = async <T>(read: () => Promise<T>): Promise<T | undefined> => ((await closing) ? undefined : read());
+					// What is for whoever sells an order, as its links are.
+					const selling = <T>(read: (its: Order) => Promise<T>): Promise<T | undefined> | undefined =>
+						order && tells ? unlessClosed(() => read(order)) : undefined;
+					const source = isSource(view) ? view : undefined;
+					const auditing = reports
+						? audit(db, asking, now, sites)
+						: one?.view === "orders"
+							? audit(db, { order: one.id }, now, sites)
+							: one?.view === "flights"
+								? audit(db, { flight: one.id }, now, sites)
+								: undefined;
+					const saying =
 						one?.view === "creatives"
-							? await answersOn(db, one.id)
+							? answersOn(db, one.id)
 							: one?.view === "orders"
-								? await answersFor(
+								? answersFor(
 										db,
-										all.creatives.map((ad) => ad.id),
+										all.creatives.map((each) => each.id),
 									)
 								: undefined;
-					const looked = one?.view === "creatives" || one?.view === "requests" ? all[one.view].find((each) => each.id === one.id) : undefined;
 					// Whoever only reads doesn't make the server open anything.
-					const opening =
-						looked && person.job !== "read" && !("archived" in looked && looked.archived) && !("status" in looked && looked.status !== "new")
-							? [
-									...linksIn(looked as Ad).map((each) => each.url),
-									...(said ?? []).flatMap((each) => (each.status === "new" ? [(JSON.parse(each.ad) as Ad).url] : [])),
-								]
+					const looked = !tells
+						? undefined
+						: one?.view === "creatives" || one?.view === "requests"
+							? all[one.view].find((each) => each.id === one.id)
 							: undefined;
-					const code = one?.view === "creatives" ? await codeOf(db, all.creatives.find((each) => each.id === one.id)?.code ?? "") : undefined;
-					const versions = (view === "overview" && !person.job) || view === "version";
-					const news = versions ? await newsOf(db) : undefined;
-					const ran = versions ? await versionsRun(db) : undefined;
-					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
-					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
+					const opening = looked && !("archived" in looked && looked.archived) && !("status" in looked && looked.status !== "new") ? looked : undefined;
 					const address = one?.view === "sites" ? typed(place.given ?? {}, `tags:sites:${one.id}`, "page")?.trim() : undefined;
-					const tagged = all.sites.find((each) => address && each.id === one?.id);
-					const tags = address && tagged ? await tagsOf(address, tagged) : undefined;
-					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
-					// What is also used elsewhere is only read here, and its results are for both. Its sponsor's own page can answer for them.
-					const closed = typeof id === "number" ? await reaches(db, person, view, id) : false;
-					const links =
-						!closed && person.job !== "read" && one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
-					// Their links are for whoever sells, as an order's are. The Deals screen gets them without.
-					const proposals =
-						one && isSource(one.view) && !closed && person.job !== "read"
-							? await proposalsFrom(db, one.view, one.id)
-							: view === "deals"
-								? await proposalsOn(db, sites)
-								: undefined;
-					const teller = links && one ? await tellerOf(db, one.id) : undefined;
-					const came =
-						one?.view === "orders" || one?.view === "creatives"
-							? await outcomes(db, { [one.view === "orders" ? "order" : "creative"]: one.id, sites })
-							: view === "reports"
-								? await outcomes(db, { ...asking, sites })
-								: undefined;
-					const figures = links && one ? await figuresOf(db, { order: one.id }) : undefined;
-					const showcase = links && one ? { its: await showcaseOf(db, one.id), words: await shownFor(db, one.id, now, audits?.all) } : undefined;
-					const invoices = links && one ? await invoicesOf(db, one.id) : undefined;
-					const written = view === "reports" ? await invoicesIn(db, asking, sites) : undefined;
-					const booked = links && all.orders.find((each) => each.id === one?.id);
-					const papers = booked && {
-						...(await papersOf(db, booked.id)),
-						last: await lastParties(db, siteOf(booked, all)?.id ?? 0, booked.sponsor_id),
-					};
-					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
-					const asked = sponsor ? (await requestsOf(db, sponsor)).filter((each) => !sites || sites.includes(each.site_id)) : undefined;
-					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
+					const tagged = address ? all.sites.find((each) => each.id === one?.id) : undefined;
 					// A balance says what every site of theirs gave, so it is only for whoever works on all of them.
-					const owner = sponsor?.id ?? (one?.view === "orders" ? all.orders.find((each) => each.id === one.id)?.sponsor_id : undefined);
-					const credits = owner && !(await reaches(db, person, "sponsors", owner)) ? await creditsOf(db, owner) : undefined;
-					const amending = links && one ? await waitingOn(db, one.id, now, sites) : undefined;
-					const joining =
-						one?.view === "orders" && !sites && all.orders.some((each) => each.id === one.id && each.network) ? await joiningOf(db, one.id, now) : undefined;
-					const attempts = one?.view === "orders" ? await attemptsOf(db, one.id) : undefined;
-					const stripe = one?.view === "orders" || view === "connections" ? await payAccount(db) : undefined;
-					const did = ["placements", "packages", "sites", "overview"].includes(view)
-						? await lately(
-								db,
-								today,
-								0,
-								one?.view === "sites"
-									? all.sites.filter((each) => each.id === one.id).flatMap((each) => each.pages.map((page) => page.key))
-									: pagesFor(all.packages),
-							)
-						: undefined;
+					const owner = sponsor?.id ?? order?.sponsor_id;
+					const {
+						closed,
+						saved,
+						lately: did,
+						...parts
+					} = await atOnce({
+						closed: closing,
+						saved: all.part && all.part.sorts.length > 0 ? viewsFor(db, all.part.table, who) : undefined,
+						changes: one ? history(db, one.view, one.id) : [],
+						days: one?.view === "flights" ? days(db, one.id) : [],
+						images:
+							(view === "creatives" || view === "sites") && id !== undefined
+								? Promise.all([images(bindings.DB), view === "creatives" ? films(bindings.DB) : []]).then((both) => both.flat())
+								: [],
+						ads:
+							one?.view === "flights"
+								? adsDid(db, "flight", one.id)
+										.all<AdDid>()
+										.then(({ results }) => results)
+								: undefined,
+						report: reports ? report(db, asking, sites) : undefined,
+						earned: reports ? earned(db, asking, now, sites) : undefined,
+						// What others are paid is between them and the administrators.
+						sharing: reports && administers ? sharing(db, openMonth(now), now) : undefined,
+						books: reports && administers ? bookish(db, now) : undefined,
+						audit: auditing,
+						written: reports ? invoicesIn(db, asking, sites) : undefined,
+						waits:
+							view === "overview" && who.id
+								? waitingFor(db, who.id, sites).then(async (notes) => ({ notes, names: notes.length > 0 ? await namedIn(db, notes, now, sites) : all }))
+								: undefined,
+						tested: view === "test" ? inspect(db, all, place.given ?? {}, now) : undefined,
+						trial: view === "trial" ? trial(db, all, place.given ?? {}, now) : undefined,
+						emails:
+							view === "requests" || view === "letters" || overview ? alertError(db).then((error) => ({ on: ctx.email !== undefined, error })) : undefined,
+						said: saying,
+						followed:
+							opening &&
+							Promise.resolve(saying).then((answers = []) =>
+								followed(
+									db,
+									[
+										...linksIn(opening as Ad).map((each) => each.url),
+										...answers.flatMap((each) => (each.status === "new" ? [(JSON.parse(each.ad) as Ad).url] : [])),
+									],
+									server,
+									now,
+									fetch,
+									all.sites.map((each) => each.address),
+								),
+							),
+						code: one?.view === "creatives" ? codeOf(db, ad?.code ?? "").then((code) => code ?? undefined) : undefined,
+						preview: ad && ad.preview_ends > now ? previewToken(db, ad.id, ad.preview_ends) : undefined,
+						acts: one?.view === "creatives" ? actsIn(db, [one.id], { sites }) : undefined,
+						worn: one?.view === "creatives" ? wornOf(db, one.id, now, sites) : undefined,
+						talk: one?.view === "creatives" ? talkOn(db, [one.id]) : undefined,
+						news: versions ? newsOf(db) : undefined,
+						ran: versions ? versionsRun(db) : undefined,
+						stopped: overview ? stuck(db, now) : undefined,
+						failing: overview ? failing(db, now) : undefined,
+						toolsOff: overview ? toolsOff(db, bindings.DB) : undefined,
+						usage: overview ? usage(db, now) : undefined,
+						guide: view === "overview" ? look(db, all, place.given?.page, server) : undefined,
+						tags: address && tagged ? tagsOf(address, tagged) : undefined,
+						pick: one?.view === "placements" ? pickOf(db, one.id, now) : undefined,
+						notes: one ? atOnce({ its: notesOf(db, one.view, one.id), readers: readersOf(db, bindings.DB, one.view, one.id), me: who.id }) : undefined,
+						many:
+							place.id === "many"
+								? changed
+									? { done: changed }
+									: planning(db, place, all, now, sites).then((planned) => ({ done: undefined, planned }))
+								: undefined,
+						links: selling((its) => linksOf(db, its.id)),
+						teller: selling((its) => tellerOf(db, its.id)),
+						figures: selling((its) => figuresOf(db, { order: its.id })),
+						showcase: selling((its) =>
+							atOnce({
+								its: showcaseOf(db, its.id),
+								words: Promise.resolve(auditing).then((done) => shownFor(db, its.id, now, done && { all: onlyOrder(all, its.id), audited: done.all })),
+							}),
+						),
+						invoices: selling((its) => invoicesOf(db, its.id)),
+						papers: selling(async (its) => {
+							const [papers, last] = await Promise.all([papersOf(db, its.id), lastParties(db, siteOf(its, all)?.id ?? 0, its.sponsor_id)]);
+							return { ...papers, last };
+						}),
+						amending: selling((its) => waitingOn(db, its.id, now, sites)),
+						joining: order?.network && !sites ? joiningOf(db, order.id, now) : undefined,
+						payments: one?.view === "orders" ? payments(db, one.id) : undefined,
+						attempts: one?.view === "orders" ? attemptsOf(db, one.id) : undefined,
+						stripe: one?.view === "orders" || view === "connections" ? payAccount(db) : undefined,
+						credits: owner ? reaches(db, person, "sponsors", owner).then((elsewhere) => (elsewhere ? undefined : creditsOf(db, owner))) : undefined,
+						// Their links are for whoever sells, as an order's are. The Deals screen gets them without.
+						proposals: source && one && tells ? unlessClosed(() => proposalsFrom(db, source, one.id)) : view === "deals" ? proposalsOn(db, sites) : undefined,
+						came:
+							one?.view === "orders" || one?.view === "creatives"
+								? outcomes(db, { [one.view === "orders" ? "order" : "creative"]: one.id, sites })
+								: reports
+									? outcomes(db, { ...asking, sites })
+									: undefined,
+						asked: sponsor ? requestsOf(db, sponsor).then((some) => some.filter((each) => !sites || sites.includes(each.site_id))) : undefined,
+						own: sponsor && tells ? unlessClosed(() => ownOf(db, sponsor.id, all)) : undefined,
+						accounts: administers && (view === "accounts" || sponsor) ? accountsOf(db, now, sponsor?.id) : undefined,
+						mail:
+							one?.view === "orders" || one?.view === "flights" || one?.view === "placements"
+								? mailDid(db, one.view === "orders" ? "order" : one.view === "flights" ? "flight" : "placement", one.id)
+										.first<MailDid>()
+										.then((sent) => sent ?? undefined)
+								: undefined,
+						lately: ["placements", "packages", "sites", "overview"].includes(view)
+							? lately(
+									db,
+									today,
+									0,
+									one?.view === "sites"
+										? all.sites.filter((each) => each.id === one.id).flatMap((each) => each.pages.map((page) => page.key))
+										: pagesFor(all.packages),
+								)
+							: undefined,
+						each:
+							(view === "creatives" && !one) || sponsor
+								? eachDid(db, sponsor ? all.creatives.filter((each) => each.sponsor_id === sponsor.id).map((each) => each.id) : (all.part?.ids ?? []), sites)
+								: undefined,
+						reported:
+							view === "overview" || one?.view === "flights"
+								? reported(db, addDays(today, -REPORTED_DAYS), one?.view === "flights" ? { flight: one.id } : { sites })
+								: undefined,
+						clicked: ["orders", "creatives", "mentions"].includes(view)
+							? clicksSoFar(
+									db,
+									all.mentions.map((each) => each.id),
+								)
+							: undefined,
+						clicks: one?.view === "mentions" ? clickDays(db, one.id) : undefined,
+						staff: view === "staff" ? atOnce({ people: people(db, bindings.DB), log: jobLog(db) }) : undefined,
+						imports: view === "backup" ? importing(db, now) : undefined,
+						size: view === "backup" ? sizeOf(db, bindings.DB, bindings.MEDIA) : undefined,
+						connections: view === "connections" ? connectionsOf(db) : undefined,
+						keys: view === "connections" ? atOnce({ all: keysOf(db), made: secret, given: place.given ?? {} }) : undefined,
+					});
+					if (all.part && saved) Object.assign(all.part, { saved, shares: who.shares });
 					for (const id of did?.keys() ?? []) if (!all.placements.some((each) => each.id === id)) did?.delete(id);
-					const clicked = ["orders", "creatives", "mentions"].includes(view)
-						? await clicksSoFar(
-								db,
-								all.mentions.map((each) => each.id),
-							)
-						: undefined;
-					const clicks = one?.view === "mentions" ? await clickDays(db, one.id) : undefined;
-					const staff = view === "staff" ? { people: await people(db, bindings.DB), log: await jobLog(db) } : undefined;
 					const drawn = screen(
 						place,
 						all,
 						{
-							changes,
-							days: counted,
-							ads: ads?.results,
-							images: pictures,
-							code: code ?? undefined,
-							report: shown,
-							earned: byMonth,
-							sharing: shared,
-							books: kept,
-							audit: audits,
-							tested,
-							trial: tried,
-							preview: token,
-							news,
-							ran,
-							emails,
-							stopped: view === "overview" && !person.job ? await stuck(db, now) : undefined,
-							failing: view === "overview" && !person.job ? await failing(db, now) : undefined,
-							toolsOff: view === "overview" && !person.job ? await toolsOff(db, bindings.DB) : undefined,
-							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
-							guide,
+							...parts,
+							lately: did,
 							activity: team,
 							requests,
-							templates: templates && { list: templates, takes: person.job === undefined, ...(filled && { filled }) },
-							limited: person.job !== undefined,
-							notes: one ? { its: await notesOf(db, one.view, one.id), readers: await readersOf(db, bindings.DB, one.view, one.id), me: who.id } : undefined,
-							waits: mine && { notes: mine, names: await namedIn(db, mine, now, sites) },
-							many: place.id === "many" ? { done: changed, ...(!changed && { planned: await planning(db, place, all, now, sites) }) } : undefined,
-							asked,
-							said,
-							own: sponsor && !closed && person.job !== "read" ? await ownOf(db, sponsor.id, all) : undefined,
-							acts: one?.view === "creatives" ? await actsIn(db, [one.id], { sites }) : undefined,
-							mail:
-								one?.view === "orders" || one?.view === "flights" || one?.view === "placements"
-									? ((await mailDid(db, one.view === "orders" ? "order" : one.view === "flights" ? "flight" : "placement", one.id).first<MailDid>()) ??
-										undefined)
-									: undefined,
-							worn: one?.view === "creatives" ? await wornOf(db, one.id, now, sites) : undefined,
-							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
-							followed:
-								opening &&
-								(await followed(
-									db,
-									opening,
-									server,
-									now,
-									fetch,
-									all.sites.map((one) => one.address),
-								)),
-							pick: spot,
-							tags,
-							links,
-							teller,
-							came,
-							figures,
-							showcase,
-							proposals,
-							invoices,
-							written,
-							papers,
-							amending,
-							joining,
-							payments: paid,
-							credits,
-							attempts,
-							stripe,
-							lately: did,
-							each:
-								(view === "creatives" && !one) || sponsor
-									? await eachDid(
-											db,
-											sponsor ? all.creatives.filter((each) => each.sponsor_id === sponsor.id).map((each) => each.id) : (all.part?.ids ?? []),
-											sites,
-										)
-									: undefined,
-							reported:
-								view === "overview" || one?.view === "flights"
-									? await reported(db, addDays(today, -REPORTED_DAYS), one?.view === "flights" ? { flight: one.id } : { sites })
-									: undefined,
-							clicked,
-							clicks,
-							staff,
-							accounts: !person.job && (view === "accounts" || sponsor) ? await accountsOf(db, now, sponsor?.id) : undefined,
+							templates: templates && { list: templates, takes: administers, ...(filled && { filled }) },
+							limited: !administers,
 							invite: key && inviteAddress(server, key),
-							imports: view === "backup" ? await importing(db, now) : undefined,
-							size: view === "backup" ? await sizeOf(db, bindings.DB, bindings.MEDIA) : undefined,
-							connections: view === "connections" ? await connectionsOf(db) : undefined,
-							keys: view === "connections" ? { all: await keysOf(db), made: secret, given: place.given ?? {} } : undefined,
 						},
 						server,
 						now,

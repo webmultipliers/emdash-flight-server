@@ -23,6 +23,7 @@ Rules that break things when they aren't kept. Where one names a test, that test
 - A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
 - Nothing reads all records, and no screen a table that only grows: what was left out of the counts is read where `refused` is wanted. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.
 - A link to one record in the admin is `/_emdash/admin/plugins/flight/<page>?id=<n>`.
+- What a screen reads besides its records is a part of the `atOnce()` in `plugin.ts`, and the same goes for a sponsor's page (`standingPage()`). A part that needs another one waits for its promise, never with an `await` before the others. `tests/waits.test.ts` counts how often a screen waits.
 - Each screen has its address (`src/admin/address.ts`): the server says with each answer which screen it is (`at` in `plugin.ts`), and the browser keeps it. Something opened is a new entry in the browser's history, and what a save led to isn't. A changed form of a record asks before it is left.
 
 ## People and what they see

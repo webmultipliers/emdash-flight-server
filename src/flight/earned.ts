@@ -214,7 +214,7 @@ function known({ repriced, zone, stopped, brought, flights, mentions, ...one }: 
 export const PRICED_IN = (from: string, to: string) =>
 	`SELECT m.order_id FROM mentions m WHERE m.pays = '' AND m.price IS NOT NULL AND m.day BETWEEN ${from} AND ${to}`;
 
-interface Closed {
+export interface Closed {
 	month: string;
 	/** The newest change there was then, so that what came later is known. */
 	change: number;
@@ -243,8 +243,8 @@ async function linesIn(db: D1Database, month: string, closed: Closed, sites?: nu
 /** How many lines go into one statement. */
 const LINES = 2000;
 
-/** Write down the months that are over since the last look. The first time, every month there was. */
-export async function closeMonths(db: D1Database, now: number): Promise<void> {
+/** Write down the months that are over since the last look. The first time, every month there was. It says which one is the last. */
+export async function closeMonths(db: D1Database, now: number): Promise<Closed | null> {
 	await ready(db);
 	const open = openMonth(now);
 	const over = monthOf(addDays(`${open}-01`, -1));
@@ -277,7 +277,7 @@ export async function closeMonths(db: D1Database, now: number): Promise<void> {
 		await db.batch([...steps, db.prepare("INSERT INTO months (month, change_id, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(month, change, now)]);
 	};
 	let closed = await lastClosed(db);
-	if (closed && closed.month >= over) return;
+	if (closed && closed.month >= over) return closed;
 	// Read first: what is changed in the meantime is looked at again next time.
 	const change = await newest();
 	if (!closed) {
@@ -290,13 +290,15 @@ export async function closeMonths(db: D1Database, now: number): Promise<void> {
 		// Nothing was closed before, so each month is told as its own.
 		const lines = results.flatMap((one) => linesOf(one.id, known(one), [], over).map((line) => ({ ...line, month: line.of, why: "" })));
 		await keep(lines, over, change);
-		return;
+		return lastClosed(db);
 	}
 	while (closed.month < over) {
 		const month = nextMonth(closed.month);
 		await keep(await linesIn(db, month, closed), month, change);
 		closed = { month, change };
 	}
+	// Someone else can have closed one of them at the same moment.
+	return lastClosed(db);
 }
 
 /** One month, in one currency. */
@@ -332,9 +334,8 @@ export const earnedLines = async (...asked: Parameters<typeof everyLine>): Promi
 
 /** The same, with the lines of 0 that only what others are due is worked out from. */
 async function everyLine(db: D1Database, first: string, last: string, now: number, sites?: number[], limit = 100_000): Promise<Line[]> {
-	await closeMonths(db, now);
+	const closed = (await closeMonths(db, now)) as Closed;
 	const open = openMonth(now);
-	const closed = (await lastClosed(db)) as Closed;
 	const { results } = await db
 		.prepare(
 			`SELECT order_id, month, of_month AS "of", amount, currency, why FROM earned WHERE month BETWEEN ?1 AND ?2 ${sites ? `AND order_id IN (${within("orders", sites)})` : ""} ORDER BY month, order_id, of_month LIMIT ?3`,

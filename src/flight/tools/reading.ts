@@ -12,7 +12,7 @@ import { deals } from "../deals.ts";
 import { failing, sayFailed } from "../failed.ts";
 import { deadIn, notesOn } from "../found.ts";
 import { JOBS, stuck } from "../jobs.ts";
-import { search } from "../load.ts";
+import { onlyOrder, search } from "../load.ts";
 import { NOT_YET, SERVICES, tagOf } from "../mail.ts";
 import { needsOf } from "../needs.ts";
 import { tableOf } from "../notes.ts";
@@ -169,7 +169,7 @@ export async function besides({ db, server, now, actor }: Desk, table: Table, wh
 		const audits = (await audit(db, { order: which }, now, actor.sites)).all;
 		const shown = whole ? await showcaseOf(db, which) : null;
 		const home = homeFor(order, all, server);
-		const could = whole ? await shownFor(db, which, now, audits) : undefined;
+		const could = whole ? await shownFor(db, which, now, { all: onlyOrder(all, which), audited: audits }) : undefined;
 		return {
 			still_needs: some(needs),
 			by_day: byDay(audits),

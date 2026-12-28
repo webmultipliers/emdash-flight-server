@@ -5,6 +5,7 @@ EmDash gives sign-in, users, the media library and the frame of the admin. What 
 | What Flight relies on | Where | When it changes | Held by |
 | --- | --- | --- | --- |
 | The code of the admin's menu, changed as the server is built | `scripts/menu.mjs` | EmDash's own order comes back, with a warning in the build | `tests/menu.test.ts` |
+| How the admin loads an icon it doesn't have at hand, changed the same way | `scripts/icons.mjs` | Opening the admin loads every icon there is, with a warning in the build | `tests/menu.test.ts` |
 | The menu kept with each person (`adminLayout` of their data) | `src/menu.ts`, `src/middleware.ts` | Pages an ad server has no use for are listed again | `tests/menu.test.ts`, for Flight's side only |
 | A `</title>` in the head of the admin's page | `src/install.ts` | The admin can't be installed as an app | `tests/install.test.ts` |
 | `handleMediaDelete` and `handleMediaGet` on `locals.emdash` | `src/middleware.ts` | No picture can be deleted at all, so none is lost under an ad | `tests/emdash.test.ts` |

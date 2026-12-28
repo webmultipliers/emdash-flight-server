@@ -271,8 +271,7 @@ const pictureFits = (ad: Creative, size: string): boolean => {
 
 /** What a sponsor asked to change, on the page of their booking, and the way to ask for more. */
 export async function changeBox(db: D1Database, booked: Records, order: Order, name: string, path: string, today: string, now: number): Promise<string> {
-	const pack = await changeable(db, booked, today);
-	const asked = await amendmentsOf(db, order.id);
+	const [pack, asked] = await Promise.all([changeable(db, booked, today), amendmentsOf(db, order.id)]);
 	const sent = asked.some((one) => one.status === "pay") ? (await attemptsOf(db, order.id)).filter((one) => one.status === "sent") : [];
 	const seen = asked.filter((one) =>
 		one.status === "new" ? true : one.status === "pay" ? sent.some((each) => each.change_id === one.id) : one.answered > now - SHOWN * 86400,

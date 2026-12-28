@@ -9,6 +9,7 @@ import { cloudflareEmail } from "@emdash-cms/cloudflare/plugins/cloudflare-email
 import { defineConfig } from "astro/config";
 import emdash from "emdash/astro";
 
+import { fewIcons } from "./scripts/icons.mjs";
 import { flightFirst } from "./scripts/menu.mjs";
 import { smallerScripts } from "./scripts/smaller.mjs";
 import { adminPages } from "./src/flight/screens.ts";
@@ -71,7 +72,7 @@ export default defineConfig({
 		}),
 	],
 	vite: {
-		plugins: [smallerScripts, flightFirst],
+		plugins: [smallerScripts, flightFirst, fewIcons(adminPages().map(({ icon }) => icon))],
 		define: {
 			__FLIGHT_QUEUE__: JSON.stringify(Boolean(process.env.EMAIL_QUEUE)),
 			__FLIGHT_REPOSITORY__: JSON.stringify(repository),

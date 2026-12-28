@@ -85,9 +85,9 @@ export function writeShown(order: Order, all: Records, audited: Audited[], serve
 	};
 }
 
-/** The same, read from the database, but for an audit someone has already. One reads many rows, so it is made only for an order that is over. */
-export async function shownFor(db: D1Database, order: number, now: number, known?: Audited[]): Promise<Shown | { why: string }> {
-	const all = await loadOrder(db, order);
+/** The same, read from the database, but for what someone has already. An audit reads many rows, so it is made only for an order that is over. */
+export async function shownFor(db: D1Database, order: number, now: number, known?: { all: Records; audited: Audited[] }): Promise<Shown | { why: string }> {
+	const all = known?.all ?? (await loadOrder(db, order));
 	const [one] = all.orders;
 	if (!one) return { why: "That order is gone." };
 	const today = dayIn(now, siteOf(one, all)?.time_zone ?? "UTC");
@@ -98,7 +98,7 @@ export async function shownFor(db: D1Database, order: number, now: number, known
 		.bind(order)
 		.all<{ day: string }>();
 	const served = its.results.map((each) => each.day).filter((day) => day >= one.starts && day <= one.ends);
-	return speaking(siteOf(one, all), async () => writeShown(one, all, known ?? (await audit(db, { order }, now)).all, served, today));
+	return speaking(siteOf(one, all), async () => writeShown(one, all, known?.audited ?? (await audit(db, { order }, now)).all, served, today));
 }
 
 const noted = (db: D1Database, order: number, what: string, { name, via }: Actor, now: number) =>

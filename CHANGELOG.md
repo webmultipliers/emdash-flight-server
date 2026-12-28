@@ -16,6 +16,12 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.103.3
+
+- **The admin and the pages of your sponsors open faster.** A screen used to ask the database one question, wait, and ask the next. Now it asks together what doesn’t depend on each other. An order’s screen waits about 12 times instead of 33, the reports 10 instead of 24, the Overview 7 instead of 16, and a sponsor’s page of their booking 7 instead of 19. They look and say the same.
+- **Opening the admin downloads about a third less.** It got every icon there is, more than a thousand, to draw the ones in its menu, and now gets only those.
+- **Flights**, **Reports**, the **Overview** and an order’s screen no longer read the same records twice.
+
 ## 0.103.2
 
 - **Ads are chosen with less reading.** A flight without a last day of its own, whose order is over, cost the database six rows each time its placement was asked, and now costs two. Every flight that runs costs one less. Which ads show doesn’t change.

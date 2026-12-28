@@ -473,3 +473,35 @@ test("an email to 2,000 readers costs a request for each picture and hardly a ro
 	assert.ok(did.rows <= 200 * 3, `${did.rows} rows read for 200 clicks`);
 	console.log(`An email: ${calm.wrote} rows written and ${calm.trips} trips for 2,000 loads; ${did.wrote} rows written and ${did.rows} read for 200 clicks`);
 });
+
+test("a flight without a last day of its own costs a decision two rows once its order is over", async () => {
+	const { db: watched, did } = counting(db);
+	const site = String(await add(db, "sites", { name: "Old", key: "old", domains: "old.example", time_zone: "UTC" }));
+	const live = String(await add(db, "orders", its.orderValues));
+	const over = String(await add(db, "orders", { ...its.orderValues, starts: "2026-01-01", ends: "2026-01-31" }));
+	const reads = async (key: string, order: string, many: number, more: Values = {}) => {
+		const placement = String(await add(db, "placements", { site_id: site, name: key, key }));
+		await add(db, "flights", { ...its.flightValues, order_id: live, placement_id: placement });
+		const one = await add(db, "flights", { ...its.flightValues, starts: "2026-01-01", ends: "", order_id: order, placement_id: placement, ...more });
+		const columns = "order_id, creative_id, placement_id, tier, starts, ends";
+		const n = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${many - 1})`;
+		await db.prepare(`${n} INSERT INTO flights (${columns}) SELECT ${columns} FROM flights, n WHERE id = ?`).bind(one).run();
+		did.rows = 0;
+		const work: Promise<unknown>[] = [];
+		const answer = await decide(watched, { v: 1, site: "old", placements: [{ id: key }] }, "https://old.example", NOW, (one) => work.push(one));
+		await Promise.all(work);
+		assert.ok("token" in (answer?.placements[0] ?? {}), `${key} shows the one that runs`);
+		return did.rows;
+	};
+	await reads("warm", over, 2);
+	const [few, own, theirs, running] = [
+		await reads("few", over, 2),
+		await reads("own", over, 500, { ends: "2026-01-31" }),
+		await reads("theirs", over, 500),
+		await reads("running", live, 25),
+	];
+	const said = `${few} rows with 2 that are over, ${own} with 500 that have a last day, ${theirs} with 500 that have none, ${running} with 25 that run`;
+	assert.ok(own <= few, said);
+	assert.ok(theirs <= few + 2 * 500, said);
+	assert.ok(running <= few + 5 * 25, said);
+});

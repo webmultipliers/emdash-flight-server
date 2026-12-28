@@ -1,4 +1,4 @@
-/** Invoices and credit notes in the admin: an order's own, with the forms to write them, and all of some days on the Reports screen. */
+/** Invoices and credit notes in the admin: an order's own, with the forms to write them, and all of some days on the Finances screen. */
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 

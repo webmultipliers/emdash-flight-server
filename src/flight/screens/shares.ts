@@ -1,4 +1,4 @@
-/** Who gets a part of what orders earned, on the Reports screen, for administrators. */
+/** Who gets a part of what orders earned, on the Finances screen, for administrators. */
 
 import type { Block } from "@emdash-cms/blocks/server";
 

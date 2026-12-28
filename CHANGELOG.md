@@ -16,6 +16,30 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.105.0
+
+**The admin’s menu has one-word names and a new order.** Every address stays the same, so what you bookmarked still opens, and pages you hid or moved stay that way.
+
+- **[A new page, Finances](docs/admin.md#finances).** What orders are worth, what each month earned, your invoices, shares for other people and the files for your accounting program were tabs under **Reports**, behind the ad results. **Reports** now has the ad results only, and opens faster.
+- **Two new folders.** [**Testing**](docs/admin.md#testing) has the two pages that try something without a reader seeing it, and [**AI**](docs/admin.md#ai) has what lets an AI app in and what it asked for.
+- **Server** is now called **Admin**, and what was changed is there too.
+- These pages moved or have a shorter or clearer name:
+
+| Before | Now |
+| --- | --- |
+| Test a request | **Testing**, Ads |
+| Try a change | **Testing**, Bookings |
+| AI | **AI**, Apps |
+| AI requests | **AI**, Activity |
+| Packages, Discount codes | **Inventory**, Packages and Discounts |
+| Activity | **Admin**, History |
+| Traffic quality | **Admin**, Traffic |
+| People | **Admin**, Team |
+| Connections | **Admin**, Integrations |
+| Version | **Admin**, Updates |
+
+- People who aren’t administrators no longer have **Traffic** and the pages under **AI** in their menu, which they couldn’t open.
+
 ## 0.104.1
 
 **Traffic quality has a guide of its own.**

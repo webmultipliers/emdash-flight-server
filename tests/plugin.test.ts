@@ -40,8 +40,10 @@ const form = (answer: Answer, view: string) => flat(answer).find((one) => one.ty
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
 	const { pages } = createPlugin().admin;
-	assert.equal(pages?.length, 27);
-	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), label);
+	assert.equal(pages?.length, 28);
+	// Where one word needs its folder to be clear, the title says both.
+	const titles: Record<string, string> = { "/test": "Test ads", "/trial": "Test bookings", "/ai": "AI apps", "/asked": "AI activity" };
+	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), titles[path] ?? label);
 	assert.equal(heading(await visit("/constructor")), "Overview");
 	assert.equal(heading(await press("go:orders", { view: "nowhere" })), "Overview");
 });
@@ -423,19 +425,19 @@ test("a website's own rules are saved on its page, where a mistake keeps what wa
 			.prepare("SELECT site_id FROM traffic_rules ORDER BY site_id")
 			.all()
 			.map((one) => one.site_id);
-	assert.equal(heading(await submit("traffic:0", { hosting: "count" })), "Traffic quality");
-	assert.equal(heading(await submit(`traffic:${site}`, { hosting: "none" })), "Traffic quality on Shop");
+	assert.equal(heading(await submit("traffic:0", { hosting: "count" })), "Traffic");
+	assert.equal(heading(await submit(`traffic:${site}`, { hosting: "none" })), "Traffic on Shop");
 	assert.deepEqual(kept(), [0, site]);
 	const wrong = await submit(`traffic:${site}`, { addresses: "nowhere" });
-	assert.deepEqual([heading(wrong), wrong.toast?.type], ["Traffic quality on Shop", "error"]);
+	assert.deepEqual([heading(wrong), wrong.toast?.type], ["Traffic on Shop", "error"]);
 	assert.match(JSON.stringify(wrong), /"initial_value":"nowhere"/);
 	const all = await submit("traffic:0", { addresses: "nowhere" });
-	assert.deepEqual([heading(all), all.toast?.type], ["Traffic quality", "error"]);
+	assert.deepEqual([heading(all), all.toast?.type], ["Traffic", "error"]);
 	await press("traffic-drop", site);
 	assert.deepEqual(kept(), [0]);
 	// One that can't be done says why, on the page it was pressed on.
 	const again = await press("traffic-drop", "gone");
-	assert.deepEqual([heading(again), again.toast?.type], ["Traffic quality", "error"]);
+	assert.deepEqual([heading(again), again.toast?.type], ["Traffic", "error"]);
 	for (const action of ["take-out", "are-readers"]) {
 		const gone = await press(action, { id: 999, placement: 1 });
 		assert.deepEqual([heading(gone), gone.toast?.type], ["Reports", "error"], action);

@@ -1,4 +1,4 @@
-/** Traffic quality, the screen of what counts as a view: whose are left out, who is blocked, the limits, and what becomes of flagged ones (rules.ts). */
+/** Traffic, the screen of what counts as a view: whose are left out, who is blocked, the limits, and what becomes of flagged ones (rules.ts). */
 
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
@@ -122,7 +122,7 @@ export function traffic(id: number | undefined, all: Records, { rules, counted, 
 	if (site) {
 		const own = rules.get(site.id);
 		return [
-			{ type: "header", text: `Traffic quality on ${site.name}` },
+			{ type: "header", text: `Traffic on ${site.name}` },
 			{
 				type: "actions",
 				elements: [
@@ -191,5 +191,5 @@ export function traffic(id: number | undefined, all: Records, { rules, counted, 
 				]
 			: []),
 	];
-	return [{ type: "header", text: "Traffic quality" }, tabs(0, [{ label: "Overview", blocks: overview }], common, given, address)];
+	return [{ type: "header", text: "Traffic" }, tabs(0, [{ label: "Overview", blocks: overview }], common, given, address)];
 }

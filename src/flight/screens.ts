@@ -59,6 +59,7 @@ import { connecting } from "./screens/ai.ts";
 import { askedFor } from "./screens/asked.ts";
 import { connections, type Keys } from "./screens/connections.ts";
 import { type Traffic, traffic, NO_RULES } from "./screens/traffic.ts";
+import { finances } from "./screens/finances.ts";
 import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
@@ -109,8 +110,9 @@ export interface Details {
 	images: Image[];
 	/** On an HTML ad's screen: its code. */
 	code?: Code;
-	/** On the Reports screen. */
+	/** On the Reports and Finances screens. */
 	report?: Report;
+	/** On the Finances screen. */
 	earned?: Earned;
 	/** The same, for administrators: who gets a part of it. */
 	sharing?: Sharing;
@@ -138,9 +140,9 @@ export interface Details {
 	pick?: (Pick & { token: string }) | null;
 	/** On a site's screen: the tags of a page someone wants to look at. */
 	tags?: Tagged;
-	/** On the Overview and the Version screen: what the versions newer than this one change, the newest first. */
+	/** On the Overview and the Updates screen: what the versions newer than this one change, the newest first. */
 	news?: Notes[];
-	/** On the Overview and the Version screen: the versions this server ran, newest first. */
+	/** On the Overview and the Updates screen: the versions this server ran, newest first. */
 	ran?: Ran[];
 	/** On an order's screen: its private links. */
 	links?: Links;
@@ -154,7 +156,7 @@ export interface Details {
 	showcase?: { its: Showcase | null; words: Shown | { why: string } };
 	/** On a package's and an order's screen: the proposals made from it. On the Deals screen, all of them, without their links. */
 	proposals?: Proposal[];
-	/** On an order's screen: its invoices and credit notes. On the Reports screen: those of the days it shows. */
+	/** On an order's screen: its invoices and credit notes. On the Finances screen: those of the days it shows. */
 	invoices?: Invoice[];
 	written?: Listing;
 	/** On an order's screen: its insertion orders, and whom the last ones on its site named. */
@@ -169,7 +171,7 @@ export interface Details {
 	credits?: Credit[];
 	/** On an order's screen: the pages its sponsor opened to pay. */
 	attempts?: Attempt[];
-	/** On an order's screen and the Connections screen: the Stripe account that is connected. */
+	/** On an order's screen and the Integrations screen: the Stripe account that is connected. */
 	stripe?: PayAccount | null;
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
@@ -193,7 +195,7 @@ export interface Details {
 	followed?: Map<string, Followed>;
 	/** On a sponsor's screen: what they asked for. */
 	asked?: SponsorRequest[];
-	/** On the Activity screen. */
+	/** On the History screen. */
 	activity?: Activity;
 	/** On the screen of what AI apps asked for. */
 	requests?: AskedPage;
@@ -212,12 +214,12 @@ export interface Details {
 	accounts?: Listed[];
 	/** The link that was just made for one of them. */
 	invite?: string;
-	/** On the People screen. */
+	/** On the Team screen. */
 	staff?: Staff;
-	/** On the Connections screen. */
+	/** On the Integrations screen. */
 	connections?: Connection[];
 	keys?: Keys;
-	/** On Traffic quality. */
+	/** On the Traffic screen. */
 	traffic?: Traffic;
 	/** On the Backup screen: a file from another ad server, and what came from earlier ones. */
 	imports?: Importing;
@@ -268,19 +270,8 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (view === "templates") return templates(id, all, details.templates ?? { list: [] }, given, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);
-	if (view === "reports")
-		return details.report
-			? reports(
-					all,
-					details.report,
-					details.audit,
-					server,
-					details.earned,
-					details.written,
-					details.sharing && { ...details.sharing, given, books: details.books },
-					details.came,
-				)
-			: [];
+	if (view === "reports") return details.report ? reports(all, details.report, details.audit, server, details.came) : [];
+	if (view === "finances") return details.report ? finances(all, details.report, details, given, server) : [];
 	if (id === "new") {
 		return [
 			{ type: "header", text: `New ${ONE[view]}` },

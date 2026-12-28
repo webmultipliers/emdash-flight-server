@@ -11,7 +11,7 @@ const share = (part: number | null): string => (part === null ? "" : `${Math.rou
 const most = (part: number | null, one: Part): string => (part === null ? "Not there" : one.aimed ? `${share(part)} at most` : share(part));
 
 export function trying(all: Records, tried: Trial | null | undefined, today: string): Block[] {
-	const title: Block = { type: "header", text: "Try a change" };
+	const title: Block = { type: "header", text: "Test bookings" };
 	if (!tried)
 		return [
 			title,

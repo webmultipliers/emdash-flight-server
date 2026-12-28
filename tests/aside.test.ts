@@ -235,7 +235,7 @@ test("the screens and the tools say it, and what can't be is refused", async () 
 	const { db, order: id, post, set, read } = await swap();
 	const { all } = await read();
 	const shown = await report(db, YEAR);
-	const drawn = JSON.stringify(screen({ view: "reports" }, all, { changes: [], days: [], report: shown } as never, "https://ads.example", NOW));
+	const drawn = JSON.stringify(screen({ view: "finances" }, all, { changes: [], days: [], report: shown } as never, "https://ads.example", NOW));
 	assert.ok(drawn.includes("Two mentions") && drawn.includes("$400.00"));
 	await assert.rejects(set({ [`mention-${post}-pays`]: "beer" }), /paid, a trade or free/);
 	await assert.rejects(set({ trade_value: "lots" }), /as a number/);

@@ -600,7 +600,7 @@ export async function api(request: Request, path: string, { db, library, bucket,
 		if (await sender()) return refuse(429, "Too many calls. Try again in a minute.", { "Retry-After": "60" });
 		const [, sent = ""] = /^Bearer\s+(\S+)$/i.exec(request.headers.get("Authorization") ?? "") ?? [];
 		const wrong = () =>
-			refuse(401, "Send a key that works in the Authorization header, as Bearer and the key. An administrator makes one under Connections.", {
+			refuse(401, "Send a key that works in the Authorization header, as Bearer and the key. An administrator makes one under Integrations.", {
 				"WWW-Authenticate": "Bearer",
 			});
 		if (!sent.startsWith(PREFIX) || sent.length > 100) return wrong();
@@ -617,7 +617,7 @@ export async function api(request: Request, path: string, { db, library, bucket,
 		if (request.method !== (reading ? "GET" : "POST")) return refuse(405, `Use ${reading ? "GET" : "POST"}.`, { Allow: reading ? "GET" : "POST" });
 		if (path === "") return say(200, greeting(key, await server()));
 		if (path === "openapi.json") return say(200, await described(db, key, sites, await server()));
-		if (!has(key, path)) return refuse(403, "This key doesn’t include that. An administrator can change what it may do under Connections.");
+		if (!has(key, path)) return refuse(403, "This key doesn’t include that. An administrator can change what it may do under Integrations.");
 
 		const bytes = await body();
 		if (!bytes) return refuse(413, `Send at most ${MOST_SENT.toLocaleString("en-US")} bytes.`);

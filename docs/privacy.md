@@ -107,7 +107,7 @@ Most of it stays until you delete it, or press **Remove personal details** on th
 | Credit: how much, when, and why in words the sponsor reads | You | As long as the sponsor. Write nothing personal in the reason |
 | Their business and address for invoices | You | You press **Remove personal details** |
 | Invoices and credit notes: the number, both businesses, what was billed and your note | You | As long as the order. **Remove personal details** leaves only the sponsor's name of who it was for, and clears the notes. If your law asks you to keep invoices as they were sent, save them first |
-| The name of someone who gets a share of what you earn, and how much | You | You press **Remove a name** under Reports, Shares. The amounts stay under a number |
+| The name of someone who gets a share of what you earn, and how much | You | You press **Remove a name** under Finances, Shares. The amounts stay under a number |
 
 </details>
 
@@ -115,7 +115,7 @@ Most of it stays until you delete it, or press **Remove personal details** on th
 
 Someone who signs in to an account gets one cookie, `__Host-flight_account`, which keeps them signed in for up to 30 days. It is used for nothing else, and is never set for your readers.
 
-A tool you connect under **Connections** can get orders, payments, credit, invoices and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
+A tool you connect under **Integrations** can get orders, payments, credit, invoices and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
 
 A [program with a key](api.md) reads and changes what you chose for it. It gets contact details, what sponsors wrote and their private links only if you turned that on for its key. The server keeps when each key was last used and how often that day, and nothing about who sent the call.
 
@@ -131,7 +131,7 @@ The server never sees a card or bank detail. If you connect Stripe, a sponsor wh
 
 ## The people who run it
 
-The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Server**, **People**, **Open Users**. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone. So are the views they saved for themselves, which hold the words they searched for.
+The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Admin**, **Team**, **Open Users**. What someone can do in Flight is kept under **Team**, until you set it to Nothing or the server is gone. So are the views they saved for themselves, which hold the words they searched for.
 
 What an [AI app](ai.md) asks for is kept for 180 days, for administrators to check: the tool and what was sent to it, who had the app connected, the name the app gave itself, the IP address it came from, when, and what came of it. Contact details, letters, contracts, notes, files and secrets are left out, and so is any email address in what is kept. The names of sponsors aren't. **Remove personal details** takes out what was sent wherever it names that sponsor, unless the name has only one or two letters. None of it is in a backup. EmDash also has its own log of calls to Flight's tools, with the person and the IP address, and never deletes from it.
 

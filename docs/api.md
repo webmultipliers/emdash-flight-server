@@ -6,7 +6,7 @@ For a tool that only listens or reads files, such as a spreadsheet, [Connections
 
 ## Make a key
 
-An administrator opens **Server**, **Connections**, **Let a program work here**, and chooses:
+An administrator opens **Admin**, **Integrations**, **Let a program work here**, and chooses:
 
 - **What it may do.** Give it the least that does the job.
 

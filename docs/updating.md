@@ -2,18 +2,18 @@
 
 Flight runs the version you chose until you choose another. Updating takes a few presses, and you can go back.
 
-In the admin, **Server**, **Version** shows what your server runs, what is newer and what that changes. You can press a button there, [merge a pull request](#getting-an-update-as-a-pull-request) on GitHub, or let updates [install by themselves](#by-itself). Each way does the same:
+In the admin, **Admin**, **Updates** shows what your server runs, what is newer and what that changes. You can press a button there, [merge a pull request](#getting-an-update-as-a-pull-request) on GitHub, or let updates [install by themselves](#by-itself). Each way does the same:
 
 1. Your repository merges the new version with any changes you made yourself, and runs the checks. If they fail, your server stays as it is.
 2. Cloudflare deploys it, and the databases bring themselves up to date.
 
-If an AI app works with your server and [what changed](../CHANGELOG.md) says that its tools did, switch **Agent access** for Flight off and on again, under **Server**, **AI**, **Turn the tools on**. Do it once the new version runs.
+If an AI app works with your server and [what changed](../CHANGELOG.md) says that its tools did, switch **Agent access** for Flight off and on again, under **AI**, **Apps**, **Turn the tools on**. Do it once the new version runs.
 
 ## Choosing a version
 
-1. Open **Server**, **Version** and press **Update to**, **Go back to** or **Stay on this version**.
+1. Open **Admin**, **Updates** and press **Update to**, **Go back to** or **Stay on this version**.
 2. GitHub opens an issue that is filled in. Press **Create** to confirm. Leave its title as it is: it says what to do.
-3. Wait a few minutes. The issue says how it went, and the Version screen then says the new version.
+3. Wait a few minutes. The issue says how it went, and the Updates screen then says the new version.
 
 Only people who can change your repository are listened to. In a public repository anyone can open such an issue, and theirs does nothing.
 
@@ -45,13 +45,13 @@ To look right away, open **Actions**, **Update**, and press **Run workflow**.
 
 **If nothing comes**, check that the workflow is on under Actions. GitHub turns off daily workflows in a public repository after 60 days without activity. If your copy has no Update workflow, copy the files in [`.github/workflows`](https://github.com/webmultipliers/emdash-flight-server/tree/main/.github/workflows) into it.
 
-If you closed an update without merging, you aren't asked about that version again. The next version includes it, and the Version screen still has it.
+If you closed an update without merging, you aren't asked about that version again. The next version includes it, and the Updates screen still has it.
 
 A version that was withdrawn is never offered. If it was offered before that, the pull request is closed and says so.
 
 ## By itself
 
-Turn it on once: in the admin, open **Server**, **Version**, press **Install by itself**, and create the issue that opens. The choice is kept in `updates.json` in your repository. `{ "automatic": true }` installs by itself, and `"stay": true` stays on the version you have. You can change the file yourself too.
+Turn it on once: in the admin, open **Admin**, **Updates**, press **Install by itself**, and create the issue that opens. The choice is kept in `updates.json` in your repository. `{ "automatic": true }` installs by itself, and `"stay": true` stays on the version you have. You can change the file yourself too.
 
 A release then goes like this:
 
@@ -108,13 +108,13 @@ This makes a branch with the newest version and your changes, and leaves the res
 
 An update never removes stored data, so an earlier version still runs with it. Going back changes the software only: sponsors, orders and counts stay as they are, and what an older version doesn't know waits until you update again. An ad of a kind it doesn't know doesn't show there. Some things don't wait: a limit it doesn't know is no limit there, and it sends and shows sponsors what it did then. The changelog says so under **Going back**, for each version you would leave.
 
-On the **Version** screen, press **Go back to** beside a version. It says first when that version has a security problem, or lacks something you may use. Switch **Agent access** off and on again afterwards, if an AI app works with your server.
+On the **Updates** screen, press **Go back to** beside a version. It says first when that version has a security problem, or lacks something you may use. Switch **Agent access** off and on again afterwards, if an AI app works with your server.
 
 The oldest version the buttons go back to is 0.92.0, or a later one if a release says so. Older ones do harm with today's records: they show a political ad without its label, show an ad for readers of one language to everyone, and can count an ad twice. A version that was withdrawn can't be chosen.
 
 ### By hand
 
-When the admin doesn't open, or for an older version: in Cloudflare, open the Worker, then Deployments, and roll back to the deployment before the update. That takes a minute. Then revert the merge in GitHub, or the next deploy brings it back. A version you reverted isn't offered or installed again, whether a pull request or the Version screen brought it, and neither is one before it. The next one is.
+When the admin doesn't open, or for an older version: in Cloudflare, open the Worker, then Deployments, and roll back to the deployment before the update. That takes a minute. Then revert the merge in GitHub, or the next deploy brings it back. A version you reverted isn't offered or installed again, whether a pull request or the Updates screen brought it, and neither is one before it. The next one is.
 
 If only the admin doesn't open, you can also open an issue in your repository yourself, with the title `Flight: run version 0.95.0` and the version you want.
 
@@ -128,7 +128,7 @@ A [backup](backup.md) you downloaded makes a new server. For the one you have, C
 pnpm exec cf d1 time-travel restore <database-id> --timestamp "2027-01-31T09:00:00Z"
 ```
 
-The moment before each of the last updates is in the admin under **Server**, **Version**. This replaces everything recorded since, impressions and clicks included, so use it only when the data itself is wrong. It answers with a bookmark that undoes it. The IDs are in Cloudflare under D1: the one ending in `flight-db` has your sponsors, orders and counts, and the other has users and the media library's list.
+The moment before each of the last updates is in the admin under **Admin**, **Updates**. This replaces everything recorded since, impressions and clicks included, so use it only when the data itself is wrong. It answers with a bookmark that undoes it. The IDs are in Cloudflare under D1: the one ending in `flight-db` has your sponsors, orders and counts, and the other has users and the media library's list.
 
 ## Changing your copy
 

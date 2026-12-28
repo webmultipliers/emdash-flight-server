@@ -1,5 +1,5 @@
 /**
- * Test a request: what one placement would show on one page, and why each of
+ * The ad inspector: what one placement would show on one page, and why each of
  * its flights is in or out. It runs the rules a real request runs, and counts
  * nothing.
  */

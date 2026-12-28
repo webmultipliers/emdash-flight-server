@@ -428,7 +428,7 @@ test("the server describes its own calls, for the key that asks", async () => {
 	assert.ok(!JSON.stringify(save.requestBody).includes('"sites"'));
 });
 
-test("an administrator makes a key on the Connections screen, and nobody else does", async () => {
+test("an administrator makes a key on the Integrations screen, and nobody else does", async () => {
 	const { ada, sam, job, db, site } = await served();
 	const form = { name: "Booking form", may: "draft", all: false, sites: [String(site)], people: false, most: 500 };
 	const made = JSON.stringify(await ada.submit("api:new", form));

@@ -13,7 +13,7 @@ An **order**, below, is what you and a sponsor agreed.
 
 ## Connect your account
 
-1. You need a Stripe account that can take payments. In the admin, open **Server**, **Connections**, and open **Connect your Stripe account**.
+1. You need a Stripe account that can take payments. In the admin, open **Admin**, **Integrations**, and open **Connect your Stripe account**.
 2. Press **Make the key in Stripe**. It opens your API keys there. Press **Create secret key** and choose **custom permissions**, not full access. Set these, and leave the others at **None**:
 
    | Permission | What it is for |
@@ -107,7 +107,7 @@ A sponsor can pay for the ad and give you something else for the post, in one or
 
 - The order owes only its price. Invoices list only what is paid, and credit, months, effective rates and [shares for other people](accounting.md#shares-for-other-people) go by it too.
 - The page of the booking says which part is for a trade or free. A proposal and an insertion order also say what you get in return. The sponsor never reads the values.
-- **Reports**, **Money** has the order under cash and under trades, with the part of each. Without a value for each traded line, it says that none was stated.
+- **Finances**, **Orders** has the order under cash and under trades, with the part of each. Without a value for each traded line, it says that none was stated.
 - When a sponsor asks for [more of the views](bookings.md#changes-while-an-ad-runs) of an ad that is traded, it always waits for you.
 - For an order where nothing is paid, choose the kind **Comp or barter** instead. [Give an ad away or trade it](selling.md#give-an-ad-away-or-trade-it) has the steps.
 
@@ -142,7 +142,7 @@ Credit is also given by itself, when a sponsor [gives up a part of the views](bo
 
 ## What you earned in each month
 
-A sponsor who pays $300 in March for ads until May hasn't earned you $300 in March. Under **Reports**, **Earned by month** shows twelve months, up to the last day you chose.
+A sponsor who pays $300 in March for ads until May hasn't earned you $300 in March. Under **Finances**, **Earned by month** shows twelve months, up to the last day you chose.
 
 - **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post or an episode is earned on its day. The parts of an order add up to its price.
 - **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
@@ -151,7 +151,7 @@ A sponsor who pays $300 in March for ads until May hasn't earned you $300 in Mar
 
 - A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
 - An order that was cancelled earned the days before that, but never more than what came in for it, credit included. It asks its sponsor for nothing more. When you agreed that they still pay for some days, record that payment on the order, and it is earned. What you give back isn't. An order you marked as paid by hand counts as paid in full.
-- An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.
+- An order that never ends, or has no price, isn't in it. Trades and free ads are under **Orders**. An order from an [import](importing.md) counts from the month you imported it.
 - The months before you updated to 0.53.0 were closed that day, as the orders were then. A payment you record later for an earlier day changes the money of that month, not what was earned.
 
 </details>
@@ -160,7 +160,7 @@ A sponsor who pays $300 in March for ads until May hasn't earned you $300 in Mar
 
 ## When something is wrong
 
-- **Sponsors can't pay right now** on the Connections screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days. If it was longer, you get an email with the days to compare yourself.
+- **Sponsors can't pay right now** on the Integrations screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days. If it was longer, you get an email with the days to compare yourself.
 - **Stripe can't take this amount** on an order: it has a least amount for each currency, and takes whole tens of the smallest unit in a few, such as Kuwaiti dinars.
 - **Write down a payment from Stripe yourself** in an email means that one payment, refund or dispute couldn't be put on its order for a day. It says what Stripe calls it. Every other one goes on as always.
 

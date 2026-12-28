@@ -279,12 +279,7 @@ export async function saveRules(db: D1Database, site: number, values: Values, ac
 		db.prepare("INSERT INTO traffic_rules (site_id, rules) VALUES (?, ?) ON CONFLICT DO UPDATE SET rules = excluded.rules").bind(site, JSON.stringify(rules)),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'server', 0, ?)")
-			.bind(
-				now,
-				actor.name,
-				actor.via,
-				`Traffic quality on ${name} changed${names.length > 0 ? `. ${said(rules, names)}` : ". It has rules of its own from now on"}`,
-			),
+			.bind(now, actor.name, actor.via, `Traffic rules on ${name} changed${names.length > 0 ? `. ${said(rules, names)}` : ". It has its own from now on"}`),
 	]);
 	return "Saved. It holds within a minute.";
 }
@@ -298,9 +293,9 @@ export async function dropRules(db: D1Database, site: number, actor: Actor, now:
 		db.prepare("DELETE FROM traffic_rules WHERE site_id = ?").bind(site),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'server', 0, ? WHERE changes() > 0")
-			.bind(now, actor.name, actor.via, `Traffic quality on ${name} goes by the common rules again`),
+			.bind(now, actor.name, actor.via, `Traffic rules on ${name} go by the common rules again`),
 	]);
-	return `${name} goes by the same rules as every website.`;
+	return `${name} go by the same rules as every website.`;
 }
 
 /** What was left out in the last days of each reason, for the page the rules are on. */

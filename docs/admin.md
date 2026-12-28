@@ -38,8 +38,6 @@ Everything between a first word and a paid booking.
 - **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Accounts**: one [sign-in](bookings.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
-- **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once, and be [on several websites or the entire network](network.md#sell-a-package-for-several-websites).
-- **Discount codes**: [words that take something off a price](selling.md#give-someone-a-discount-code), for a partner or a season.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
 - **Templates**: what the next package, ad, terms or email can [start from](#templates).
 
@@ -53,24 +51,37 @@ What was agreed, and what readers see because of it.
   - It has [two private links](bookings.md#two-private-links) for its sponsor: the booking, and only its results.
 - **Flights**: what runs where. A flight has a share of the views, or splits what others leave. It can be [for some pages, readers and hours only](implementation.md#who-a-flight-can-be-for).
 - **Creatives**: the ads themselves. The media library, with the pictures they use, opens from here.
-- **Test a request**: ask as a page would, and see why each flight wins or loses, and which step fills a place nobody bought.
-- **Try a change**: see how a day that is over would have been split [with another booking or share](selling.md#try-a-change-before-you-sell-it).
+
+### Testing
+
+Try something without a reader seeing it. Nothing here is counted or changed.
+
+- **Ads**: ask as a page would, and see why each flight wins or loses, and which step fills a place nobody bought.
+- **Bookings**: see how a day that is over would have been split [with another booking or share](selling.md#try-a-change-before-you-sell-it).
 
 ### Inventory
 
-What you have to sell: your websites and the places on them.
+What you have to sell: your websites, the places on them, and what they cost.
 
 - **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
 - **Placements**: where ads can go, which kinds each takes, [what shows when nobody bought it](selling.md#when-nobody-bought-a-place), how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
 - **Availability**: a calendar of what is sold, on hold and free in each placement, by month or quarter, and what ends before then. [How to read it](selling.md#what-is-free).
+- **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once, and be [on several websites or the entire network](network.md#sell-a-package-for-several-websites).
+- **Discounts**: [words that take something off a price](selling.md#give-someone-a-discount-code), for a partner or a season.
 
 ### Reports
 
-How it went, for you, your sponsors and your bookkeeper: what became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too. **Flagged views** lists those that [don't look like your readers](traffic.md#what-looks-odd-is-flagged), with buttons to take them out of the counts or keep them.
+How it went, for you and your sponsors: what became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), and a file for each sponsor. **Flagged views** lists those that [don't look like your readers](traffic.md#what-looks-odd-is-flagged), with buttons to take them out of the counts or keep them.
 
-### Activity
+### Finances
 
-What everyone changed, the newest first. [What it shows, and notes to colleagues](#who-did-what-and-notes-to-a-colleague).
+Your money, for the days and the sponsor you choose, for you and your bookkeeper. Each part has a tab:
+
+- **Orders**: what the orders on those days are worth, with [trades and what you gave free](selling.md#give-an-ad-away-or-trade-it) apart from money.
+- **Earned by month**: [what each month earned](payments.md#what-you-earned-in-each-month), beside the money that came in.
+- **Invoices**: [those you wrote](accounting.md#invoices) on these days.
+- **Shares**: [what other people are due](accounting.md#shares-for-other-people). Only administrators see this.
+- **Accounting**: [files for QuickBooks Online or Xero](accounting.md#files-for-quickbooks-online-and-xero), for each month that is over. Only administrators see this, and only while **Every sponsor** is chosen.
 
 ### A record's screen
 
@@ -79,17 +90,23 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 - **Settings** has the form. The parts few people need are closed, and each says what is set in it. What you type stays while you look at another tab, and is saved when you press **Save**.
 - **Notes and changes** has [notes to colleagues](#who-did-what-and-notes-to-a-colleague), who changed what, and the buttons that archive or delete it.
 
-### Server
+### AI
 
-How the server itself is set up. Only administrators see this.
+Work with your own AI app. Only administrators see this.
 
-- **People**: who else can sign in, and what each can do.
-- **Traffic quality**: [whose views count](traffic.md), whom to block, the limits you set, and what becomes of flagged views.
-- **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
-- **AI**: how to let [an AI app](ai.md) run the ad server with you.
-- **AI requests**: [everything an AI app asked for](ai.md#how-it-stays-yours), also what it only read, and what came of it.
+- **Apps**: how to let [an AI app](ai.md) run the ad server with you.
+- **Activity**: [everything an AI app asked for](ai.md#how-it-stays-yours), also what it only read, and what came of it.
+
+### Admin
+
+Who works here and how the server is set up. Only administrators see this, except for **History**, which is for everyone with a job.
+
+- **Team**: who else can sign in, and what each can do.
+- **History**: what everyone changed, the newest first. [What it shows, and notes to colleagues](#who-did-what-and-notes-to-a-colleague).
+- **Traffic**: [whose views count](traffic.md), whom to block, the limits you set, and what becomes of flagged views.
+- **Integrations**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
 - **Backup**: [everything in one file](backup.md), [bookings from a spreadsheet or another ad server](importing.md), and a file for leaving to Revive.
-- **Version**: [which version your server runs](updating.md), with buttons to update, go back or stay.
+- **Updates**: [which version your server runs](updating.md), with buttons to update, go back or stay.
 
 **Settings**, at the end, are EmDash's own, such as the email test and how you sign in. The pencil below the menu hides pages you don't use and changes their order.
 
@@ -119,11 +136,11 @@ On the Overview, open **Book it all in one form**. Write the ad, tick its placem
 
 ### If it doesn't show
 
-Open the flight: it says what it does and what is in its way. **Test a request**, under **Delivery**, says for one page why each flight wins or loses. [When a slot stays empty](implementation.md#when-a-slot-stays-empty) has the reasons that are on the website.
+Open the flight: it says what it does and what is in its way. **Testing**, **Ads** says for one page why each flight wins or loses. [When a slot stays empty](implementation.md#when-a-slot-stays-empty) has the reasons that are on the website.
 
 ## Lists
 
-Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 25, and **Activity** in pages of 50. A link you send to someone has a button beside it that copies it. What is over can be archived: it leaves the lists, and still counts in reports.
+Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 25, and **History** in pages of 50. A link you send to someone has a button beside it that copies it. What is over can be archived: it leaves the lists, and still counts in reports.
 
 **Views** keeps a long list the way you use it. Search, choose a tab and a site, sort it and pick its columns, then press **Views**, **Save this view** and name it, such as "Ends this month". It is yours alone unless you turn on **For everyone here**. Only an administrator deletes one that is for everyone. A view keeps no records: it shows what fits when you open it.
 
@@ -151,7 +168,7 @@ A list then has a choice of tags beside its sites, and **Columns** offers **Tags
 
 ## Who did what, and notes to a colleague
 
-**Activity** lists every change to a record: who made it, when, and what it was before and after. Choose a person or a kind of record to see only those, and open a record from its line. What an AI app changed says **through MCP**, and **Server**, **AI requests** has what it asked for. Someone who works on some of your sites sees the changes on those. Only administrators see who was given which job.
+**Admin**, **History** lists every change to a record: who made it, when, and what it was before and after. Choose a person or a kind of record to see only those, and open a record from its line. What an AI app changed says **through MCP**, and **AI**, **Activity** has what it asked for. Someone who works on some of your sites sees the changes on those. Only administrators see who was given which job.
 
 Every record has **Notes** under **Notes and changes**. Write what a colleague should know, such as "Ada promised them the second week". Notes stay until someone deletes them, and no sponsor sees them.
 
@@ -207,10 +224,10 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 | Sell and book | Also requests, prospects, sponsors, creatives, orders, flights, payments and emails |
 | Sell, book and manage placements | Also placements, packages and discount codes |
 
-1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
-2. Back under **People**, choose their job and their sites.
+1. Open **Admin**, **Team** and press **Open Users**. Invite them there as a Contributor.
+2. Back under **Team**, choose their job and their sites.
 
-Until you choose a job, they see nothing. They never see anything of a site they don't work on. An order that is on other sites too can only be changed by someone who works on all of them. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, AI apps' access and People stay with administrators.
+Until you choose a job, they see nothing. They never see anything of a site they don't work on. An order that is on other sites too can only be changed by someone who works on all of them. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, AI apps' access and the team stay with administrators.
 
 ## What next
 

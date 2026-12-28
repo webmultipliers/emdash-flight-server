@@ -54,8 +54,8 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/topics.ts`        | The tags a page has for search engines, as topics, as the script reads them too. Pure          |
 | `src/flight/languages.ts`     | The languages of pages, as they are typed. Pure                                                 |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
-| `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
-| `src/flight/trial.ts`         | Try a change: how a day that is over would have been split with another booking or share, by asking the audit twice. It only reads |
+| `src/flight/inspect.ts`       | A test of a request: why each flight wins or loses, by the rules a real one runs                     |
+| `src/flight/trial.ts`         | A test of a booking: how a day that is over would have been split with another booking or share, by asking the audit twice. It only reads |
 | `src/flight/drawn.ts`         | What was decided for a flight with a goal and isn't served yet, for some minutes, so that a rush doesn't pass the goal |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
 | `src/flight/crowd.ts`         | Whether an hour of a placement looks like its own readers, by where they came from and what they did. Pure |
@@ -190,9 +190,9 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/snippet.ts`       | A site’s script and slots, as they are copied                                                   |
 | `src/flight/library.ts`       | The media library's pictures that ads can use, and which ads use one                             |
 | `src/flight/repairs.ts`       | What old records need before this version reads them right, tried until it is done                |
-| `src/flight/updates.ts`       | Which version this is, the daily look for a newer one, how far back a server can go (`BACK_TO`), and what the Version screen can ask for |
+| `src/flight/updates.ts`       | Which version this is, the daily look for a newer one, how far back a server can go (`BACK_TO`), and what the Updates screen can ask for |
 | `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request, or by itself (`docs/updating.md`) |
-| `scripts/version.mjs`         | Does what the Version screen asks for, from an issue in the copy's repository: a version, newer or older, or what happens with new ones |
+| `scripts/version.mjs`         | Does what the Updates screen asks for, from an issue in the copy's repository: a version, newer or older, or what happens with new ones |
 | `updates.json`                | Whether a copy installs updates by itself: `automatic`, off here and always. With an `address` in it, the daily run also asks the server there how it is (`lookIn()` in `scripts/update.mjs`). A copy that stays on its version has `"stay": true` in it too |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
 | `scripts/smaller.mjs`         | Takes those out when the server is built, and puts out those that are the same everywhere as files. The tests run what it makes |

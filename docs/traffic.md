@@ -2,7 +2,7 @@
 
 A sponsor pays for readers, and not everything that loads your page is one. Flight tells people from programs, leaves out what it knows isn't a reader, and shows you what looks odd, so that both of you can trust the numbers. You decide about the rest.
 
-It works from the first day without any setting. The choices are in the admin under **Server**, **Traffic quality**.
+It works from the first day without any setting. The choices are in the admin under **Admin**, **Traffic**.
 
 ## What never counts
 
@@ -47,7 +47,7 @@ An hour with [far more requests than usual](emails.md#when-traffic-jumps) gets y
 
 What you choose holds for every website. With several, the **Overview** tab lists them: open one to give it rules of its own. A change goes for new views, within a minute, and what was counted stays as it is.
 
-![The tab Block and allow of Traffic quality, with fields for blocked addresses, networks, countries and browsers, and for networks that always count](traffic/traffic-page.png)
+![The tab Block and allow of the page Traffic, with fields for blocked addresses, networks, countries and browsers, and for networks that always count](traffic/traffic-page.png)
 
 | Tab | What you choose |
 | --- | --- |

@@ -219,7 +219,7 @@ export const sinceRestored = (db: D1Database, made: number, now: number): D1Prep
 		db,
 		{
 			subject: "Look at your payments in Stripe since the backup",
-			text: `This server was made from a backup of ${sayMoment(made)}. What sponsors paid in Stripe since then can be missing on their orders. Connect Stripe again under Connections, so that refunds and disputes are found. Then compare the payments from that moment on in Stripe, and record what is missing on the order’s screen.`,
+			text: `This server was made from a backup of ${sayMoment(made)}. What sponsors paid in Stripe since then can be missing on their orders. Connect Stripe again under Integrations, so that refunds and disputes are found. Then compare the payments from that moment on in Stripe, and record what is missing on the order’s screen.`,
 		},
 		now,
 	),
@@ -333,7 +333,7 @@ async function failed(db: D1Database, account: Kept, error: Refused, now: number
 			db,
 			{
 				subject: "Sponsors can’t pay through Stripe right now",
-				text: `${error.message}\n\nYour ads go on as they are. Look under Connections in the admin. Payments made in the meantime are found once it works again.`,
+				text: `${error.message}\n\nYour ads go on as they are. Look under Integrations in the admin. Payments made in the meantime are found once it works again.`,
 			},
 			now,
 		),

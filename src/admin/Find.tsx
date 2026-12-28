@@ -93,7 +93,10 @@ export function Find({ blocks, send }: { blocks: Block[]; send: Send }) {
 
 	const asked = words.trim();
 	const current = found.words === asked;
-	const does = can.filter((one) => one.label.toLowerCase().includes(asked.toLowerCase()));
+	// A page is found by its folder too: “AI” has Apps and Activity.
+	const does = can.filter((one) =>
+		(one.about === "Do" || one.about === "Page" ? one.label : `${one.about} ${one.label}`).toLowerCase().includes(asked.toLowerCase()),
+	);
 	const groups: Group[] = [
 		{ label: "Records", items: asked === "" ? [] : found.records },
 		{ label: "Do", items: does.filter((one) => one.about === "Do").slice(0, asked === "" ? 4 : 9) },

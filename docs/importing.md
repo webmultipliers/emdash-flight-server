@@ -4,7 +4,7 @@ You don't have to type in again what you already sold. Flight takes your booking
 
 Everything comes as a draft. Nothing goes live until you open an order and set it to **Authorized**, and nobody is emailed about it.
 
-An administrator does this in the admin, under **Server**, **Backup**, with **Choose a file**. The same screen lets you [leave for Revive](#leaving-for-revive-adserver).
+An administrator does this in the admin, under **Admin**, **Backup**, with **Choose a file**. The same screen lets you [leave for Revive](#leaving-for-revive-adserver).
 
 ## From a spreadsheet
 
@@ -129,7 +129,7 @@ Then put this server's script on your website, as in [From nothing to a sold ad]
 
 ## Leaving for Revive Adserver
 
-If you want to stop using this server, your sites, placements, sponsors, ads and orders can go to Revive. Under **Server**, **Backup**, press **See what would go**. The page lists what Revive can't hold or holds in another way. Nothing changes here.
+If you want to stop using this server, your sites, placements, sponsors, ads and orders can go to Revive. Under **Admin**, **Backup**, press **See what would go**. The page lists what Revive can't hold or holds in another way. Nothing changes here.
 
 1. **Install Revive**, a new one with nothing in it. In one that has records already, the file stops at the first number that is taken.
 2. **Press Download the file.** It is SQL, and has your sponsors' contact details in it.

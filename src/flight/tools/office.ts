@@ -254,7 +254,7 @@ export const office: Record<string, Tool> = {
 			if (what === "save") {
 				const values = { name: name ?? old?.name, url: url ?? old?.url, covers: covers ?? old?.covers.split(","), people: old?.people === 1 };
 				result = await saveConnection(db, old?.kind ?? kind ?? "", old?.id ?? null, values, actor, now);
-				if (!old) result = "Added. A person copies its key, or its addresses, on the Connections screen.";
+				if (!old) result = "Added. A person copies its key, or its addresses, on the Integrations screen.";
 			}
 			if (old && (what === "on" || what === "off")) result = await setConnected(db, old.id, what === "on", actor, now);
 			if (old && what === "test") result = await sendTest(db, old.id, now);

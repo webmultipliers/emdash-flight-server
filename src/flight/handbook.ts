@@ -131,7 +131,7 @@ export const noJob = (): Response =>
 	page(
 		200,
 		"No access yet",
-		`<h1>You don’t have a job here yet</h1><p>Ask an administrator of this server to choose what you can do, under People.</p><p><a href="/media-kit">See the media kit</a></p>`,
+		`<h1>You don’t have a job here yet</h1><p>Ask an administrator of this server to choose what you can do, under Team.</p><p><a href="/media-kit">See the media kit</a></p>`,
 	);
 
 function show({ docs }: Reader, at: string, title: string, body: string): Response {
@@ -360,7 +360,7 @@ function ads({ all, stood }: Now): string {
 			<li><strong>What you show instead.</strong> When no paid flight splits it, the placement’s own steps have what is left, in your order: house ads, an affiliate’s ad, another company’s tag or a thank-you to sponsors. The first that has something shows. If none has, whoever was sold a share has it too. A house ad that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>
 		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
 		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
-		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}
+		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test ads")}
 		<h2>Did a booking get what it was sold?</h2><p>For days that are over, Reports compares the part each booking was sold with the part it got, and says why they differ. An order’s own screen has the same, and can give its sponsor <a href="/guide/docs/payments#credit-for-a-sponsor">credit</a> for what is missing.</p>${open("reports", "Open Reports")}`;
 }
 
@@ -514,7 +514,7 @@ function counting({ all, did }: Now): string {
 			<div><dt>Seen</dt><dd>At least half of it was in view for one second.</dd></div><div><dt>Clicks</dt><dd>Its link was used.</dd></div>
 			<div><dt>Time in view</dt><dd>How long an ad stayed in view on average once it was seen, up to 10 seconds each. Only for a site where you turned on <strong>Count how long ads stay in view</strong>.</dd></div></dl>
 		<h2>What was left out in the last ${LATELY} days</h2><p>${esc(leftOut(all.refused))}</p>
-		<p>No ad stops counting because it had many views. Once an hour the server compares each placement with its own last two weeks. Views that come out of proportion from one place, and go another way than your readers’ do, are flagged under Reports, Flagged views. They count until you take them out there. ${to("traffic", "Traffic quality")} has the choices: hosting companies, browsers a program runs, blocks and limits. <a href="/guide/docs/traffic">What each choice does</a></p>
+		<p>No ad stops counting because it had many views. Once an hour the server compares each placement with its own last two weeks. Views that come out of proportion from one place, and go another way than your readers’ do, are flagged under Reports, Flagged views. They count until you take them out there. ${to("traffic", "Traffic")} has the choices: hosting companies, browsers a program runs, blocks and limits. <a href="/guide/docs/traffic">What each choice does</a></p>
 		<h2>Your readers</h2><p>The script sets no cookie, and stores nothing on their device but what a reader pressed: the sponsors they asked not to see, and, until they close the tab, the ads they closed. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
 		<p>${(() => {
 			const asking = all.sites.filter((one) => one.why).map((one) => esc(one.name));
@@ -543,8 +543,8 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 			? "This server can send emails. It tells administrators about a new request, an ad that stopped, a website that went quiet, a placement with far more traffic than usual and an order that ends soon."
 			: 'Emails are off, so only the admin says when something needs you. <a href="/guide/docs/emails">How to turn them on</a>'
 	} ${writes.length > 0 ? `Sponsors of ${esc(list(writes.map((one) => one.name)))} are written to.` : "Sponsors aren’t written to."} ${to("letters", "Emails to sponsors")}</p>
-		<h2 id="people">People</h2><p>${staff === 0 ? "Only administrators work here." : `${count(staff, "person has a job", "people have a job").replace(/^./, (first) => first.toUpperCase())} here besides the administrators.`} You can let others in to read, to sell and book, or to manage placements too, on every website or some. ${to("staff", "People")}, <a href="/guide/docs/admin#letting-others-in">what each job can do</a></p>
-		<h2 id="connections">Other tools</h2><p>${connections === 0 ? "Nothing is connected." : `${count(connections, "connection is", "connections are").replace(/^./, (first) => first.toUpperCase())} set up.`} A CRM can be told about requests and orders, and a spreadsheet can read results. ${to("connections", "Connections")}, <a href="/guide/docs/connections">how they work</a></p>
+		<h2 id="people">Team</h2><p>${staff === 0 ? "Only administrators work here." : `${count(staff, "person has a job", "people have a job").replace(/^./, (first) => first.toUpperCase())} here besides the administrators.`} You can let others in to read, to sell and book, or to manage placements too, on every website or some. ${to("staff", "Team")}, <a href="/guide/docs/admin#letting-others-in">what each job can do</a></p>
+		<h2 id="connections">Other tools</h2><p>${connections === 0 ? "Nothing is connected." : `${count(connections, "connection is", "connections are").replace(/^./, (first) => first.toUpperCase())} set up.`} A CRM can be told about requests and orders, and a spreadsheet can read results. ${to("connections", "Integrations")}, <a href="/guide/docs/connections">how they work</a></p>
 		<p>${keys === 0 ? "No program has a key." : `${count(keys, "program has a key", "programs have a key").replace(/^./, (first) => first.toUpperCase())}.`} One of yours can look up what is free, book a draft or read results. <a href="/guide/docs/api">How to write one</a></p>
 		<p>An AI app that speaks MCP can run this server with you: book, pause, report. ${to("ai", "Connect yours")}, <a href="/guide/docs/ai">what it can do</a></p>
 		<h2 id="updates">Updates</h2><p>It runs version ${VERSION}. ${newer ? `<strong>Version ${esc(newer)} is available.</strong> <a href="https://github.com/${UPSTREAM}/releases/tag/v${esc(newer)}">What changed</a>.` : "It knows of no newer one."} ${

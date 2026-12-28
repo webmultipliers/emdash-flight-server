@@ -6,7 +6,7 @@ QuickBooks Online and Xero have [files of their own](accounting.md#files-for-qui
 
 ## The two ways
 
-An administrator sets them up under **Server**, **Connections**. Neither can change anything here:
+An administrator sets them up under **Admin**, **Integrations**. Neither can change anything here:
 
 - **Tell a tool when something changes.** The server sends a message to an address your tool gives you, when a request arrives or an order changes. That is often called a webhook. Use it for a CRM, which is a list of your customers, for bookkeeping, or for a message in your team's chat through Zapier, Make or n8n.
 - **Let a tool read your numbers.** The server gives you an address for each file (CSV, which every spreadsheet opens, or JSON, which programs prefer), and the tool opens it whenever it likes. Use it for a spreadsheet or a dashboard.
@@ -17,7 +17,7 @@ Contact details stay out of both until you turn on **Contact details too**. Some
 
 ## A spreadsheet
 
-1. Under Connections, open **Let a tool read your numbers**, tick what it can read and add it.
+1. Under **Integrations**, open **Let a tool read your numbers**, tick what it can read and add it.
 2. Copy an address. In Google Sheets, write this in an empty cell, with your address in it:
 
    ```
@@ -69,7 +69,7 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 These programs pass a message on to almost any other tool.
 
 1. In your tool, start with a webhook, an address that waits for messages: "Catch Hook" in Zapier, "Custom webhook" in Make, "Webhook" in n8n. It gives you an address.
-2. Under Connections, open **Tell a tool when something changes**, paste the address, choose what to tell it and add it.
+2. Under **Integrations**, open **Tell a tool when something changes**, paste the address, choose what to tell it and add it.
 3. Press **Send a test**. Your tool should show it.
 4. Change something small on an order, such as its reference, so that your tool sees what a real message holds. Then choose there what to do with it.
 
@@ -139,7 +139,7 @@ A message can come twice, when your tool took it and its answer got lost. Both h
 
 ## Checking that a message is from your server
 
-Whoever knows your tool's address can send to it. If that matters, check the signature. Messages follow [Standard Webhooks](https://www.standardwebhooks.com/), which has code for most languages. The key is on the Connections screen. In short: `webhook-signature` is `v1,` and the base64 of an HMAC-SHA256 over `webhook-id`, `webhook-timestamp` and the body, joined by dots. The key is what follows `whsec_`, from base64.
+Whoever knows your tool's address can send to it. If that matters, check the signature. Messages follow [Standard Webhooks](https://www.standardwebhooks.com/), which has code for most languages. The key is on the Integrations screen. In short: `webhook-signature` is `v1,` and the base64 of an HMAC-SHA256 over `webhook-id`, `webhook-timestamp` and the body, joined by dots. The key is what follows `whsec_`, from base64.
 
 A script in Google Sheets can take messages too, as a web app with `doPost`. It can't see headers, so it can't check them.
 

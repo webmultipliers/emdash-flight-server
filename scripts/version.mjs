@@ -1,5 +1,5 @@
 /**
- * Does what the admin's Version screen asks for, in a copy of the template:
+ * Does what the admin's Updates screen asks for, in a copy of the template:
  * put the server on a version, newer or older, or change what happens when
  * there is a new one. The screen's buttons open an issue that is filled in.
  * Creating it is the confirmation, and starts .github/workflows/version.yml.
@@ -25,7 +25,7 @@ const MODES = {
 	automatic: "New versions install by themselves from now on, a few days after they come out. One that needs something from you waits.",
 	stay: "This server stays on the version it runs. Nothing newer is offered or installed until you ask for it.",
 };
-const DEPLOYS = "Cloudflare deploys it now, which takes a few minutes. The Version screen then says the new one.";
+const DEPLOYS = "Cloudflare deploys it now, which takes a few minutes. The Updates screen then says the new one.";
 
 /** Whether someone can change the repository. An owner is told apart without asking, in case GitHub doesn't say. */
 async function isTheirs({ call }, repository, login) {
@@ -64,7 +64,7 @@ export async function answer(issue, { repository, token, onto, source, api, site
 
 	const ask = askedIn(issue.title);
 	if (!ask)
-		return end("The title isn't one the Version screen writes, so nothing was done. Open the screen in your server's admin and press the button again.");
+		return end("The title isn't one the Updates screen writes, so nothing was done. Open the screen in your server's admin and press the button again.");
 	try {
 		if ("mode" in ask) {
 			const tree = withSettings("HEAD", {
@@ -75,7 +75,7 @@ export async function answer(issue, { repository, token, onto, source, api, site
 				const commit = git("commit-tree", tree, "-p", "HEAD", "-m", issue.title.trim());
 				git("push", "--quiet", "origin", `${commit}:refs/heads/${onto}`);
 			}
-			return end(`${MODES[ask.mode]} The Version screen says so in a few minutes.`, true);
+			return end(`${MODES[ask.mode]} The Updates screen says so in a few minutes.`, true);
 		}
 		return await run(ask.run);
 	} catch (error) {

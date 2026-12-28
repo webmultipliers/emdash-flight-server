@@ -13,6 +13,7 @@ export type View =
 	| "availability"
 	| "requests"
 	| "reports"
+	| "finances"
 	| "activity"
 	| "test"
 	| "trial"
@@ -45,8 +46,6 @@ export const PAGES: MenuPage[] = [
 		{ view: "prospects", label: "Prospects", icon: "user-plus" },
 		{ view: "sponsors", label: "Sponsors", icon: "users" },
 		{ view: "accounts", label: "Accounts", icon: "key" },
-		{ view: "packages", label: "Packages", icon: "tag" },
-		{ view: "codes", label: "Discount codes", icon: "tag" },
 		{ view: "letters", label: "Emails", icon: "envelope" },
 		{ view: "templates", label: "Templates", icon: "copy" },
 	]),
@@ -54,24 +53,31 @@ export const PAGES: MenuPage[] = [
 		{ view: "orders", label: "Orders", icon: "megaphone" },
 		{ view: "flights", label: "Flights", icon: "paper-plane-tilt" },
 		{ view: "creatives", label: "Creatives", icon: "image" },
-		{ view: "test", label: "Test a request", icon: "search" },
-		{ view: "trial", label: "Try a change", icon: "flask" },
+	]),
+	...folder("Testing", [
+		{ view: "test", label: "Ads", icon: "flask" },
+		{ view: "trial", label: "Bookings", icon: "calendar" },
 	]),
 	...folder("Inventory", [
 		{ view: "sites", label: "Sites", icon: "globe" },
 		{ view: "placements", label: "Placements", icon: "grid" },
 		{ view: "availability", label: "Availability", icon: "calendar" },
+		{ view: "packages", label: "Packages", icon: "tag" },
+		{ view: "codes", label: "Discounts", icon: "tag" },
 	]),
 	{ view: "reports", label: "Reports", icon: "chart" },
-	{ view: "activity", label: "Activity", icon: "clock" },
-	...folder("Server", [
-		{ view: "staff", label: "People", icon: "user-gear" },
-		{ view: "traffic", label: "Traffic quality", icon: "shield" },
-		{ view: "connections", label: "Connections", icon: "link" },
-		{ view: "ai", label: "AI", icon: "robot" },
-		{ view: "asked", label: "AI requests", icon: "list" },
+	{ view: "finances", label: "Finances", icon: "bank" },
+	...folder("AI", [
+		{ view: "ai", label: "Apps", icon: "robot" },
+		{ view: "asked", label: "Activity", icon: "list" },
+	]),
+	...folder("Admin", [
+		{ view: "staff", label: "Team", icon: "user-gear" },
+		{ view: "activity", label: "History", icon: "clock" },
+		{ view: "traffic", label: "Traffic", icon: "shield" },
+		{ view: "connections", label: "Integrations", icon: "link" },
 		{ view: "backup", label: "Backup", icon: "download" },
-		{ view: "version", label: "Version", icon: "git-branch" },
+		{ view: "version", label: "Updates", icon: "git-branch" },
 	]),
 ];
 

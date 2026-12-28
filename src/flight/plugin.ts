@@ -210,6 +210,7 @@ async function act(
 	if (interaction.type === "form_submit") {
 		if (action === "book") return { place: { view: "orders", id: (await book(db, interaction.values, actor, now)).id }, done: "Booked." };
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
+		if (action === "finances") return { place: { view: "finances", given: typedText(interaction.values) } };
 		if (action === "asked") return { place: { view: "asked", given: typedBack(interaction.values) } };
 		if (action === "activity") return { place: { view: "activity", given: typedBack(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
@@ -332,12 +333,12 @@ async function act(
 		}
 		if (verb === "books") {
 			await saveBooks(db, interaction.values);
-			return { place: { view: "reports" }, done: "Saved. The files are under Earned by month." };
+			return { place: { view: "finances" }, done: "Saved. The files are under Accounting." };
 		}
 		if (verb === "share") {
 			// What was due before is written down first, so that a new share never reaches it.
 			await closeMonths(db, now);
-			return { place: { view: "reports" }, done: await setShare(db, interaction.values, openMonth(now), actor, now) };
+			return { place: { view: "finances" }, done: await setShare(db, interaction.values, openMonth(now), actor, now) };
 		}
 		if (verb === "credit-use") {
 			await useCredit(db, Number(which), typedText(interaction.values).amount ?? "", actor, now, drawnAt(interaction.block_id));
@@ -696,7 +697,7 @@ async function act(
 			return { place: { view: "sponsors", id: Number(value) }, done: "Their personal details are gone." };
 		case "payee-forget":
 			await forgetPayee(db, Number(value));
-			return { place: { view: "reports" }, done: "The name is gone." };
+			return { place: { view: "finances" }, done: "The name is gone." };
 		case "invoice-new":
 		case "invoice-off": {
 			const { id, invoice } = value as { id: number; invoice: number };
@@ -770,7 +771,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	if (view === "availability" || view === "trial") return { now, current: true };
 	if (view === "accounts") return { now, choices: ["sponsors"], ids: { sponsors: sponsor("sponsor") } };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
-	if (view === "reports") {
+	if (view === "reports" || view === "finances") {
 		// Which day it is depends on nothing but the websites.
 		const { results } = await db
 			.prepare(`SELECT id, time_zone FROM sites ${sites ? `WHERE id IN ${listOf(sites)}` : ""} ORDER BY name`)
@@ -861,7 +862,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "staff") return { view: "staff" };
 		if (verb.startsWith("account"))
 			return { view: "accounts", id: view === "new" ? view : Number(view), given: typedIn(interaction.action_id, interaction.values) };
-		if (verb === "share" || verb === "books") return { view: "reports", given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "share" || verb === "books") return { view: "finances", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "api") return { view: "connections", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "traffic")
 			return { view: "traffic", ...(Number(view) > 0 && { id: Number(view) }), given: typedIn(interaction.action_id, interaction.values) };
@@ -896,7 +897,7 @@ function same(interaction: BlockInteraction): Place {
 		return { view: "sponsors", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("account-"))
 		return { view: "accounts", id: Number((interaction.value as { id?: number } | null)?.id ?? interaction.value) };
-	if (interaction.type === "block_action" && interaction.action_id === "payee-forget") return { view: "reports" };
+	if (interaction.type === "block_action" && interaction.action_id === "payee-forget") return { view: "finances" };
 	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
 	if (
@@ -976,7 +977,7 @@ export function createPlugin() {
 						return {
 							blocks: [
 								{ type: "header", text: "Flight" },
-								{ type: "empty", title: "You don’t have a job here yet.", description: "Ask an administrator to choose what you can do, under People." },
+								{ type: "empty", title: "You don’t have a job here yet.", description: "Ask an administrator to choose what you can do, under Team." },
 							],
 						};
 					// What goes out has the main address, wherever the admin is open.
@@ -1046,6 +1047,7 @@ export function createPlugin() {
 					const tells = person.job !== "read";
 					const administers = !person.job;
 					const reports = view === "reports";
+					const finances = view === "finances";
 					const overview = view === "overview" && administers;
 					const versions = overview || view === "version";
 					// What is also used elsewhere is only read here, and its results are for both. Its sponsor's own page can answer for them.
@@ -1102,13 +1104,13 @@ export function createPlugin() {
 										.all<AdDid>()
 										.then(({ results }) => results)
 								: undefined,
-						report: reports ? report(db, asking, sites) : undefined,
-						earned: reports ? earned(db, asking, now, sites) : undefined,
+						report: reports || finances ? report(db, asking, sites) : undefined,
+						earned: finances ? earned(db, asking, now, sites) : undefined,
 						// What others are paid is between them and the administrators.
-						sharing: reports && administers ? sharing(db, openMonth(now), now) : undefined,
-						books: reports && administers ? bookish(db, now) : undefined,
+						sharing: finances && administers ? sharing(db, openMonth(now), now) : undefined,
+						books: finances && administers ? bookish(db, now) : undefined,
 						audit: auditing,
-						written: reports ? invoicesIn(db, asking, sites) : undefined,
+						written: finances ? invoicesIn(db, asking, sites) : undefined,
 						waits:
 							view === "overview" && who.id
 								? waitingFor(db, who.id, sites).then(async (notes) => ({ notes, names: notes.length > 0 ? await namedIn(db, notes, now, sites) : all }))

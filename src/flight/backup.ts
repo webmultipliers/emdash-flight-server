@@ -76,6 +76,7 @@ export const KEPT: Record<string, string[]> = {
 	accounts: ["id"],
 	sponsors: ["id"],
 	sites: ["id"],
+	traffic_rules: ["site_id"],
 	views: ["id"],
 	notes: ["id"],
 	templates: ["id"],

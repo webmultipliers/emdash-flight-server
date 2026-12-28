@@ -152,7 +152,9 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 		db.prepare(`SELECT day, SUM(served + clicks) AS many FROM ad_totals WHERE day >= ? AND ${ON_PAGES} GROUP BY day`).bind(since),
 		db.prepare("SELECT COALESCE(SUM(times), 0) AS many FROM acts"),
 		db
-			.prepare(`SELECT day, SUM(refused) AS many, SUM(MIN(refused, ${REFUSED_EXACT})) AS rows FROM refused WHERE day >= ? AND reason <> 'unlike' GROUP BY day`)
+			.prepare(
+				`SELECT day, SUM(refused) AS many, SUM(MIN(refused, ${REFUSED_EXACT})) AS rows FROM refused WHERE day >= ? AND reason NOT IN ('unlike', 'over-hour') GROUP BY day`,
+			)
 			.bind(since),
 		db.prepare("SELECT day, SUM(times) AS many FROM hidden_totals WHERE day >= ? GROUP BY day").bind(since),
 		db.prepare(PAGE_ROWS).bind(since),

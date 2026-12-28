@@ -383,6 +383,7 @@ export const NO_CALL: Record<string, string> = {
 	archive_old: "It changes orders of every site at once.",
 	accounting: "It is about the money of every site.",
 	settings: "It is about the server itself.",
+	counting_rules: "It decides what counts on every website.",
 	connections: "It decides who else gets the records.",
 	import_bookings: "It adds records of every kind at once.",
 	leave_for_revive: "It holds every record.",

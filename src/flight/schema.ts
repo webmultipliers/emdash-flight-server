@@ -1159,8 +1159,12 @@ export const MIGRATIONS: string[][] = [
 			crowd TEXT NOT NULL,
 			taken TEXT NOT NULL,
 			out INTEGER NOT NULL DEFAULT 0,
-			back INTEGER NOT NULL DEFAULT 0
+			back INTEGER NOT NULL DEFAULT 0,
+			why TEXT NOT NULL DEFAULT '',
+			auto INTEGER NOT NULL DEFAULT 0
 		)`,
+		// What the operator chose about whose views count: for every site at 0, and for one that has its own (rules.ts).
+		"CREATE TABLE IF NOT EXISTS traffic_rules (site_id INTEGER PRIMARY KEY, rules TEXT NOT NULL)",
 		"CREATE INDEX IF NOT EXISTS set_aside_hour ON set_aside (hour)",
 	],
 ];

@@ -178,6 +178,7 @@ async function fill({ get, db, sqlite }) {
 			27 + 3 * ((ago % 4) + (ago % 3)),
 			JSON.stringify([701, 702, 703].map((network) => [network, 4, 5 + (ago % 4), 3, 4 + (ago % 3)])),
 		);
+	sqlite.exec(`INSERT INTO traffic_rules (site_id, rules) VALUES (0, '{"hosting":"count"}')`);
 	await visits(decide, db, 100, hour * 3600 + 60, async (answer) => {
 		const { token } = answer.placements[0];
 		if (token) await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, hour * 3600 + 65, false, 16509);
@@ -246,7 +247,7 @@ async function look({ get, db, sqlite, env }, name) {
 	// Every screen and every public page opens.
 	const route = createPlugin().routes.admin;
 	const send = (input) =>
-		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: new Request("https://ads.example/_emdash/api") });
 	const opened = async (view, id) => {
 		try {
 			const { blocks } = await send({ type: "block_action", action_id: `go:${view}`, value: { view, id } });

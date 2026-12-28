@@ -40,7 +40,7 @@ export function wayOf(after: number, seen: boolean, clicked: boolean): number {
 /** What one hour of a placement had: for each network, how many showings went each way. */
 export type Hour = Map<number, number[]>;
 
-/** How sure it has to be: by chance alone, a server would set something aside once in so many years. */
+/** How sure it has to be, unless the operator chose otherwise: by chance alone, a server would flag something once in so many years. */
 const YEARS = 100;
 const HOURS_A_YEAR = 8766;
 
@@ -55,6 +55,8 @@ export interface Finding {
 	usual: number;
 	/** How many of each network's showings to flag, for each way they went. */
 	aside: Map<number, number[]>;
+	/** Whether it is over a limit that the operator set, whatever it looks like. */
+	limit?: true;
 }
 
 const sum = (all: Iterable<number>): number => {
@@ -401,8 +403,8 @@ const groupsOf = (hour: Hour, isHost: (network: number) => boolean): number[][] 
 };
 
 /** How odd something has to be: so odd that chance alone would bring it only once in so many years, however many networks and placements are asked about. */
-const barOf = (hour: Hour, isHost: (network: number) => boolean, asked: number): number =>
-	-Math.log(YEARS * HOURS_A_YEAR * asked * (groupsOf(hour, isHost).length + 1));
+const barOf = (hour: Hour, isHost: (network: number) => boolean, asked: number, years: number): number =>
+	-Math.log(years * HOURS_A_YEAR * asked * (groupsOf(hour, isHost).length + 1));
 
 function oddIn(hour: Hour, usual: Usual, isHost: (network: number) => boolean, bar: number) {
 	const many = sum([...hour.values()].map(sum));
@@ -413,10 +415,10 @@ function oddIn(hour: Hour, usual: Usual, isHost: (network: number) => boolean, b
 }
 
 /** Whether an hour needs a closer look, for which each of the hours before is read. */
-export function isOdd(hour: Hour, before: Sums, isHost: (network: number) => boolean, asked = 1): boolean {
+export function isOdd(hour: Hour, before: Sums, isHost: (network: number) => boolean, asked = 1, years = YEARS): boolean {
 	const usual = learn(before);
 	if (usual.all === 0) return false;
-	const bar = barOf(hour, isHost, asked);
+	const bar = barOf(hour, isHost, asked, years);
 	return flooded(hour, usual) < bar || oddIn(hour, usual, isHost, bar).length > 0;
 }
 
@@ -426,12 +428,13 @@ export function isOdd(hour: Hour, before: Sums, isHost: (network: number) => boo
  *
  * @param before The hours before, without what was flagged in them.
  * @param asked How many placements are looked at each hour, because whoever asks more often finds more by chance.
+ * @param years How rare it has to be by chance alone, as once in so many years.
  */
-export function judge(hour: Hour, before: Hour[], isHost: (network: number) => boolean, asked = 1): Finding[] {
+export function judge(hour: Hour, before: Hour[], isHost: (network: number) => boolean, asked = 1, years = YEARS): Finding[] {
 	const sums = before.reduce((so, one) => tally(so, one), noSums());
-	if (!isOdd(hour, sums, isHost, asked)) return [];
+	if (!isOdd(hour, sums, isHost, asked, years)) return [];
 	const usual = learn(sums);
-	const bar = barOf(hour, isHost, asked);
+	const bar = barOf(hour, isHost, asked, years);
 	// Nor is it odd for this placement when its own readers were ever as odd.
 	let [worst, worstFlood] = [bar, bar];
 	for (const past of before) {
@@ -471,6 +474,58 @@ export function judge(hour: Hour, before: Hour[], isHost: (network: number) => b
 		if (isAlike(its, usual)) take({ networks: [], came: sum(its), usual: Math.round(should), aside: over([...left.keys()], left, should, usual.ways) });
 	}
 	return together(found, hour);
+}
+
+/** What to leave of some findings, where some networks always count. */
+export function without(found: Finding[], trusted: number[]): Finding[] {
+	if (trusted.length === 0) return found;
+	return found.flatMap((one) => {
+		const aside = new Map([...one.aside].filter(([network]) => !trusted.includes(network)));
+		const networks = one.networks.filter((network) => !trusted.includes(network));
+		return (one.networks.length > 0 && networks.length === 0) || sum([...aside.values()].map(sum)) === 0 ? [] : [{ ...one, networks, aside }];
+	});
+}
+
+/**
+ * What an hour has over the limits that the operator set: first of each
+ * network, and then of the placement, in what is left. Each way it went and
+ * each network gives its part. A limit of 0 is none.
+ */
+export function overLimits(hour: Hour, limits: { network: number; placement: number }, trusted: number[] = []): Finding[] {
+	const found: Finding[] = [];
+	const left: Hour = new Map(hour);
+	/** So many of some networks' showings, spread over all of them. */
+	const spread = (networks: number[], many: number, all: number): Map<number, number[]> => {
+		let carried = 0;
+		return new Map(
+			networks.map((network) => [
+				network,
+				(left.get(network) ?? nothing()).map((came) => {
+					const some = (came * many) / all + carried;
+					const whole = Math.min(came, Math.floor(some + 1e-9));
+					carried = some - whole;
+					return whole;
+				}),
+			]),
+		);
+	};
+	const take = (networks: number[], limit: number, those: number[]) => {
+		const came = sum([...left.values()].map(sum));
+		const its = sum(those.map((network) => sum(left.get(network) ?? [])));
+		const all = networks.length === 0 ? came : its;
+		if (limit === 0 || all <= limit || its === 0) return;
+		const aside = spread(those, Math.min(its, all - limit), its);
+		found.push({ networks, came: all, usual: limit, aside, limit: true });
+		for (const [network, ways] of aside)
+			left.set(
+				network,
+				(left.get(network) ?? []).map((one, way) => one - ways[way]),
+			);
+	};
+	const others = [...hour.keys()].filter((network) => !trusted.includes(network));
+	for (const network of others) take([network], limits.network, [network]);
+	take([], limits.placement, others);
+	return found;
 }
 
 /** What several networks brought in one hour is one thing to be told of, and a flood where it came from everywhere. */

@@ -83,6 +83,7 @@ import { drafting, preview } from "./preview.ts";
 import { keyOf, serverId } from "./key.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
+import type { Sender } from "./rules.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { namedPage } from "./named.ts";
 import { noticePage } from "./notice.ts";
@@ -250,6 +251,12 @@ const networkOf = (request: Request): number => {
 	const network = (request.cf as { asn?: unknown } | undefined)?.asn;
 	return typeof network === "number" ? network : 0;
 };
+/** What the operator can block someone by, besides their network (rules.ts). It goes no further than that. */
+const whoIn = (request: Request): Sender => ({
+	address: request.headers.get("CF-Connecting-IP") ?? "",
+	agent: request.headers.get("User-Agent") ?? "",
+	country: countryIn(request),
+});
 /** Whether it comes from the network of a hosting company. */
 const hosted = (request: Request): boolean => isHost(networkOf(request));
 const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => failed(error, "ads", "A request wasn't counted")));
@@ -274,6 +281,7 @@ async function onDecide(request: Request, env: FlightEnv, body: unknown): Promis
 		countryIn(request),
 		request.headers.get("Sec-GPC") === "1",
 		nearIn(request),
+		{ network: networkOf(request), ...whoIn(request) },
 	);
 	return decision ? Response.json(decision) : refused();
 }
@@ -288,7 +296,8 @@ async function onPreview(request: Request, env: FlightEnv, body: unknown): Promi
 /** The same answer whatever happened, so a sender learns nothing by probing. */
 async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	await finish(async () => {
-		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), networkOf(request));
+		if (!(await flooding(request, env, "count")))
+			await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), networkOf(request), whoIn(request));
 	}, "A message wasn't counted");
 	return Response.json({ ok: true });
 }
@@ -296,7 +305,9 @@ async function onCount(request: Request, env: FlightEnv, body: unknown): Promise
 /** An answer to a poll counts as anything else does, and gets how others answered. */
 async function onAnswer(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await flooding(request, env, "count")) return refused();
-	return Response.json((await answered(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), networkOf(request))) ?? { ok: false });
+	return Response.json(
+		(await answered(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), networkOf(request), whoIn(request))) ?? { ok: false },
+	);
 }
 
 /** The same answer whatever happened, as for a count. */

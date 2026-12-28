@@ -17,8 +17,8 @@ Your sponsors trust you with their money and their name, so you need to know wha
 
 - **A showing never counts twice.** Your sponsor pays for what happened, not for a page that reported it again.
 - **A made-up view never counts.** It has to come from an ad your server really chose, on your website, and lately.
-- **A view is never left out for being one too many.** There is no most in a day, so your best day counts to its last reader.
-- **What was counted never leaves the counts by itself.** Views that [don't look like your readers](costs.md#telling-readers-from-programs) are flagged, and only you take them out.
+- **A view is never left out for being one too many**, unless you set a limit yourself. So your best day counts to its last reader.
+- **What was counted never leaves the counts by itself.** Views that [don't look like your readers](costs.md#telling-readers-from-programs) are flagged, and only you take them out, or choose that such views always go.
 - **A click after midnight never lands on the wrong day.** It counts on the day the ad was shown, so each day adds up.
 - **Trying a change on a past day never changes anything.** You can ask "what if" without touching what was.
 
@@ -61,6 +61,7 @@ Your sponsors trust you with their money and their name, so you need to know wha
 - [leaving.test.ts](../tests/leaving.test.ts): "an ad on a page is chosen after another reader left at any moment".
 - [count.test.ts](../tests/count.test.ts): "repeats and events out of order count once", "a made-up token, another website and an old token count nothing", "no view is dropped for being one too many, and what isn't counted is still told", "a click after midnight counts on the day of its showing".
 - [judged.test.ts](../tests/judged.test.ts): "what one network brings out of proportion is flagged and counts until the operator takes it out", "the operator gets one email and a list in Reports, and can take them out and put them back".
+- [rules.test.ts](../tests/rules.test.ts): "past the most views a day an ad still shows, and nothing about those views counts", "whoever is left out sees ads that don't count, or none".
 - [trial.test.ts](../tests/trial.test.ts): "trying writes nothing, and only a day that is over can be tried".
 - [schema.test.ts](../tests/schema.test.ts): "no change to the database drops, renames or rewrites what is stored".
 - [backup.test.ts](../tests/backup.test.ts): "every table is in a backup, or left out on purpose", "a server is the same again from its backup", "a deleted record's number is never given out again, here or after a restore".

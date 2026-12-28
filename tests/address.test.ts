@@ -32,11 +32,11 @@ async function server() {
 	const routes = createPlugin().routes as unknown as Record<string, { handler: (ctx: object) => Promise<Answer & Record<string, unknown>> }>;
 	const user = { id: "ada", role: 50, email: "ada@example.com" };
 	const send = async (at: string, input: object) =>
-		JSON.stringify((await routes.admin.handler({ input, user, request: { url: `${at}/_emdash/api/plugins/flight/admin` } })).blocks);
+		JSON.stringify((await routes.admin.handler({ input, user, request: new Request(`${at}/_emdash/api/plugins/flight/admin`) })).blocks);
 	const visit = (at: string, page: string) => send(at, { type: "page_load", page });
 	const open = (at: string, view: string, id: number) => send(at, { type: "block_action", action_id: `go:${view}`, value: { view, id } });
 	const tool = async (at: string, name: string, input: object) =>
-		JSON.stringify(await routes[`tools/${name}`].handler({ input, user, request: { url: `${at}/_emdash/api/mcp` } }));
+		JSON.stringify(await routes[`tools/${name}`].handler({ input, user, request: new Request(`${at}/_emdash/api/mcp`) }));
 	const move = (to: string) => sqlite.prepare("INSERT OR REPLACE INTO options (name, value) VALUES ('site:url', ?)").run(JSON.stringify(to));
 	await linksOf(db, order);
 	await add(db, "sponsors", { contact: "mai@northwind.example Mai" }, records.sponsor);

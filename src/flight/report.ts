@@ -140,7 +140,11 @@ const LEFT_OUT: Record<string, [string, string]> = asWords({
 	"bad-token": ["had no proof that this server sent the ad", "had no proof that this server sent the ad"],
 	unreadable: ["couldn’t be read", "couldn’t be read"],
 	unlike: ["didn’t look like a reader of the website", "didn’t look like readers of the website"],
-	// From before 0.104.0, which has no such limit any more.
+	hosting: ["came from a hosting company’s network, where programs run", "came from hosting companies’ networks, where programs run"],
+	automated: ["came from a browser that says a program runs it", "came from browsers that say a program runs them"],
+	blocked: ["came from someone the website blocks", "came from visitors the website blocks"],
+	"quick-click": ["was a click sooner than the website counts one", "were clicks sooner than the website counts them"],
+	"over-hour": ["was over the most the website counts in an hour", "were over the most the website counts in an hour"],
 	ceiling: ["was over the most one ad counts in a day", "were over the most one ad counts in a day"],
 });
 

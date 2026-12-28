@@ -38,6 +38,8 @@ import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
 import { sampled } from "./traffic.ts";
 import { tracedAll } from "./goals.ts";
+import { isHost } from "./networks.ts";
+import { barred, readRules, RULES_OF, type Sender } from "./rules.ts";
 import { allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { overOn, versionOn } from "./days.ts";
 import { speaking } from "./speaking.ts";
@@ -68,6 +70,8 @@ interface Question {
 	said: Said;
 	/** The sponsors the reader hid, by the names their browser was given for them. */
 	hidden: string[];
+	/** Whether the browser says that a program runs it. */
+	automated: boolean;
 }
 
 /** What the script draws as a thank-you. It names no ad of anyone's, so nothing about it is counted. */
@@ -85,7 +89,7 @@ export interface Decision {
 /** What the script asked, or null when it can't be read. Pure. */
 export function read(body: unknown): Question | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, site, keys, device, placements, shown = [], hidden, consent, visit } = body as Record<string, unknown>;
+	const { v, site, keys, device, placements, shown = [], hidden, consent, visit, automated } = body as Record<string, unknown>;
 	if (v !== 1 || typeof site !== "string" || !KEY.test(site)) return null;
 	if (!Array.isArray(placements) || placements.length === 0 || placements.length > MOST_PLACEMENTS || !Array.isArray(shown)) return null;
 
@@ -110,6 +114,7 @@ export function read(body: unknown): Question | null {
 		shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN),
 		said: readSaid(consent),
 		hidden: Array.isArray(hidden) ? hidden.slice(0, MOST_HIDDEN).filter(isCode) : [],
+		automated: automated === true,
 	};
 }
 
@@ -348,13 +353,15 @@ export async function decide(
 	later: Later = () => {},
 	random = draw,
 	/** A known bot is answered as anyone is, and its requests aren't counted. */
-	bot = false,
+	known = false,
 	/** Where the request comes from, as Cloudflare says. It is used here and kept nowhere. */
 	country = "",
 	/** Whether the browser sends Global Privacy Control. It is kept nowhere either. */
 	gpc = false,
 	/** The region and city it comes from, and the clock there, as Cloudflare says. They are used here and kept nowhere. */
 	near: Near = {},
+	/** What else the request says of who asks, for the rules about whose views count (rules.ts). It is kept nowhere either. */
+	from: Pick<Sender, "network" | "address" | "agent"> = {},
 ): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
@@ -366,7 +373,7 @@ export async function decide(
 	const shown = there.map((one) => one.creative);
 	const names = [...new Set(asked.placements.map((one) => one.id))];
 	const found = await db.batch([
-		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
+		db.prepare(`SELECT s.*, ${RULES_OF} FROM sites s WHERE s.key = ?`).bind(asked.site),
 		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
 		db.prepare(FLIGHTS(names.length)).bind(openSince(now), dayIn(now - 86400, "UTC"), asked.site, ...names),
 		db
@@ -388,9 +395,13 @@ export async function decide(
 			: []),
 	]);
 	const [sites, flights, placements, sponsors, owners] = found;
-	const row = (sites.results as SiteRow[])[0];
+	const row = (sites.results as (SiteRow & { rules: string | null })[])[0];
 	const site = row && toSite(row);
 	if (!site?.enabled || !allows(site, origin)) return null;
+	const kept = known ? null : barred(readRules(row.rules), { ...from, country, automated: asked.automated }, isHost);
+	if (kept?.ads === false) return { ok: true, count: true, again: ASK_AGAIN, placements: asked.placements.map(() => ({ keep: false })) };
+	/** Whoever's views don't count isn't in the requests either. */
+	const bot = known || kept !== null;
 
 	const today = dayIn(now, site.time_zone);
 	const hour = weekHourIn(now, site.time_zone);

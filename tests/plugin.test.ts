@@ -24,7 +24,7 @@ async function admin() {
 	Object.assign(env, { FLIGHT_DB: records.db, DB: records.db, MEDIA: r2().bucket });
 	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<Answer> };
 	const send = (input: object) =>
-		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: new Request("https://ads.example/_emdash/api") });
 	const visit = (page: string) => send({ type: "page_load", page });
 	const press = (action_id: string, value?: unknown) => send({ type: "block_action", action_id, value });
 	const submit = (action_id: string, values: object, block_id?: string) => send({ type: "form_submit", action_id, values, block_id });
@@ -40,7 +40,7 @@ const form = (answer: Answer, view: string) => flat(answer).find((one) => one.ty
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
 	const { pages } = createPlugin().admin;
-	assert.equal(pages?.length, 26);
+	assert.equal(pages?.length, 27);
 	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), label);
 	assert.equal(heading(await visit("/constructor")), "Overview");
 	assert.equal(heading(await press("go:orders", { view: "nowhere" })), "Overview");

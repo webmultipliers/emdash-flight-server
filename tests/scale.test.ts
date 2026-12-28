@@ -61,7 +61,7 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;
 	};
 	const send = (input: object) =>
-		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: new Request("https://ads.example/_emdash/api") });
 	const visit = async (view: string, id?: number, given?: object) =>
 		JSON.stringify((await send({ type: "block_action", action_id: `go:${view}`, value: { view, id, given } })).blocks);
 
@@ -310,7 +310,7 @@ test("with 600 live orders a pause is quick, and asks the database about as ofte
 		const { toast } = await route.handler({
 			input: { type: "block_action", action_id: "pause", value: 1, page: "/orders" },
 			user: { id: "ada", role: 50, email: "ada@example.com" },
-			request: { url: "https://ads.example/_emdash/api" },
+			request: new Request("https://ads.example/_emdash/api"),
 		});
 		assert.equal(toast?.type, "success", toast?.message);
 		assert.equal(sqlite.prepare("SELECT status FROM orders WHERE id = 1").get()?.status, "paused");

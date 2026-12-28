@@ -368,9 +368,9 @@ The server asks these six questions about every booking, in this order, and can 
 
 ### What is counted, and what isn't
 
-**Reports** say for each placement what became of every request: sold, your own ads, or nothing. So a slot that asks and stays empty is easy to find. They say how many counts were left out and why: repeats, known bots, or views sooner than a reader could. They also say how many of the counted ones came from networks of hosting companies, from the list in `src/flight/networks.ts`. Those are counted, because VPNs and offices use such networks too.
+**Reports** say for each placement what became of every request: sold, your own ads, or nothing. So a slot that asks and stays empty is easy to find. They say how many counts were left out and why: repeats, known bots, or views sooner than a reader could. Views from networks of hosting companies, from the list in `src/flight/networks.ts`, are left out too, until you [choose otherwise](costs.md#choose-what-counts).
 
-**Known bots** are told by their `User-Agent`, from a list in `src/flight/bots.ts` that comes with each version. They get an ad and aren't counted, so a test with a headless browser counts nothing unless you give it another name. The `User-Agent` isn't stored. A program that calls itself a browser can't be told from a reader, and is counted.
+**Known bots** are told by their `User-Agent`, from a list in `src/flight/bots.ts` that comes with each version. They get an ad and aren't counted, so a test with a headless browser counts nothing unless you give it another name. A browser that says a program runs it (`navigator.webdriver`) isn't counted either, under any name, unless you [let such browsers count](costs.md#choose-what-counts). The `User-Agent` isn't stored. A program that calls itself a browser can't be told from a reader, and is counted.
 
 ### Tags on the links
 

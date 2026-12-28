@@ -90,7 +90,7 @@ console.log(record.state, record.served, record.clicks, days);
 
 These are the names a program calls. A key's [own description](#call-it) has every field. "Contact details" and "every site" in the second column are what the key has to have besides. Looking changes nothing.
 
-They are the same tools an AI app has, except eight that reach further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, and the server's settings.
+They are the same tools an AI app has, except nine that reach further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, what counts as a view, and the server's settings.
 
 | Call | Takes a key that can | What it does |
 | --- | --- | --- |

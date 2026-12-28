@@ -305,7 +305,7 @@ test("with a year of counts for 60 flights, an order's screen and a results page
 			await route.handler({
 				input: { type: "block_action", action_id: `go:${view}`, value: { view, id } },
 				user: { id: "ada", role: 50, email: "ada@example.com" },
-				request: { url: "https://ads.example/" },
+				request: new Request("https://ads.example/"),
 			}),
 		);
 	const results = async () => (await showOrder(new Request("https://ads.example/results/x"), watched, "results", 1005, now, async () => new Response())).text();
@@ -337,7 +337,7 @@ test("three years of counts cost a screen, a public address or a job hardly more
 		route.handler({
 			input: { type: "block_action", action_id: `go:${view}`, value: { view, id, given } },
 			user: { id: "ada", role: 50, email: "ada@example.com" },
-			request: { url: "https://ads.example/" },
+			request: new Request("https://ads.example/"),
 		});
 	const open = { limit: async () => ({ success: true }) };
 	const its = { FLIGHT_DB: watched, FLIGHT_LIMIT: open, FLIGHT_CROWD: open, SETUP_LIMIT: open, MEDIA: shelf.bucket } as unknown as FlightEnv;

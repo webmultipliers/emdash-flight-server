@@ -453,6 +453,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "ai" ||
 			view === "asked" ||
 			view === "connections" ||
+			view === "counting" ||
 			view === "staff" ||
 			view === "accounts" ||
 			view === "version";
@@ -467,6 +468,7 @@ test("every list, form and record can be drawn", async () => {
 					view === "reports" ||
 					view === "activity" ||
 					view === "asked" ||
+					view === "counting" ||
 					view === "test" ||
 					((!only || view === "accounts") && id !== undefined),
 				`${view} ${id}`,

@@ -64,7 +64,8 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/sums.ts`          | What each ad did in all, added up once a day, so that nothing reads a row for each day           |
 | `src/flight/body.ts`          | Reads what a stranger sent, and stops where it is too long                                      |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
-| `src/flight/networks.ts`      | Which networks belong to hosting companies, so that reports can say how many showings came from there. Pure |
+| `src/flight/networks.ts`      | Which networks belong to hosting companies. Pure |
+| `src/flight/rules.ts`         | What the operator chose about whose views count: visitors, blocks, limits and flagged views, for every site or one |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |
 | `src/flight/key.ts`           | The key those are signed with, and replacing it, and a sponsor's name for readers' browsers      |

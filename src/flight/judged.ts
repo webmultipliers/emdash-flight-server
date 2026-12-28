@@ -10,8 +10,9 @@
  */
 
 import { alerting } from "./alerts.ts";
-import { type Finding, type Hour, isOdd, judge, LEARNS, lesson, noSums, type Sums, tally, WAYS, wayOf } from "./crowd.ts";
+import { type Finding, type Hour, isOdd, judge, LEARNS, lesson, noSums, overLimits, type Sums, tally, WAYS, wayOf, without } from "./crowd.ts";
 import { isHost } from "./networks.ts";
+import { readRules, RULES_OF, SURE } from "./rules.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { type Actor, Problem } from "./store.ts";
@@ -139,7 +140,7 @@ const addUp = (all: One[], zone: string): Taken[] =>
 	}));
 
 /** Take some out of the counts, or put them back in. How long they were in view goes by their part of what was seen. */
-function moving(db: D1Database, placement: number, taken: Taken[], sign: 1 | -1): D1PreparedStatement[] {
+function moving(db: D1Database, placement: number, taken: Taken[], sign: 1 | -1, reason: "unlike" | "over-hour"): D1PreparedStatement[] {
 	const its = JSON.stringify(taken);
 	const from = `(SELECT value ->> 'day' AS day, value ->> 'flight' AS flight, value ->> 'creative' AS creative, ${["served", "seen", "clicks", "hosted"].map((name) => `(value ->> '${name}') * ${sign} AS ${name}`).join(", ")} FROM json_each(?2))`;
 	const part = (table: string) =>
@@ -159,10 +160,10 @@ function moving(db: D1Database, placement: number, taken: Taken[], sign: 1 | -1)
 			.bind(placement, its),
 		db
 			.prepare(
-				`INSERT INTO refused (day, site_id, flight_id, reason, refused) SELECT its.day, p.site_id, its.flight, 'unlike', ABS(its.served) FROM ${summed} AS its JOIN placements p ON p.id = ?1 WHERE true
+				`INSERT INTO refused (day, site_id, flight_id, reason, refused) SELECT its.day, p.site_id, its.flight, ?3, ABS(its.served) FROM ${summed} AS its JOIN placements p ON p.id = ?1 WHERE true
 				ON CONFLICT DO UPDATE SET refused = MAX(0, refused.refused - ${sign} * excluded.refused)`,
 			)
-			.bind(placement, its),
+			.bind(placement, its, reason),
 	];
 }
 
@@ -174,18 +175,26 @@ export async function judgeCrowds(db: D1Database, now: number): Promise<void> {
 	// What is older than a day isn't remembered any more.
 	const first = Math.max(Number(before?.value ?? last - 1) + 1, last - 22);
 	for (let hour = first; hour <= Math.min(last, first + AT_ONCE - 1); hour++) await judgeHour(db, hour, now);
+	// What a run that stopped before its end left is taken out by the next one.
+	const { results } = await db.prepare("SELECT id FROM set_aside WHERE auto = 1 AND out = 0 AND back = 0 ORDER BY id LIMIT 100").all<{ id: number }>();
+	for (const { id } of results) await say(db, id, "out", FLIGHT, now);
 }
+
+/** Who took it out, where the operator chose that it goes right away. */
+const FLIGHT: Actor = { name: "Flight", via: "screen" };
 
 async function judgeHour(db: D1Database, hour: number, now: number): Promise<void> {
 	const [shown, { results: spots }] = await Promise.all([
 		shownIn(db, hour),
 		db
-			.prepare("SELECT p.id, p.name, s.name AS site, s.time_zone FROM placements p JOIN sites s ON s.id = p.site_id")
-			.all<{ id: number; name: string; site: string; time_zone: string }>(),
+			.prepare(`SELECT p.id, p.name, s.name AS site, s.time_zone, ${RULES_OF} FROM placements p JOIN sites s ON s.id = p.site_id`)
+			.all<{ id: number; name: string; site: string; time_zone: string; rules: string | null }>(),
 	]);
 	for (const [placement, all] of shown) {
 		const spot = spots.find((one) => one.id === placement);
 		if (!spot) continue;
+		const rules = readRules(spot.rules);
+		const { years } = SURE[rules.sure];
 		const hours = async (from: number, until: number, of = placement) =>
 			(
 				await db.prepare("SELECT crowd FROM crowds WHERE placement_id = ? AND hour >= ? AND hour < ?").bind(of, from, until).all<{ crowd: string }>()
@@ -207,9 +216,10 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 		const since = first.results[0]?.hour as number | null;
 		const knows = since !== null && since <= hour - LEARNS;
 		let findings: Finding[] = [];
-		if (knows) {
-			if (isOdd(crowd, sums, isHost, shown.size)) findings = judge(crowd, await hours(hour - REMEMBERS, hour), isHost, shown.size);
-		} else {
+		// Off, it still learns, so that it can be turned on again.
+		if (rules.judging && knows) {
+			if (isOdd(crowd, sums, isHost, shown.size, years)) findings = judge(crowd, await hours(hour - REMEMBERS, hour), isHost, shown.size, years);
+		} else if (rules.judging) {
 			// A placement that is new is compared with the one of its website that most readers see.
 			const other = await db
 				.prepare(
@@ -220,12 +230,25 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 				)
 				.bind(placement, hour, LEARNS)
 				.first<{ id: number; sums: string }>();
-			if (other && isOdd(crowd, unpackSums(other.sums), isHost, shown.size))
-				findings = judge(crowd, await hours(hour - REMEMBERS, hour, other.id), isHost, shown.size);
+			if (other && isOdd(crowd, unpackSums(other.sums), isHost, shown.size, years))
+				findings = judge(crowd, await hours(hour - REMEMBERS, hour, other.id), isHost, shown.size, years);
 		}
 		const steps: D1PreparedStatement[] = [];
-		for (const finding of findings) {
-			const chosen = choose(all, finding);
+		const flagged = new Set<One>();
+		const alert = async (finding: Finding, taken: Taken[]): Promise<D1PreparedStatement[]> => {
+			if (!rules.emails || steps.length > 0) return [];
+			const lately = await db
+				.prepare("SELECT 1 FROM set_aside WHERE placement_id = ? AND hour >= ?")
+				.bind(placement, hour - 24)
+				.first();
+			return lately ? [] : [alerting(db, telling(spot, finding, taken, rules.flagged === "out"), now)];
+		};
+		const flag = async (finding: Finding) => {
+			const chosen = choose(
+				all.filter((one) => !flagged.has(one)),
+				finding,
+			);
+			for (const one of chosen) flagged.add(one);
 			const taken = addUp(chosen, spot.time_zone);
 			const its = crowdOf(chosen);
 			for (const [network, ways] of its)
@@ -233,14 +256,11 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 					network,
 					(crowd.get(network) ?? []).map((many, way) => many - ways[way]),
 				);
-			const lately = await db
-				.prepare("SELECT 1 FROM set_aside WHERE placement_id = ? AND hour >= ?")
-				.bind(placement, hour - 24)
-				.first();
+			const told = await alert(finding, taken);
 			steps.push(
 				db
 					.prepare(
-						"INSERT INTO set_aside (placement_id, hour, networks, came, usual, served, seen, clicks, crowd, taken) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO set_aside (placement_id, hour, networks, came, usual, served, seen, clicks, crowd, taken, why, auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 					)
 					.bind(
 						placement,
@@ -251,10 +271,15 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 						...(["served", "seen", "clicks"] as const).map((name) => taken.reduce((so, one) => so + one[name], 0)),
 						pack(its),
 						JSON.stringify(taken),
+						finding.limit ? "limit" : "",
+						Number(rules.flagged === "out"),
 					),
-				...(lately ? [] : [alerting(db, telling(spot, finding, taken), now)]),
+				...told,
 			);
-		}
+		};
+		for (const finding of without(findings, rules.trusted)) await flag(finding);
+		// What is flagged already isn't over a limit too.
+		for (const finding of overLimits(crowd, { network: rules.network_hour, placement: rules.placement_hour }, rules.trusted)) await flag(finding);
 		// With a day behind it, an hour teaches no more than a part of what it had, however much came.
 		const taught = since !== null && since <= hour - 24 ? lesson(crowd, Number(first.results[0]?.most ?? 0)) : crowd;
 		await db.batch([
@@ -283,18 +308,23 @@ export function fromWhere(networks: number[]): string {
 	return `${isHost(one) ? "A hosting company’s network" : "One network"}${one > 0 ? ` (AS${one})` : ""}`;
 }
 
-const telling = (spot: { name: string; site: string }, { networks, came, usual }: Finding, taken: Taken[]) => ({
-	subject: `Views that don’t look like your readers in ${spot.name} on ${spot.site}`,
+const telling = (spot: { name: string; site: string }, { networks, came, usual, limit }: Finding, taken: Taken[], out: boolean) => ({
+	subject: limit ? `More views than your limit in ${spot.name} on ${spot.site}` : `Views that don’t look like your readers in ${spot.name} on ${spot.site}`,
 	text: `${
-		networks.length === 0
-			? `${many(came)} views came in an hour from networks everywhere, and about ${many(usual)} of them went as your readers’ do. The rest all did the same thing, as programs do and a crowd of readers doesn’t`
-			: `${fromWhere(networks)} brought ${many(came)} views in an hour, where ${usual > 0 ? `about ${many(usual)}` : "next to none"} would be usual while your other readers came as they did. They also went another way than your readers’ do`
-	}: how soon they were counted, and whether the ad was seen and clicked.
+		limit
+			? `${networks.length === 0 ? "This placement" : fromWhere(networks)} brought ${many(came)} views in an hour, and you set a limit of ${many(usual)}`
+			: `${unusual(networks, came, usual)}: how soon they were counted, and whether the ad was seen and clicked`
+	}.
 
-So ${many(taken.reduce((so, one) => so + one.served, 0))} of them are flagged. They still count, and nothing was paused. Reports lists each hour this happens, under Flagged views. There you can take them out of the counts, or say that they were readers, so that such readers aren’t flagged again.
+So ${many(taken.reduce((so, one) => so + one.served, 0))} of them ${out ? "were taken out of the counts, as you chose. The ads weren’t paused" : "are flagged. They still count, and nothing was paused"}. Reports lists each hour this happens, under Flagged views. There you can ${out ? "put them back" : "take them out of the counts"}, or say that they were readers${limit ? "" : ", so that such readers aren’t flagged again"}. What counts, in the Server folder, has the choices about all of this.
 
 You get no other email about this placement while it goes on.`,
 });
+
+const unusual = (networks: number[], came: number, usual: number): string =>
+	networks.length === 0
+		? `${many(came)} views came in an hour from networks everywhere, and about ${many(usual)} of them went as your readers’ do. The rest all did the same thing, as programs do and a crowd of readers doesn’t`
+		: `${fromWhere(networks)} brought ${many(came)} views in an hour, where ${usual > 0 ? `about ${many(usual)}` : "next to none"} would be usual while your other readers came as they did. They also went another way than your readers’ do`;
 
 /** One time that something was flagged, for a screen or a tool. */
 export interface Aside {
@@ -307,7 +337,10 @@ export interface Aside {
 	time_zone: string;
 	networks: number[];
 	came: number;
+	/** What is usual, or the limit it is over. */
 	usual: number;
+	/** "limit" where it is over a limit that the operator set, whatever it looks like. */
+	why: "" | "limit";
 	served: number;
 	seen: number;
 	clicks: number;
@@ -323,7 +356,7 @@ export async function asides(db: D1Database, from: string, to: string, sites?: n
 	const start = (day: string) => Date.parse(`${day}T00:00:00Z`) / 3_600_000;
 	const { results } = await db
 		.prepare(
-			`SELECT a.id, a.placement_id, s.name AS site, p.name AS placement, a.hour, s.time_zone, a.networks, a.came, a.usual, a.served, a.seen, a.clicks, a.out, a.back
+			`SELECT a.id, a.placement_id, s.name AS site, p.name AS placement, a.hour, s.time_zone, a.networks, a.came, a.usual, a.served, a.seen, a.clicks, a.why, a.out, a.back
 			FROM set_aside a JOIN placements p ON p.id = a.placement_id JOIN sites s ON s.id = p.site_id
 			WHERE a.hour BETWEEN ?1 AND ?2 AND ${sites ? `s.id IN ${listOf(sites)}` : "1 = 1"} ORDER BY a.hour DESC, a.id DESC LIMIT 1000`,
 		)
@@ -343,10 +376,10 @@ export async function say(db: D1Database, id: number, what: "out" | "readers", a
 	await ready(db);
 	const one = await db
 		.prepare(
-			`SELECT a.placement_id, a.hour, a.crowd, a.taken, a.served, a.out, a.back FROM set_aside a JOIN placements p ON p.id = a.placement_id WHERE a.id = ? AND ${sites ? `p.site_id IN ${listOf(sites)}` : "1 = 1"}`,
+			`SELECT a.placement_id, a.hour, a.crowd, a.taken, a.served, a.why, a.out, a.back FROM set_aside a JOIN placements p ON p.id = a.placement_id WHERE a.id = ? AND ${sites ? `p.site_id IN ${listOf(sites)}` : "1 = 1"}`,
 		)
 		.bind(id)
-		.first<{ placement_id: number; hour: number; crowd: string; taken: string; served: number; out: number; back: number }>();
+		.first<{ placement_id: number; hour: number; crowd: string; taken: string; served: number; why: string; out: number; back: number }>();
 	if (!one) throw new Problem("That isn’t there any more. Open Reports again.");
 	if (one.back > 0) throw new Problem("Those count as readers already.");
 	if (what === "out" && one.out > 0) throw new Problem("Those were taken out already.");
@@ -354,7 +387,7 @@ export async function say(db: D1Database, id: number, what: "out" | "readers", a
 	const moves =
 		what === "out" || one.out > 0
 			? [
-					...moving(db, one.placement_id, JSON.parse(one.taken) as Taken[], sign),
+					...moving(db, one.placement_id, JSON.parse(one.taken) as Taken[], sign, one.why === "limit" ? "over-hour" : "unlike"),
 					// The days that were added up already have them too (sums.ts).
 					db
 						.prepare(

@@ -2003,6 +2003,7 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 const USED: Record<Table, string[]> = {
 	sites: [
 		"placements WHERE site_id = ?1",
+		"traffic_rules WHERE site_id = ?1",
 		"totals WHERE site_id = ?1",
 		"sponsor_requests WHERE site_id = ?1",
 		"codes WHERE site_id = ?1",

@@ -276,7 +276,7 @@ export function audited(facts: Facts): Audited[] {
 	for (const one of facts.totals) byDay.set(one.day, [...(byDay.get(one.day) ?? []), one]);
 	const asked = new Map(facts.requests.map((one) => [`${one.day} ${one.placement_id}`, one]));
 	const busy = new Set([...facts.requests.filter((one) => one.requests > 0), ...facts.totals].map((one) => one.day).concat(facts.busy ?? []));
-	const over = new Set(facts.ceiling.map((one) => `${one.day} ${one.flight_id} ${one.reason ?? "ceiling"}`));
+	const over = new Set(facts.ceiling.map((one) => `${one.day} ${one.flight_id} ${!one.reason || one.reason === "over-hour" ? "ceiling" : one.reason}`));
 	const needing = new Set(facts.needing);
 	const unwanted = new Set(facts.hidden.map((one) => `${one.day} ${one.flight_id}`));
 	const sells = new Map(facts.categories.map((one) => [one.id, parts(one.categories)]));
@@ -473,7 +473,7 @@ const SAYS: Record<Why, string> = {
 	goal: "Its goal was reached",
 	pace: "It had that day’s part of its goal",
 	unlike: "Some of it didn’t look like readers, and was taken out of the counts",
-	ceiling: "It reached the most one ad counted in a day then, and what came after isn’t counted",
+	ceiling: "It reached the most that counts in a day or an hour, and what was over it isn’t counted",
 	crowd: "More than 100% was sold, so everyone got less",
 	aimed: "Bookings for some pages, devices or countries only were sold on top",
 	full: "All of it was sold to others, so nothing was left to split",
@@ -496,7 +496,7 @@ const TELLS: Record<Why, string> = asWords({
 	goal: "You had all the times served that you booked",
 	pace: "You had that day’s part of what you booked",
 	unlike: "Some didn’t look like readers",
-	ceiling: "It reached the most that was counted in a day then",
+	ceiling: "It reached the most that counts in a day or an hour",
 	crowd: "The spot was shared with more advertisers than it had room for",
 	aimed: "The spot was shared with more advertisers on some pages",
 	full: "Nothing was left to share",
@@ -657,7 +657,7 @@ export async function factsOf(db: D1Database, site: Facts["site"], about: number
 					.bind(site.id, from, to, JSON.stringify(rivals)),
 		db
 			.prepare(
-				"SELECT r.day, r.flight_id, r.reason FROM json_each(?2) d CROSS JOIN json_each(?3) f CROSS JOIN refused r ON r.day = d.value AND r.site_id = ?1 AND r.flight_id = f.value AND r.reason IN ('ceiling', 'unlike') AND r.refused > 0",
+				"SELECT r.day, r.flight_id, r.reason FROM json_each(?2) d CROSS JOIN json_each(?3) f CROSS JOIN refused r ON r.day = d.value AND r.site_id = ?1 AND r.flight_id = f.value AND r.reason IN ('ceiling', 'unlike', 'over-hour') AND r.refused > 0",
 			)
 			.bind(site.id, every, ids),
 		db

@@ -171,7 +171,7 @@ function flagged(aside: Aside[]): Block[] {
 	return [
 		{
 			type: "context",
-			text: "Far more came than that placement’s last two weeks explain, from one place or as a flood from everywhere, and they didn’t do what its readers do. They count until you take them out. If they were readers, say so, and readers like them aren’t flagged again.",
+			text: "Far more came than that placement’s last two weeks explain, from one place or as a flood from everywhere, and they didn’t do what its readers do, or it is over a limit you set. They count until you take them out, unless you chose that they go right away. If they were readers, say so, and readers like them aren’t flagged again.",
 		},
 		table(
 			[
@@ -191,9 +191,9 @@ function flagged(aside: Aside[]): Block[] {
 			aside.map((one) => ({
 				when: new Date(one.at * 1000).toLocaleString("en-US", { timeZone: one.time_zone, month: "short", day: "numeric", hour: "numeric" }),
 				placement: `${one.site}: ${one.placement}`,
-				from: fromWhere(one.networks),
+				from: `${fromWhere(one.networks)}${one.why === "limit" ? `, over your limit of ${one.usual.toLocaleString("en-US")}` : ""}`,
 				came: one.came,
-				usual: one.usual,
+				usual: one.why === "limit" ? "" : one.usual,
 				served: one.served,
 				seen: one.seen,
 				clicks: one.clicks,
@@ -224,7 +224,7 @@ function flagged(aside: Aside[]): Block[] {
 								value: { id: one.id, placement: one.placement_id },
 								confirm: {
 									title: "Were these readers?",
-									text: `${one.served.toLocaleString("en-US")} views ${one.out > 0 ? "go back in" : "stay in"} the counts. The server takes readers like them for yours from then on, and that can’t be undone.`,
+									text: `${one.served.toLocaleString("en-US")} views ${one.out > 0 ? "go back in" : "stay in"} the counts. ${one.why === "limit" ? "That can’t be undone." : "The server takes readers like them for yours from then on, and that can’t be undone."}`,
 									confirm: "They were readers",
 									deny: "Not yet",
 								},

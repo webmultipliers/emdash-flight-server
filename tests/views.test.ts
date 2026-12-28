@@ -99,7 +99,7 @@ test("the search answers with places, and offers only what someone's job include
 			await route.handler({
 				input: { type: "block_action", action_id: "find", value: { words } },
 				user: { id, role, email: `${id}@example.com` },
-				request: { url: "https://ads.example/_emdash/api" },
+				request: new Request("https://ads.example/_emdash/api"),
 			})
 		).found;
 	assert.deepEqual(await find("ada", 50), commands());

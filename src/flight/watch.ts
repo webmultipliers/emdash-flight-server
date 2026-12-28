@@ -70,7 +70,7 @@ function rushed(placement: Placement, site: Site, { asked, usual }: { asked: num
 
 A popular article or a link from somewhere else can be the reason. So can a program that calls itself a browser: then many ads are served, and hardly any are seen or clicked. Today’s numbers are under Reports, and your website’s own statistics say where the readers came from.
 
-Nothing was paused or left out of the counts. If these aren’t readers, pause the orders there, or turn the placement off, until it is over. You get no other email about it while it goes on.`,
+Nothing was paused. What comes out of proportion from one place, and doesn’t do what your readers do, is taken out of the counts within two hours or so, and Reports lists it under Set aside. To stop the ads too, pause the orders there, or turn the placement off, until it is over. You get no other email about it while it goes on.`,
 	};
 }
 

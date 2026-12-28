@@ -216,17 +216,15 @@ test("a website that stops asking is told, and so is an order that ends soon, on
 	assert.deepEqual(await check(8), [], "it is renewed already");
 });
 
-test("a placement asked for more than is counted in a day isn't said to have gone quiet", async () => {
-	const { db, sqlite, site, placement, sent, send } = await office();
-	await add(db, "sites", { ceiling: "1000" }, site);
+test("a placement that is asked for thousands of ads an hour isn't said to have gone quiet", async () => {
+	const { db, sqlite, placement, sent, send } = await office();
 	const asks = sqlite.prepare(
-		"INSERT INTO requests (placement_id, day, requests, filled) VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET requests = min(5000, requests + excluded.requests)",
+		"INSERT INTO requests (placement_id, day, requests, filled) VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET requests = requests + excluded.requests",
 	);
 	const start = Math.floor(NOW / 86400) * 86400;
 	const told: string[] = [];
 	for (let hour = 1; hour < 24 * 9; hour++) {
 		const now = start + hour * 3600;
-		// Full by the fifth hour of each day, though readers come all day.
 		asks.run(placement, new Date(now * 1000 - 1000).toISOString().slice(0, 10), 1000);
 		await watch(db, now);
 		await send(now);

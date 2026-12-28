@@ -7,7 +7,6 @@ import { count, purge } from "../src/flight/count.ts";
 import { keyOf } from "../src/flight/key.ts";
 import { issue, rowOf, sign } from "../src/flight/tokens.ts";
 import { decide } from "../src/flight/decide.ts";
-import { TALLIED } from "../src/flight/sites.ts";
 import { csv, inView, report } from "../src/flight/report.ts";
 import { add, NOW, setUp } from "./helpers.ts";
 
@@ -109,19 +108,16 @@ test("one served in time is still seen and clicked later", async () => {
 	assert.deepEqual(totals(), { served: 1, seen: 1, clicks: 1 });
 });
 
-test("a flood stops at the day's ceiling", async () => {
+test("no view is dropped for being one too many, and what isn't counted is still told", async () => {
 	const { sqlite, send, totals, refused, shows } = await counting();
+	// A server from before 0.104.0 may still have a number here.
 	sqlite.exec("UPDATE sites SET ceiling = 2");
-	for (let turn = 0; turn < 3; turn++) await send(["served"], 2, { token: ((await shows()) as { token: string }).token });
-	assert.deepEqual(totals(), { served: 2, seen: 0, clicks: 0 });
-	assert.deepEqual(refused(), { ceiling: 1 });
-	// Far past it nothing is written any more: not the day's row, and not that a showing was there.
-	const written = () => sqlite.prepare("SELECT (SELECT SUM(messages) FROM totals) AS messages, (SELECT SUM(length(tokens)) FROM used_together) AS kept").get();
-	for (let turn = 0; turn < 7; turn++) await send(["served", "seen"], 2, { token: ((await shows()) as { token: string }).token });
-	assert.deepEqual([totals(), written()?.messages], [{ served: 2, seen: 2, clicks: 0 }, 2 * TALLIED]);
-	const full = written();
-	await send(["served", "seen", "click"], 2, { token: ((await shows()) as { token: string }).token });
-	assert.deepEqual([totals(), written()], [{ served: 2, seen: 2, clicks: 0 }, full]);
+	const old = ((await shows()) as { token: string }).token;
+	for (let turn = 0; turn < 60; turn++) await send(["served", "seen", "click"], 2, { token: ((await shows()) as { token: string }).token });
+	assert.deepEqual([totals(), refused()], [{ served: 60, seen: 60, clicks: 60 }, {}]);
+	sqlite.exec("UPDATE totals SET served = 30000000, seen = 30000000");
+	await send(["served", "seen"], 2, { token: old });
+	assert.deepEqual(totals(), { served: 30_000_001, seen: 30_000_001, clicks: 60 });
 });
 
 test("a click after midnight counts on the day of its showing", async () => {

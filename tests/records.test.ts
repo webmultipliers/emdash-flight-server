@@ -584,7 +584,7 @@ test("a report follows a placement from request to click", async () => {
 	const { path } = await report(db, readAsked({}, "2027-01-10"));
 	assert.deepEqual(
 		path.map((one) => ({ ...one })),
-		[{ site: "Shop", placement: "Top", requests: 2, filled: 1, served: 0, seen: 0, clicks: 0, thanks: 0, full: false, did: {} }],
+		[{ site: "Shop", placement: "Top", requests: 2, filled: 1, served: 0, seen: 0, clicks: 0, thanks: 0, did: {} }],
 	);
 });
 
@@ -619,8 +619,8 @@ test("the overview says when counts were left out", async () => {
 	const overview = async () =>
 		JSON.stringify(screen({ view: "overview" }, await everything(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
 	assert.doesNotMatch(await overview(), /left out/);
-	sqlite.prepare("INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('2027-01-09', 1, ?, 'ceiling', 1200)").run(flight);
-	assert.match(await overview(), /1,200 came after that/);
+	sqlite.prepare("INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('2027-01-09', 1, ?, 'unlike', 1200)").run(flight);
+	assert.match(await overview(), /1,200 [^"]*look/);
 });
 
 test("a value every object has isn't one of the choices", async () => {

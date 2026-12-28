@@ -18,6 +18,7 @@ import { FOR_SITE, listOf } from "./scope.ts";
 import { allows, type SiteRow, toSite } from "./sites.ts";
 import { type Actor, must, Problem } from "./store.ts";
 import { BY_AD } from "./sums.ts";
+import { counts, REFUSED_EXACT, steps } from "./tally.ts";
 import { dayIn } from "./time.ts";
 import { hash } from "./tokens.ts";
 import { asWords, told } from "./words.ts";
@@ -142,9 +143,9 @@ export async function reach(db: D1Database, body: unknown, origin: string | null
 	if (!allows(site, origin) || !goalsOf(site.goals).some((one) => one.key === goal)) return;
 	await db
 		.prepare(
-			"INSERT INTO reached (flight_id, creative_id, goal, day, times) VALUES (?, ?, ?, ?, 1) ON CONFLICT DO UPDATE SET times = times + 1 WHERE times < ?",
+			`INSERT INTO reached (flight_id, creative_id, goal, day, times) VALUES (?, ?, ?, ?, 1) ON CONFLICT DO UPDATE SET times = times + ${steps("times", REFUSED_EXACT)} WHERE ${counts("times", REFUSED_EXACT)}`,
 		)
-		.bind(flight, creative, goal, dayIn(now, site.time_zone), site.ceiling)
+		.bind(flight, creative, goal, dayIn(now, site.time_zone))
 		.run();
 }
 

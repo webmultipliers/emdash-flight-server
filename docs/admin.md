@@ -66,7 +66,7 @@ What you have to sell: your websites and the places on them.
 
 ### Reports
 
-How it went, for you, your sponsors and your bookkeeper: what became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
+How it went, for you, your sponsors and your bookkeeper: what became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too. **Set aside** lists views that [didn't look like your readers](costs.md#telling-readers-from-programs), with a button to count them after all.
 
 ### Activity
 

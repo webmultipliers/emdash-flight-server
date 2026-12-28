@@ -36,7 +36,6 @@ import { traced } from "./goals.ts";
 import { lastingKey } from "./key.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./limits.ts";
 import { parts } from "./pages.ts";
-import { TALLIED } from "./sites.ts";
 import { leftToday, weekHourIn } from "./time.ts";
 import { type Running, together } from "./together.ts";
 import { sign } from "./tokens.ts";
@@ -309,8 +308,8 @@ interface Waiting extends Batch {
 }
 /** A part of it, that one trip to the database writes. */
 interface Batch {
-	ads: Map<string, { day: string; site: number; placement: number; flight: number; creative: number; ceiling: number } & Counts>;
-	asked: Map<string, { day: string; placement: number; ceiling: number; requests: number; filled: number }>;
+	ads: Map<string, { day: string; site: number; placement: number; flight: number; creative: number } & Counts>;
+	asked: Map<string, { day: string; placement: number; requests: number; filled: number }>;
 	marks: Map<string, { email: number; mark: string; ad: Pick<Part, "flight" | "creative"> | null }>;
 	moved: Set<number>;
 }
@@ -427,9 +426,9 @@ function writing(db: D1Database, its: Batch): D1PreparedStatement[] {
 			db
 				.prepare(
 					`INSERT INTO requests (day, placement_id, requests, filled) VALUES (?1, ?2, ?3, ?4)
-					ON CONFLICT DO UPDATE SET requests = requests + excluded.requests, filled = filled + excluded.filled WHERE requests < ?5`,
+					ON CONFLICT DO UPDATE SET requests = requests + excluded.requests, filled = filled + excluded.filled`,
 				)
-				.bind(one.day, one.placement, one.requests, one.filled, one.ceiling * TALLIED),
+				.bind(one.day, one.placement, one.requests, one.filled),
 		);
 	}
 	for (const one of its.ads.values()) {
@@ -440,29 +439,27 @@ function writing(db: D1Database, its: Batch): D1PreparedStatement[] {
 				db
 					.prepare(
 						`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, clicks)
-						SELECT ?1, ?2, ?3, ?4, MIN(?5, MAX(0, ?7 - t.served)), MIN(?6, MAX(0, ?7 - t.clicks)) FROM totals t
-						WHERE t.day = ?1 AND t.placement_id = ?2 AND t.flight_id = ?3 AND t.creative_id <> ?4 AND (t.served < ?7 OR t.clicks < ?7)
+						SELECT ?1, ?2, ?3, ?4, ?5, ?6 FROM totals t
+						WHERE t.day = ?1 AND t.placement_id = ?2 AND t.flight_id = ?3 AND t.creative_id <> ?4
 						ON CONFLICT DO UPDATE SET served = served + excluded.served, clicks = clicks + excluded.clicks`,
 					)
-					.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.clicks, one.ceiling),
+					.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.clicks),
 				db
 					.prepare(
 						`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, clicks, hosted)
-						VALUES (?1, ?2, ?3, ?8, ?4, MIN(?5, ?7), MIN(?6, ?7), MIN(?9, ?7))
-						ON CONFLICT DO UPDATE SET served = served + MIN(excluded.served, MAX(0, ?7 - served)), clicks = clicks + MIN(excluded.clicks, MAX(0, ?7 - clicks)),
-							hosted = hosted + MIN(excluded.hosted, MAX(0, ?7 - served)) WHERE served < ?7 OR clicks < ?7`,
+						VALUES (?1, ?2, ?3, ?7, ?4, ?5, ?6, ?8)
+						ON CONFLICT DO UPDATE SET served = served + excluded.served, clicks = clicks + excluded.clicks, hosted = hosted + excluded.hosted`,
 					)
-					.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.clicks, one.ceiling, one.site, one.hosted),
+					.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.clicks, one.site, one.hosted),
 			);
 		statements.push(
 			db
 				.prepare(
 					`INSERT INTO email_totals (day, placement_id, flight_id, creative_id, loads, ahead, unnamed, clicks, automatic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 					ON CONFLICT DO UPDATE SET loads = loads + excluded.loads, ahead = ahead + excluded.ahead, unnamed = unnamed + excluded.unnamed,
-						clicks = clicks + excluded.clicks, automatic = automatic + excluded.automatic
-					WHERE loads + clicks + automatic < ?`,
+						clicks = clicks + excluded.clicks, automatic = automatic + excluded.automatic`,
 				)
-				.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.ahead, one.unnamed, one.clicks, one.automatic, one.ceiling * TALLIED),
+				.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.ahead, one.unnamed, one.clicks, one.automatic),
 		);
 	}
 	const marked = [...its.marks.values()];
@@ -498,12 +495,12 @@ function tally(its: Waiting, state: State, ad: Pick<Part, "flight" | "creative">
 	const { today: day, placement, site } = state;
 	if (asked) {
 		const key = `${day} ${placement.id}`;
-		const one = its.asked.get(key) ?? { day, placement: placement.id, ceiling: site.ceiling, requests: 0, filled: 0 };
+		const one = its.asked.get(key) ?? { day, placement: placement.id, requests: 0, filled: 0 };
 		its.asked.set(key, { ...one, requests: one.requests + 1, filled: one.filled + (ad ? 1 : 0) });
 	}
 	if (!ad) return;
 	const key = `${day} ${placement.id} ${ad.flight} ${ad.creative}`;
-	const one = its.ads.get(key) ?? { day, site: site.id, placement: placement.id, flight: ad.flight, creative: ad.creative, ceiling: site.ceiling, ...counts() };
+	const one = its.ads.get(key) ?? { day, site: site.id, placement: placement.id, flight: ad.flight, creative: ad.creative, ...counts() };
 	for (const [name, many] of Object.entries(what)) one[name as keyof Counts] += many;
 	its.ads.set(key, one);
 }

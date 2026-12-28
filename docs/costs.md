@@ -73,11 +73,27 @@ It says how the program behaves, not how fast Cloudflare is. There, many copies 
 
 ### The limits that are there on purpose
 
-They keep a flood of requests from running up your bill or your counts.
+They stop one machine that asks without a pause. No view is left out for how many came before it that day.
 
 - One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. A page that asks for several ads at once counts as that many. Counting has the same limits.
-- An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.
-- How often a placement is asked for an ad is counted up to five times that in a day, so 100,000 times. After that ads still show, and nothing more is written for the question. **Reports** says so where it happened, because the numbers there are then too low.
+- How often a placement is asked for an ad is counted one by one up to 100,000 times a day. After that only some of the questions are written down, each for several, so the number stays right to about half a percent and a flood writes little. What an ad did, served, seen or clicked, is always counted one by one.
+
+### Telling readers from programs
+
+A program that calls itself a browser can load your page thousands of times. A popular article can bring as many readers. How many came doesn't tell the two apart, so Flight has no number that is too many. It looks at where they came from and what they did, and **compares each placement with its own last two weeks**.
+
+Once an hour it looks at the hour before the last one, and asks two things of each network readers come from, such as a phone company's:
+
+1. **Did it bring far more than its part?** A popular article brings readers from everywhere, and every network rises with it. A program runs somewhere, and only that part grows.
+2. **Did its views go another way than your readers' do?** How soon each was counted, and whether the ad was seen and clicked.
+
+Only when both are so, far beyond anything that placement ever had, is something taken out of the counts, and only what is over that network's usual part. How much a normal hour goes up and down is measured on your own website, so one that is lively anyway needs more to stand out.
+
+- You get an email the first time in a day, and **Reports** lists each hour under **Set aside**: where they came from, how many came and how many are usual there.
+- **Put back** counts them again. From then on such readers are some of that placement's own.
+- A new placement is looked at once it has a week behind it.
+- An hour with [far more requests than usual](emails.md#when-traffic-jumps) gets you an email as well, whoever they came from.
+- Ads in emails aren't looked at this way, because a mail service opens them for its readers.
 
 ## If your website gets busy
 
@@ -90,9 +106,8 @@ On a small website, direct sponsorships cost little or nothing to run. On a busy
 1. **Take the $5 plan before you need it**, with [a spending limit](#set-a-spending-limit) and a budget alert. When a day of the free plan is used up, ads stop until midnight UTC.
 2. **Put the script only on pages that show ads.**
 3. **Decide what an unsold slot is worth.** Your own ad there costs what a sold one does. A slot that closes writes a third as much.
-4. **Look at the day's limit.** An ad counts 20,000 times a day in one placement, and what comes after that is shown and not counted. Raise it on the site's screen before a busy day, up to 10 million. A higher limit also lets a flood count and cost more, so don't raise it further than your readers go. Where a placement was asked for more often than is written down, **Reports** says that its numbers are too low.
-5. **Keep heavy work away from your busiest hours**: reports of a whole year, imports and backups use the database your ads wait for.
-6. **Give websites that have nothing to do with each other a server each.** Each then has its own database, and one's rush doesn't slow the other. Keep [a network](network.md) on one server if you sell across it.
+4. **Keep heavy work away from your busiest hours**: reports of a whole year, imports and backups use the database your ads wait for.
+5. **Give websites that have nothing to do with each other a server each.** Each then has its own database, and one's rush doesn't slow the other. Keep [a network](network.md) on one server if you sell across it.
 
 ### Where the price changes
 
@@ -104,7 +119,7 @@ On a small website, direct sponsorships cost little or nothing to run. On a busy
 
 ### What it will not do quietly
 
-It never shows a paused ad from a hidden copy, never makes up a count, and never lets a flood write without an end. When the database doesn't answer in three seconds, the slot closes and your page goes on without the ad.
+It never shows a paused ad from a hidden copy, never makes up a count, and never stops counting because many came. When the database doesn't answer in three seconds, the slot closes and your page goes on without the ad.
 
 ### When to get help
 

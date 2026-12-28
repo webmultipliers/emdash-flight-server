@@ -27,6 +27,7 @@ const DONE_BY: Record<string, string> = {
 	"archive-old": "archive_old",
 	payment: "record_payment",
 	"payment-off": "remove_payment",
+	"put-back": "set_aside",
 	figure: "own_numbers figure-off",
 	credit: "credit credit-use credit-back credit-end",
 	split: "order_prices prices",

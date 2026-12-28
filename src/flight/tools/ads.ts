@@ -8,6 +8,7 @@ import { tagsOf } from "../check.ts";
 import { deadIn } from "../found.ts";
 import { followed, forgetLink } from "../follow.ts";
 import { MOST_ZIP, upload } from "../html.ts";
+import { asides, fromWhere, putBack } from "../judged.ts";
 import { linksIn } from "../inside.ts";
 import { trustLinks } from "../look.ts";
 import { changeMany, changesFor, closedTo, isChangeable, MOST as TOGETHER, plan, readChange, wantMany, warned } from "../many.ts";
@@ -20,6 +21,7 @@ import { homeOf, onSites } from "../sites.ts";
 import { archiveOld, dropTags, Problem, save } from "../store.ts";
 import { talkOn, weWrote } from "../talk.ts";
 import { wantOf } from "../load.ts";
+import { addDays } from "../time.ts";
 import { type Entry, zip } from "../zip.ts";
 import { day, type Desk, flightsOf, id, load, said, type Tool, tool, told, UNTRUSTED } from "./shared.ts";
 
@@ -54,6 +56,36 @@ async function packed(files: { name: string; text?: string; base64?: string }[])
 }
 
 export const ads: Record<string, Tool> = {
+	set_aside: tool({
+		description:
+			"Views that the server took out of the counts because they didn't look like readers: they came from one network far out of proportion to a placement's own last two weeks, and went another way than its readers' do. look lists them for some days, with where they came from, how many came and how many are usual. put_back counts one lot again, by its aside_id, and the server takes readers like them for the placement's own from then on. Only the operator can say that they were real readers, so ask before put_back.",
+		input: z.object({
+			do: z.enum(["look", "put_back"]),
+			aside_id: id.optional().describe("For put_back, from look"),
+			from: day.optional().describe("The first day to look at. Without it, two weeks back"),
+			to: day.optional(),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { do: what, aside_id: which, from, to }) {
+			if (what === "put_back") {
+				if (which === undefined) throw new Problem("Give the aside_id, from look.");
+				await putBack(db, which, actor, now, actor.sites);
+				return { result: "They count again." };
+			}
+			const today = new Date(now * 1000).toISOString().slice(0, 10);
+			const its = await asides(db, from ?? addDays(today, -14), to ?? addDays(today, 1), actor.sites);
+			return {
+				note: UNTRUSTED,
+				rows: its.map(({ id: aside, at, networks, back, time_zone: _, ...one }) => ({
+					aside_id: aside,
+					hour: new Date(at * 1000).toISOString(),
+					from: fromWhere(networks),
+					...one,
+					put_back: back > 0,
+				})),
+			};
+		},
+	}),
 	write_to_sponsor: tool({
 		description:
 			"Write under an ad, for its sponsor to read on their private page, where they can answer. Nobody is emailed. It can't be taken back, so show the operator the words first. Get the creative to read the talk so far.",

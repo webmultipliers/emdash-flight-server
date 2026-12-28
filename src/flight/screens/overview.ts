@@ -271,7 +271,7 @@ export function overview(
 		}
 	const sums = { served: 0, seen: 0, clicks: 0 };
 	for (const one of did.values()) for (const name of ["served", "seen", "clicks"] as const) sums[name] += one[name];
-	const over = all.refused.find((one) => one.reason === "ceiling");
+	const over = all.refused.find((one) => one.reason === "unlike");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	const asked = [...new Set(all.amending.map((one) => one.order_id))];
 	const free = toOffer(all, today).length;
@@ -376,13 +376,12 @@ export function overview(
 					EMAILS,
 				]
 			: []),
-		...(over
+		...(over && over.refused > 0
 			? [
 					{
 						type: "banner",
-						variant: "alert",
-						title: "Some counts were left out",
-						description: `A flight counts only so many of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that in the last ${LATELY} days. If they were real readers, raise the limit on their site’s screen.`,
+						title: "Some views didn’t look like your readers",
+						description: `${over.refused.toLocaleString("en-US")} were taken out of the counts in the last ${LATELY} days: they came from one place out of proportion, and went another way than your readers’ do. Reports lists them under Set aside. If they were real readers, put them back there.`,
 					} as Block,
 				]
 			: []),

@@ -114,7 +114,6 @@ Use an account on the $5 plan. The free plan stops at 100,000 requests a day for
    | --- | --- |
    | Name | `load-test` |
    | Domain | `load-test.example` |
-   | The most an ad counts in a day in one placement | `10000000`, the highest there is |
    | Pages, topics and words its flights can be for | `/a/* A pages` and `topic:b B`, each on a line of its own |
 
 4. For the run with emails, upload one picture of 600 by 100 pixels to the media library.
@@ -182,7 +181,6 @@ Its other limit is time. Who waits gives up on another's read after a second, tw
 - **A server for each website or network that sells by itself.** Two Workers have two databases, and one's burst doesn't slow the other. What is lost is one list of sponsors and [packages across websites](network.md). It costs nothing more, because one account's plan covers both.
 - **Ask less.** Put the script only on pages with a slot, and close a slot nobody bought instead of filling it.
 - **Give flights a last day of their own**, so that old ones aren't read.
-- **Raise the daily limit on purpose**, and know what it does to a report ([Costs and limits](costs.md#if-your-website-gets-busy)).
 - **Keep heavy work away from the peak**: reports of a year, imports and backups.
 
 ### Tier 2: less database work for each ad (possible)
@@ -267,7 +265,7 @@ A page that is open already keeps its ad until it asks again, after five minutes
 | D1 is down as an ad is counted | Nothing | The ad ran and isn't counted. Reports have it under what was chosen and never counted. The page doesn't send it again unless something more happens in the ad |
 | D1 is down as an email is opened | An empty line one pixel high in place of the picture | The same email to the administrators |
 | Too many requests from one network | Its readers get no ad for the rest of the minute | Counted nowhere |
-| The day's limit is reached | Ads go on | Counting stops there, and Reports say so |
+| A program loads pages in great numbers | Ads go on | An hour or two later what it did is taken out of the counts, with an email and a line in Reports ([how](costs.md#telling-readers-from-programs)) |
 | *Tier 3:* the snapshot can't be read again | Ads from the last one, for an agreed time, then none | The admin says how old it is |
 | *Tier 4:* the queue is behind | Nothing | "So far" on every number that isn't final, with the delay |
 | *Tier 5:* one part is down | Slots of that part close, others go on | Reports name the part that is missing, and add up nothing as if it were whole |

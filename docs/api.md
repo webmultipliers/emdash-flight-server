@@ -145,6 +145,7 @@ They are the same tools an AI app has, except eight that reach further than one 
 | `move_booking` | Sell and book | Give a flight other days, and its order with it where it has to. |
 | `change_many` | Sell and book | One change to up to 100 records, first to see what each becomes, and then for real. |
 | `order_prices` | Sell and book | Split an order’s price into parts to pay, or say what each of its lines costs. |
+| `set_aside` | Sell, book and manage placements | Views that were taken out of the counts because they didn’t look like readers: look at them, or put some back. |
 | `remove_payment` | Sell and book | Take away a payment that was typed by mistake. One from Stripe can’t be. |
 | `own_numbers` | Sell and book | Numbers of your own on an order’s results: look at them, add, change or remove one. |
 | `notes` | Sell and book, with contact details | Notes on a record for whoever works here: read them, write one, or say that one is dealt with. |

@@ -27,7 +27,6 @@ async function world() {
 	const records = await setUp();
 	const { db, sponsor, orderValues, flightValues, site, order } = records;
 	await add(db, "sites", { goals: "signup Sign-ups\nupgrade" }, site);
-	records.sqlite.exec("UPDATE sites SET ceiling = 3");
 	const env = { FLIGHT_DB: db, FLIGHT_LIMIT: { limit: async () => ({ success: true }) }, FLIGHT_CROWD: { limit: async () => ({ success: true }) } };
 	const ask = (path: string, init?: RequestInit) => handleFlight(new Request(SERVER + path, init), env as unknown as FlightEnv) as Promise<Response>;
 	const sell = async (teller: Teller, body: unknown, secret: string | null = teller.secret) => {
@@ -139,7 +138,7 @@ test("the link of a house ad says which ad it was, only on the site's own domain
 	);
 });
 
-test("a goal counts once it is listed, for a house ad of this site, up to the daily limit", async () => {
+test("a goal counts once it is listed, for a house ad of this site", async () => {
 	const { reach, kept, house, page, flight, creative, db, own } = await world();
 	assert.equal((await reach("signup", { more: { email: "jo@reader.example", id: "abc" } })).status, 200);
 	const [one] = kept("reached");
@@ -153,9 +152,9 @@ test("a goal counts once it is listed, for a house ad of this site, up to the da
 	assert.equal(kept("reached")[0].times, 1);
 	assert.equal(kept("reached").length, 1);
 	for (let again = 0; again < 5; again++) await reach("signup");
-	assert.equal(kept("reached")[0].times, 3, "a site's daily limit holds here too");
+	assert.equal(kept("reached")[0].times, 6);
 	const [came] = await outcomes(db, { creative: page });
-	assert.deepEqual([came.by, came.what, came.times, came.clicks, came.order_id], ["page", "Sign-ups", 3, 0, own]);
+	assert.deepEqual([came.by, came.what, came.times, came.clicks, came.order_id], ["page", "Sign-ups", 6, 0, own]);
 	assert.deepEqual(await outcomes(db, { sites: [999] }), []);
 });
 

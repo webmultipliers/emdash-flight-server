@@ -6,11 +6,11 @@
  */
 
 import { BY_AD, DID } from "./sums.ts";
-import { TALLIED } from "./sites.ts";
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
 import { bringing, BRINGS, fromUnits, owing, partOf, shared } from "./orders.ts";
 import { asideOf, earnedBy, isPaid, type Lines, pricedLines, sumOf } from "./prices.ts";
+import { type Aside, asides } from "./judged.ts";
 import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
@@ -77,6 +77,8 @@ export interface Report extends Asked {
 	pages: { site: string; placement: string; page: string; part: Part }[];
 	/** Posts and episodes. They are counted in a way of their own, and never added to the rest. */
 	links: Tracked[];
+	/** What was taken out of the counts because it didn't look like readers, for every sponsor (judged.ts). */
+	aside: Aside[];
 }
 
 export interface Path {
@@ -89,8 +91,6 @@ export interface Path {
 	clicks: number;
 	/** How often a thank-you to sponsors was the answer. It isn't in what was filled, and nothing else about it is counted. */
 	thanks: number;
-	/** Whether it was asked for more often than is tallied on one of the days, so that the requests here are too few. */
-	full: boolean;
 	/** The same counts by what ran: sold for money, traded, given free, and the site's own. */
 	did: Partial<Record<keyof typeof RAN, Pick<Row, "served" | "seen" | "clicks">>>;
 }
@@ -139,6 +139,8 @@ const LEFT_OUT: Record<string, [string, string]> = asWords({
 	"another-site": ["came from a website the ad wasn’t sent to", "came from a website the ad wasn’t sent to"],
 	"bad-token": ["had no proof that this server sent the ad", "had no proof that this server sent the ad"],
 	unreadable: ["couldn’t be read", "couldn’t be read"],
+	unlike: ["didn’t look like a reader of the website", "didn’t look like readers of the website"],
+	// From before 0.104.0, which has no such limit any more.
 	ceiling: ["was over the most one ad counts in a day", "were over the most one ad counts in a day"],
 });
 
@@ -224,9 +226,9 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 			.bind(from, to, sponsor),
 		db
 			.prepare(
-				`SELECT p.id, s.name AS site, p.name AS placement, COALESCE(r.thanks, 0) AS thanks, COALESCE(r.most, 0) >= s.ceiling * ${TALLIED} AS full, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
+				`SELECT p.id, s.name AS site, p.name AS placement, COALESCE(r.thanks, 0) AS thanks, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
 				FROM placements p JOIN sites s ON s.id = p.site_id
-				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled, SUM(thanks) AS thanks, MAX(requests) AS most FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
+				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled, SUM(thanks) AS thanks FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
 				LEFT JOIN (SELECT placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) t ON t.placement_id = p.id
 				WHERE (r.requests > 0 OR t.served > 0) AND ${of("p.site_id")} ORDER BY s.name, p.name`,
 			)
@@ -253,7 +255,11 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 			.bind(from, to, sponsor),
 		db.prepare("SELECT p.id, s.name AS site, p.name AS placement, s.pages FROM placements p JOIN sites s ON s.id = p.site_id ORDER BY s.name, p.name"),
 	]);
-	const parted = await partsOn(db, { from, to }, { sites });
+	const [parted, links, aside] = await Promise.all([
+		partsOn(db, { from, to }, { sites }),
+		tracked(db, { sponsor, sites }, from, to),
+		asides(db, from, to, sites),
+	]);
 	const listing = parted.size === 0 ? [] : (names.results as { id: number; site: string; placement: string; pages: string }[]);
 	const did = ran.results as (Pick<Row, "served" | "seen" | "clicks"> & { placement_id: number; ran: string })[];
 	const said = wording(earlier.results as Earlier[]);
@@ -283,9 +289,8 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
 		hosted: (hosts.results as { hosted: number }[])[0].hosted,
-		path: (path.results as (Omit<Path, "did" | "full"> & { id: number; full: number })[]).map(({ id, full, ...one }) => ({
+		path: (path.results as (Omit<Path, "did"> & { id: number })[]).map(({ id, ...one }) => ({
 			...one,
-			full: full === 1,
 			did: Object.fromEntries(did.filter((each) => each.placement_id === id).map(({ ran: kind, served, seen, clicks }) => [kind, { served, seen, clicks }])),
 		})),
 		pages: [...parted].flatMap(([id, its]) => {
@@ -295,7 +300,8 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 				.map(([key, part]) => ({ site: at?.site ?? "", placement: at?.placement ?? "", page: names.get(key) ?? key, part }))
 				.sort((a, b) => b.part.times - a.part.times);
 		}),
-		links: await tracked(db, { sponsor, sites }, from, to),
+		links,
+		aside,
 	};
 }
 

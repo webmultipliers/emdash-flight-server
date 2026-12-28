@@ -120,7 +120,8 @@ test("a hosting company's network is known by its number, and one where readers 
 test("showings from hosting companies are counted, and reports, files and the sponsor's page say how many", async () => {
 	const { db, sqlite, sponsor, order, shown, open } = await serving();
 	const readers = [await shown(), await shown(), await shown()];
-	const send = (at: number, events: string[], hosted: boolean) => count(db, { v: 1, token: readers[at].token, events }, ORIGIN, NOW + 2, false, hosted);
+	const send = (at: number, events: string[], hosted: boolean) =>
+		count(db, { v: 1, token: readers[at].token, events }, ORIGIN, NOW + 2, false, hosted ? 16509 : 7922);
 	await send(0, ["served", "seen"], true);
 	// The same showing again, and a click later on, are no other showing.
 	await send(0, ["served", "seen"], true);

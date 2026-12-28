@@ -38,9 +38,10 @@ import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
 import { sampled } from "./traffic.ts";
 import { tracedAll } from "./goals.ts";
-import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
+import { allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { overOn, versionOn } from "./days.ts";
 import { speaking } from "./speaking.ts";
+import { ASKED_EXACT, counts, REFUSED_EXACT, steps } from "./tally.ts";
 import { addDays, dayIn, isTimeZone, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
@@ -52,8 +53,8 @@ const MOST_SIZES = 40;
 const ASK_AGAIN = 300;
 /** The most sponsors one reader's browser can ask not to see. */
 export const MOST_HIDDEN = 30;
-/** The most one flight is counted as hidden in a day. */
-const MOST_COUNTED = 100_000;
+/** In SQL: how many times over a question for an ad counts, once a placement had very many on a day. */
+const ASKED_STEPS = steps("requests", ASKED_EXACT);
 
 interface Question {
 	site: string;
@@ -558,14 +559,14 @@ export async function decide(
 				db,
 				"requests (day, placement_id, requests, filled, thanks, trips, looked)",
 				requests,
-				// Nothing but this stops a flood from being written, because Cloudflare's spending limit doesn't cover its databases.
-				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks, trips = trips + excluded.trips, looked = looked + excluded.looked WHERE requests < ${site.ceiling * TALLIED}${some ? " RETURNING placement_id, requests" : ""}`,
+				// Past a number only one in so many is written, and counts for so many: Cloudflare's spending limit doesn't cover its databases, and a stranger can ask.
+				`${["requests", "filled", "thanks", "trips", "looked"].map((name) => `${name} = ${name} + excluded.${name} * ${ASKED_STEPS}`).join(", ")} WHERE ${counts("requests", ASKED_EXACT)}${some ? ` RETURNING placement_id, requests, ${ASKED_STEPS} AS each` : ""}`,
 			).then(async (done) => {
-				// What came past that end isn't among these, so its pages aren't counted either.
-				const tallied = done.flatMap((one) => one.results as { placement_id: number; requests: number }[]);
+				// What wasn't written isn't among these, and its pages are counted with the next one that is.
+				const tallied = done.flatMap((one) => one.results as { placement_id: number; requests: number; each: number }[]);
 				const rows = some
 					? sampled(
-							tallied.map((one) => ({ placement: one.placement_id, so: one.requests, pages: pages(one.placement_id) })),
+							tallied.map((one) => ({ placement: one.placement_id, so: one.requests, each: one.each, pages: pages(one.placement_id) })),
 							listed,
 							random,
 						)
@@ -583,7 +584,7 @@ export async function decide(
 				db,
 				"drawn (flight_id, minute, so)",
 				[...Map.groupBy(drawn, (id) => id)].map(([id, all]) => [id, minute, all.length]),
-				`so = so + excluded.so WHERE so < ${site.ceiling * TALLIED}`,
+				"so = so + excluded.so",
 			),
 		);
 	}
@@ -593,7 +594,7 @@ export async function decide(
 				db,
 				"hidden_totals (day, site_id, flight_id, times)",
 				[...unseen].map(([flight, times]) => [today, site.id, flight, times]),
-				`times = times + excluded.times WHERE times < ${MOST_COUNTED}`,
+				`times = times + excluded.times * ${steps("times", REFUSED_EXACT)} WHERE ${counts("times", REFUSED_EXACT)}`,
 			),
 		);
 	}

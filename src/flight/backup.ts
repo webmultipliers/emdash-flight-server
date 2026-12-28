@@ -33,6 +33,7 @@ export const KEPT: Record<string, string[]> = {
 	sales: ["order_id", "what", "day"],
 	reached: ["flight_id", "creative_id", "goal", "day"],
 	refused: ["day", "site_id", "flight_id", "reason"],
+	set_aside: ["id"],
 	hidden_totals: ["day", "site_id", "flight_id"],
 	reader_reports: ["day", "flight_id", "creative_id", "placement_id", "reason"],
 	requests: ["day", "placement_id"],
@@ -106,6 +107,9 @@ export const LEFT_OUT = [
 	"tellers",
 	"told_sales",
 	"pulse",
+	// Two weeks of which networks readers came from. A new server learns its own.
+	"crowds",
+	"crowd_sums",
 	"usage",
 	"staff",
 	"connections",

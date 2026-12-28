@@ -29,7 +29,7 @@ Where you listed [results of your own ads](implementation.md#say-what-your-own-a
 
 An answer to a poll, a copied coupon code, a press on one of several cards and a film that was played are totals too.
 
-A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. It says which network the request comes from too, such as a phone company's. The server only looks whether that is one of a list of hosting companies, and adds to the day's total of such showings. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
+A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. It says which network the request comes from too, such as a phone company's. The server looks whether that is one of a list of hosting companies, and adds to the day's total of such showings. It keeps the network's number with the showing for a day, and after that only how many views each network brought in an hour and how they went, for two weeks, to [tell readers from programs](costs.md#telling-readers-from-programs). A network has thousands of people or more, and nothing says which of them it was. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
 
 ### What an ad is chosen by
 

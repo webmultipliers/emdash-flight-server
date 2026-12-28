@@ -53,7 +53,7 @@ import { isMadeFor, within } from "./scope.ts";
 import { nameKey } from "./same.ts";
 import { dated, type Part as PagePart, partsOn } from "./traffic.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site, homeOf, readHost } from "./sites.ts";
+import { allows, offerProblems, COLOR, KEY, PAPER, type Site, homeOf, readHost } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
@@ -1079,7 +1079,6 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			tax_label: paper(values, "tax_label", "The name of the tax"),
 			invoice_prefix: start,
 			invoice_first: whole({ invoice_first: 1, ...values }, "invoice_first", 1, 99_999_999, "The next invoice number"),
-			ceiling: values.ceiling === undefined || values.ceiling === "" ? CEILING.usual : whole(values, "ceiling", CEILING.least, CEILING.most, "The daily limit"),
 		};
 	},
 	placements(values, all, old) {
@@ -1605,7 +1604,6 @@ const LABELS: Record<string, string> = {
 	about: "description",
 	utm: "UTM tags",
 	goals: "results of your own ads",
-	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
 	ad_due: "last day for its ad",

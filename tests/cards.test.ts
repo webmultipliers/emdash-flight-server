@@ -78,27 +78,26 @@ test("each card is counted once for a showing, beside the ad’s own click", asy
 	assert.deepEqual({ ...sqlite.prepare("SELECT served, seen, clicks FROM totals").get() }, { served: 1, seen: 1, clicks: 1 });
 	assert.deepEqual({ ...sqlite.prepare("SELECT reason, refused FROM refused").get() }, { reason: "repeat", refused: 1 });
 
-	// What isn't one of ours, comes too soon or is over the day's limit counts nothing.
+	// What isn't one of ours, or comes too soon, counts nothing.
 	const other = ((await shows()) as { token: string }).token;
 	for (const act of ["card:7", "card:1,", "'", 3]) await send(act, 5, other);
 	await send("card:2", 0.5, other);
 	assert.deepEqual(await acts(), { "card:1": 1, "card:2": 1 });
-	sqlite.exec("UPDATE acts SET today = 20000 WHERE act = 'card:2'");
 	await send("card:2", 6, other);
-	assert.deepEqual(await acts(), { "card:1": 1, "card:2": 1 });
+	assert.deepEqual(await acts(), { "card:1": 1, "card:2": 2 });
 
 	assert.deepEqual(
 		tellActs(await ad(), await actsIn(db, [creative]))?.rows.map((one) => [one.what, one.says, one.times]),
 		[
 			["Card 1", "Bread knives", 1],
-			["Card 2", "Boards", 1],
+			["Card 2", "Boards", 2],
 		],
 	);
 	await setLink(db, order, "results", true, ACTOR, NOW);
 	const key = String((await linksOf(db, order)).results);
 	const page = await (await orderPage(new Request(`https://ads.example/results/${key}`), db, "results", key, async () => false, NOW + 60)).text();
 	assert.match(page, /What each card did/);
-	assert.match(page, /Card 2: Boards<\/th><td>1</);
+	assert.match(page, /Card 2: Boards<\/th><td>2</);
 });
 
 test("a card is a link that counts itself, its picture waits until it is in view, and nothing moves by itself", async () => {

@@ -5,6 +5,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { CLICKS_NOTE } from "../clicks.ts";
 import { inView, fromHosts, leftOut, money as worth, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum, trades } from "../report.ts";
 import { type Earned, MONTHS } from "../earned.ts";
+import { type Aside, fromWhere } from "../judged.ts";
 import { invoiceTable, type Listing } from "./invoices.ts";
 import { priceIn } from "../orders.ts";
 import type { Bookish } from "../books.ts";
@@ -140,20 +141,6 @@ function unsold(path: Path[]): Block[] {
 			"Nothing was asked for on these days.",
 			"asked",
 		),
-		...(split.some(({ one }) => one.full)
-			? [
-					{
-						type: "banner",
-						title: "Asked for more often than is counted in a day",
-						description: `${split
-							.filter(({ one }) => one.full)
-							.map(({ name }) => name)
-							.join(
-								", ",
-							)}. The rest wasn’t counted, so the numbers under Asked for and Nothing shown are too low. If those were readers, raise the daily limit on the site’s form.`,
-					} as Block,
-				]
-			: []),
 		{
 			type: "context",
 			text: "A request is counted when the page asks, and an ad when it is drawn a moment later. A reader who leaves in between is in the first number only, so the parts can miss the whole by a little: Columns has that difference.",
@@ -176,6 +163,59 @@ function unsold(path: Path[]): Block[] {
 				),
 			],
 		},
+	];
+}
+
+/** What was taken out of the counts, each hour with what gave it away, and a button that puts it back. */
+function setAside(aside: Aside[]): Block[] {
+	return [
+		{
+			type: "context",
+			text: "These views aren’t in the counts: far more came from one place than that placement’s last two weeks explain, and they didn’t do what its readers do. If you know they were readers, put them back.",
+		},
+		table(
+			[
+				{ key: "when", label: "Hour" },
+				{ key: "placement", label: "Placement" },
+				{ key: "from", label: "Where from" },
+				{ key: "came", label: "Came", format: "number" },
+				{ key: "usual", label: "Usual, about", format: "number" },
+				{ key: "served", label: "Set aside", format: "number" },
+				...extra([
+					{ key: "seen", label: "Of those, seen", format: "number" },
+					{ key: "clicks", label: "Clicks", format: "number" },
+				]),
+				{ key: "back", label: "Now", format: "element" },
+			],
+			aside.map((one) => ({
+				when: new Date(one.at * 1000).toLocaleString("en-US", { timeZone: one.time_zone, month: "short", day: "numeric", hour: "numeric" }),
+				placement: `${one.site}: ${one.placement}`,
+				from: fromWhere(one.networks),
+				came: one.came,
+				usual: one.usual,
+				served: one.served,
+				seen: one.seen,
+				clicks: one.clicks,
+				back:
+					one.back > 0
+						? "Counted again"
+						: {
+								type: "button",
+								action_id: "put-back",
+								label: "Put back",
+								value: { id: one.id, placement: one.placement_id },
+								confirm: {
+									title: "Were these readers?",
+									text: `${one.served.toLocaleString("en-US")} views go back in the counts and in sponsors’ results. The server takes readers like them for yours from then on.`,
+									confirm: "Put them back",
+									deny: "Leave them out",
+								},
+							},
+				by: { when: one.at },
+			})),
+			"Nothing was set aside on these days.",
+			"aside",
+		),
 	];
 }
 
@@ -302,6 +342,7 @@ export function reports(
 						),
 					],
 				},
+				...(shown.aside.length > 0 ? [{ label: "Set aside", blocks: setAside(shown.aside) }] : []),
 				...(came.length > 0 ? [{ label: "What came of it", blocks: cameOf(came) }] : []),
 				...(shown.links.length > 0
 					? [

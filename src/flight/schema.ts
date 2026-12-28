@@ -1141,6 +1141,27 @@ export const MIGRATIONS: string[][] = [
 		"CREATE INDEX IF NOT EXISTS orders_network ON orders (network) WHERE network = 1",
 		"ALTER TABLE flights ADD COLUMN joined INTEGER NOT NULL DEFAULT 0",
 	],
+	// 0.104.0: which networks a placement's showings came from in each hour of the last two weeks and how they went, and what was taken out of the counts for it (judged.ts).
+	// `sites.ceiling`, a day's limit that this replaces, is read by nothing any more.
+	[
+		"CREATE TABLE IF NOT EXISTS crowds (placement_id INTEGER NOT NULL, hour INTEGER NOT NULL, crowd TEXT NOT NULL, PRIMARY KEY (placement_id, hour)) WITHOUT ROWID",
+		"CREATE TABLE IF NOT EXISTS crowd_sums (placement_id INTEGER PRIMARY KEY, hour INTEGER NOT NULL, sums TEXT NOT NULL)",
+		`CREATE TABLE IF NOT EXISTS set_aside (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			placement_id INTEGER NOT NULL,
+			hour INTEGER NOT NULL,
+			networks TEXT NOT NULL,
+			came INTEGER NOT NULL,
+			usual INTEGER NOT NULL,
+			served INTEGER NOT NULL,
+			seen INTEGER NOT NULL,
+			clicks INTEGER NOT NULL,
+			crowd TEXT NOT NULL,
+			taken TEXT NOT NULL,
+			back INTEGER NOT NULL DEFAULT 0
+		)`,
+		"CREATE INDEX IF NOT EXISTS set_aside_hour ON set_aside (hour)",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

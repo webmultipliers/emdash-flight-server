@@ -186,7 +186,7 @@ An ad of your own, such as one for your membership, can show what came of its cl
 
 The ad's screen and **Reports**, **What came of it** then show sign-ups beside clicks. The link of the ad says which ad it was, as `flight-from` in the address, the same for every reader, and the script sends that with the result's name.
 
-**It counts only on the page the link opened**, once for each time that page is loaded. Someone who first goes on to another page, or comes back tomorrow, isn't in it, so put the form on the page itself, or pass `flight-from` on in the address of the next one. The real number is at least what is shown. Anyone can call it, as with any count in a browser, so a day's total stops at the site's daily limit.
+**It counts only on the page the link opened**, once for each time that page is loaded. Someone who first goes on to another page, or comes back tomorrow, isn't in it, so put the form on the page itself, or pass `flight-from` on in the address of the next one. The real number is at least what is shown. Anyone can call it, as with any count in a browser, so take it for a hint and not for a bill.
 
 This is for house orders on the site's own domains. A sponsor's sales come [from their own system](connections.md#hear-from-a-sponsor-what-was-sold).
 

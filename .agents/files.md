@@ -58,6 +58,9 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/trial.ts`         | Try a change: how a day that is over would have been split with another booking or share, by asking the audit twice. It only reads |
 | `src/flight/drawn.ts`         | What was decided for a flight with a goal and isn't served yet, for some minutes, so that a rush doesn't pass the goal |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
+| `src/flight/crowd.ts`         | Whether an hour of a placement looks like its own readers, by where they came from and what they did. Pure |
+| `src/flight/judged.ts`        | Asks that once an hour, takes out of the counts what doesn't, and puts it back when the operator says so |
+| `src/flight/tally.ts`         | Tallies that a flood can't make expensive and that never stop: one by one at first, then one in so many |
 | `src/flight/sums.ts`          | What each ad did in all, added up once a day, so that nothing reads a row for each day           |
 | `src/flight/body.ts`          | Reads what a stranger sent, and stops where it is too long                                      |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |

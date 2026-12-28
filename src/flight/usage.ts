@@ -16,6 +16,7 @@
 import { alerting } from "./alerts.ts";
 import { formatOf } from "./formats.ts";
 import { ready } from "./schema.ts";
+import { REFUSED_EXACT } from "./tally.ts";
 import { addDays } from "./time.ts";
 import { PAGE_ROWS } from "./traffic.ts";
 
@@ -150,7 +151,9 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 			.bind(since),
 		db.prepare(`SELECT day, SUM(served + clicks) AS many FROM ad_totals WHERE day >= ? AND ${ON_PAGES} GROUP BY day`).bind(since),
 		db.prepare("SELECT COALESCE(SUM(times), 0) AS many FROM acts"),
-		db.prepare("SELECT day, SUM(refused) AS many FROM refused WHERE day >= ? GROUP BY day").bind(since),
+		db
+			.prepare(`SELECT day, SUM(refused) AS many, SUM(MIN(refused, ${REFUSED_EXACT})) AS rows FROM refused WHERE day >= ? AND reason <> 'unlike' GROUP BY day`)
+			.bind(since),
 		db.prepare("SELECT day, SUM(times) AS many FROM hidden_totals WHERE day >= ? GROUP BY day").bind(since),
 		db.prepare(PAGE_ROWS).bind(since),
 		db.prepare("SELECT day, SUM(times) AS many FROM reached WHERE day >= ? GROUP BY day").bind(since),
@@ -172,7 +175,7 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 		}
 	for (const one of rows<Many>(others)) add(one.day, { written: one.many });
 	for (const one of rows<{ many: number }>(acts)) add("acts", { requests: one.many, written: one.many * 2, read: one.many * MESSAGE.read });
-	for (const one of rows<Many>(refused)) add(one.day, { requests: one.many, written: one.many, read: one.many });
+	for (const one of rows<Many & { rows: number }>(refused)) add(one.day, { requests: one.many, written: one.rows, read: one.many });
 	for (const one of rows<Many>(hidden)) add(one.day, { written: one.many, read: one.many });
 	for (const one of rows<Many>(pages)) add(one.day, { written: one.many, read: one.many });
 	for (const one of rows<Many>(reached)) add(one.day, { requests: one.many, written: one.many, read: one.many * 6 });

@@ -28,7 +28,7 @@ import type { Docs } from "../handbook.ts";
 import { type Figure, FIGURES_NOTE } from "../figures.ts";
 import { GOALS_NOTE, type Outcome, SALES_NOTE } from "../outcomes.ts";
 import { rates } from "../report.ts";
-import { CEILING, homeOf } from "../sites.ts";
+import { homeOf } from "../sites.ts";
 import { load as loadAll, type Want, wantOf } from "../load.ts";
 import {
 	type Actor,
@@ -122,7 +122,6 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		tax_label: "the name of the tax on its invoices, such as VAT 20%",
 		invoice_prefix: "what its invoice numbers start with; empty is its key",
 		invoice_first: "the least the next invoice number can be",
-		ceiling: `the most of one kind an ad counts in one placement in a day, to stop a flood: ${CEILING.usual} unless changed`,
 		goals: "what the site's own ads can lead to, one on a line: a name for the page's code, then what to call it, such as signup Sign-ups",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},

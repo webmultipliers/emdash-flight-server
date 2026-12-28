@@ -266,6 +266,7 @@ test("the tools that can put something live, stop it or lose it say so", () => {
 			"prospect",
 			"answer_waiting",
 			"change_templates",
+			"set_aside",
 			"write_to_sponsor",
 			"html_ad",
 			"own_ad",

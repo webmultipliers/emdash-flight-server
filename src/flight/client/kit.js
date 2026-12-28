@@ -28,7 +28,11 @@
 	const examples = Object.fromEntries(["sponsored", "title", "desc", "ctatext"].map((name) => [name, part(name).textContent]));
 	const picture = document.getElementById("try-picture");
 	const image = part("picture").querySelector("img");
-	let file = "";
+	/** The picture for emails, where a package is on the website too, and which of the two is looked at. */
+	const mailed = document.getElementById("try-mail");
+	const channels = document.querySelector("[data-channels]");
+	const files = { web: "", email: "" };
+	let channel = "web";
 
 	function show() {
 		const chosen = packages[field("package").value] ?? Object.values(packages)[0];
@@ -39,9 +43,17 @@
 			kind.closest("label").hidden = !takes;
 		}
 		if (!kinds.some((kind) => kind.checked && !kind.disabled)) kinds.find((kind) => !kind.disabled).checked = true;
-		const format = kinds.find((kind) => kind.checked).value;
+		const both = chosen.mail !== undefined;
+		const inMail = both && channel === "email";
+		if (channels) channels.hidden = !both;
+		if (mailed) mailed.closest("[data-mailed]").hidden = !both;
+		// An email shows an ad as nothing but its picture.
+		const format = inMail ? "banner" : kinds.find((kind) => kind.checked).value;
 		stage.dataset.format = format;
-		part("where").textContent = chosen.where;
+		stage.dataset.in = inMail || chosen.alone ? "email" : "web";
+		const { sizes, where } = inMail ? chosen.mail : chosen;
+		const file = files[inMail ? "email" : "web"];
+		part("where").textContent = where;
 
 		for (const [name, example] of Object.entries(examples)) {
 			const input = field(name);
@@ -50,7 +62,7 @@
 			const left = form.querySelector(`[data-left=${name}]`);
 			left.textContent = t("{0} characters left", input.maxLength - input.value.length);
 		}
-		const [width, height] = (chosen.sizes[0] ?? "300x250").split("x").map(Number);
+		const [width, height] = (sizes[0] ?? "300x250").split("x").map(Number);
 		image.hidden = file === "";
 		if (file) image.src = file;
 		const empty = part("empty");
@@ -61,11 +73,23 @@
 	}
 
 	form.addEventListener("input", show);
-	picture?.addEventListener("change", () => {
-		if (file) URL.revokeObjectURL(file);
-		file = picture.files[0] ? URL.createObjectURL(picture.files[0]) : "";
-		show();
-	});
+	for (const [name, input] of Object.entries({ web: picture, email: mailed }))
+		input?.addEventListener("change", () => {
+			if (files[name]) URL.revokeObjectURL(files[name]);
+			files[name] = input.files[0] ? URL.createObjectURL(input.files[0]) : "";
+			// Whoever chooses the one for emails wants to see it there.
+			if (name === "email") look("email");
+			show();
+		});
+	const look = (at) => {
+		channel = at;
+		for (const other of document.querySelectorAll("[data-channel]")) other.setAttribute("aria-pressed", String(other.dataset.channel === at));
+	};
+	for (const button of document.querySelectorAll("[data-channel]"))
+		button.addEventListener("click", () => {
+			look(button.dataset.channel);
+			show();
+		});
 	for (const button of document.querySelectorAll("[data-width]")) {
 		button.addEventListener("click", () => {
 			stage.dataset.screen = button.dataset.width;

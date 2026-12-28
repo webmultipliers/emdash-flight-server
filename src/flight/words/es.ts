@@ -1274,4 +1274,24 @@ export default {
 		"Cada día como una barra: cuántas veces se cargó la imagen de tu anuncio. El máximo en un día fue {0}.",
 	"Your ad’s picture each day, loaded up to {0} times. The numbers are in the table below.":
 		"La imagen de tu anuncio cada día, cargada hasta {0} veces. Los números están en la tabla de abajo.",
+	"On the website and in emails": "En el sitio web y en correos",
+	"Posts and episodes": "Artículos y episodios",
+	"Picture for emails": "Imagen para los correos",
+	"In an email": "En un correo",
+	"An email to its readers": "Un correo a sus lectores",
+	"Ad space on the website": "Espacio publicitario en el sitio web",
+	"Ad space in emails": "Espacio publicitario en los correos",
+	"{0} on the website, and {1} in emails": "{0} en el sitio web, y {1} en los correos",
+	"{0} (in emails)": "{0} (en correos)",
+	"Takes two ads, one for the website ({0}) and one for emails ({1})": "Lleva dos anuncios, uno para el sitio web ({0}) y otro para los correos ({1})",
+	"Your ad in emails": "Tu anuncio en los correos",
+	"Your ad on the website": "Tu anuncio en el sitio web",
+	"An email shows one picture. It opens the same address as your ad on the website.":
+		"Un correo muestra una imagen. Abre la misma dirección que tu anuncio en el sitio web.",
+	"Exactly {0}, or twice that for sharp screens.": "Exactamente {0}, o el doble para pantallas nítidas.",
+	"What the picture for emails shows": "Qué muestra la imagen para los correos",
+	"It shows": "Muestra",
+	Emails: "Correos",
+	"<strong>Your ad runs.</strong> It loads each time a reader opens an email it is in.":
+		"<strong>Tu anuncio se publica.</strong> Se carga cada vez que un lector abre un correo en el que está.",
 } satisfies Words;

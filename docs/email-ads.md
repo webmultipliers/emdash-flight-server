@@ -24,11 +24,21 @@ The tag is a link around a picture:
 
 ## With your website or on its own
 
-An email that is **sold with** a website shares what that website has for its sponsors: its page for them, its terms, invoices, discount codes, language and time zone. One package and one order can have both. Whoever works on the website works on its emails too.
+An email that is **sold with** a website shares what that website has for its sponsors: its page for them, its terms, invoices, discount codes, language and time zone. One package and one order [can have both](#sell-both-in-one-package). Whoever works on the website works on its emails too.
 
 One that is **sold on its own** has all of that itself, under **For sponsors** and **Settings**, and its own media kit. You can change which it is at any time.
 
 A placement never moves between a website and an email. In the links of its ads, `utm_source` is the email's own key, so your sponsor can tell its clicks from the website's.
+
+## Sell both in one package
+
+Under **Inventory**, **Packages**, tick places on your website and in the emails that are sold with it. **Every email** ticks all you have now. A package for [the entire network](network.md#sell-a-package-for-several-websites) is on websites, and you tick the emails it is in beside it.
+
+- **It is one thing to a sponsor**: one request, one price, one booking and one invoice. They can choose the days that are free in all of its places.
+- **It takes two ads**, because an email shows only a picture. On the page for sponsors they write the ad for the website, and choose a picture for the emails, which they can cut to size there. Leave **Let sponsors send a picture** on for that.
+- **Its part in emails can have a price**, under **Price**: what the emails cost of the whole. The booking then starts with a price for each part, so you and your sponsor read what a thousand cost on the website and in emails. A month that costs more, or a discount, changes both parts alike.
+- **What it did is counted apart**, as always. Nothing adds a load in an email to a view on a page.
+- Pages the package is for are about the website. An email has none, so its ad runs in every one you send on those days.
 
 ## Your service
 
@@ -73,7 +83,7 @@ So no "seen" is ever counted for an email. Don't promise a sponsor readers. Clic
 
 An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words. In **Reports**, emails have a tab of their own beside the web, and nothing ever adds the two together: a load is no view. Lists that hold both have a column **Loads** beside Served, and the media kit has a part for each.
 
-**What a thousand cost** is said for each channel by itself: per 1,000 served on websites, per 1,000 loads in emails. An order that is on both for one price has neither, because nobody can say which part of the price is for which. [Give its flights prices of their own](payments.md#what-each-line-costs) and it has both.
+**What a thousand cost** is said for each channel by itself: per 1,000 served on websites, per 1,000 loads in emails. An order that is on both for one price has neither, because nobody can say which part of the price is for which. Give the package [a price for its part in emails](#sell-both-in-one-package), or the order's flights [prices of their own](payments.md#what-each-line-costs), and it has both.
 
 A stranger who knows the tag can ask for pictures. So only ten new emails a day are remembered for a placement, and more than 20,000 requests a minute from one network for a placement aren't counted. They are still answered.
 

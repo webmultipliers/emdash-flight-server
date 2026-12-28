@@ -9,7 +9,7 @@ import { FORMATS, IMAGE_KEY, saying } from "../creative.ts";
 import { voiceOf } from "../engine.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
-import { ASKED_KEY, type Cut, readSizes } from "../pictures.ts";
+import { ASKED_KEY, type Cut, readSizes, shownIn } from "../pictures.ts";
 import { type Agreed, FORGET, HOLD, isPost, rivalsOf, sayPost } from "../requests.ts";
 import { nameKey } from "../same.ts";
 import type { Details, Place } from "../screens.ts";
@@ -17,6 +17,7 @@ import { homeOf } from "../sites.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
 import { placeInLine } from "../waiting.ts";
+import { emailAdOf } from "../needs.ts";
 import { byWhom, clashing, EMAILS, go, heading, type Listing, listing, looking, named, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
@@ -227,7 +228,8 @@ export function requests(
 		]
 			.filter(Boolean)
 			.join(", ");
-	const pictures = [one, ...readSizes(one.sizes)].flatMap((cut: Cut, at) =>
+	const mail = emailAdOf(one);
+	const pictures = shownIn(one).flatMap((cut: Cut, at) =>
 		ASKED_KEY.test(cut.img)
 			? [`${server}/${site.key}/sponsor/${one.key}?picture${at === 0 ? "" : `=${at}`}`]
 			: IMAGE_KEY.test(cut.img)
@@ -403,6 +405,9 @@ export function requests(
 					one.img_width ? [one, ...readSizes(one.sizes)].map((cut: Cut) => `${cut.img_width} × ${cut.img_height}`).join(", ") : "",
 				],
 				["Picture shows", one.alt],
+				["Kind of ad in emails", mail ? FORMATS.banner : ""],
+				["Picture for emails", mail ? [mail, ...readSizes(mail.sizes)].map((cut: Cut) => `${cut.img_width} × ${cut.img_height}`).join(", ") : ""],
+				["It shows", mail?.alt ?? ""],
 				["Email", one.email],
 				["Website", one.website],
 				["They added", one.note],

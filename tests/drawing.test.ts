@@ -335,6 +335,51 @@ test("placements are picked by website, one by one, or as the entire network", a
 	await close();
 });
 
+test("websites and emails are ticked in lists of their own, and emails also beside the entire network", async () => {
+	const { last, send } = taking();
+	const at = (value: string, label: string, id: number, name: string, email = false) => ({
+		...{ value, label, hint: "Banner", site: { id, name, ...(email && { email }) } },
+	});
+	const block = formOf([
+		{
+			...{ type: "checkbox", action_id: "placements", label: "Placements", options: [], initial_value: ["1"] },
+			places: [
+				at("1", "Top", 1, "Shop"),
+				at("2", "Side", 1, "Shop"),
+				at("3", "First", 7, "Weekly", true),
+				at("4", "End", 7, "Weekly", true),
+				at("5", "Only", 8, "Daily", true),
+			],
+			bound: { field: "network", none: "", kinds: [{ value: "text", label: "Text ads", places: ["1", "2"] }] },
+		},
+		{ type: "text_input", action_id: "network", label: "Network", initial_value: "", within: "placements" },
+	]);
+	const { box, close } = await draw(Form, { block, send, main: true });
+	const save = async () => {
+		await press(find("button", "Save", box));
+		return last()?.values;
+	};
+	const tick = (label: string) => press(find("[role=checkbox]", label, box));
+	assert.deepEqual(
+		[...box.querySelectorAll(".flight-channel")].map((one) => one.textContent),
+		["Websites", "Emails"],
+	);
+	await tick("Every email");
+	assert.deepEqual((await save())?.placements, ["1", "3", "4", "5"]);
+	assert.ok(box.textContent?.includes("1 placement on 1 website and 3 in 2 emails"));
+	await tick("Daily");
+	assert.equal(find("[role=checkbox]", "Every email", box).getAttribute("aria-checked"), "mixed");
+	await press(find("[role=radio]", "The entire network", box));
+	assert.ok(box.textContent?.includes("In emails too (optional)"));
+	assert.ok(box.textContent?.includes("2 placements in 1 email"));
+	assert.ok(!has("[role=checkbox]", "Shop", box), "websites are the network's");
+	await press(find("button", "Clear", box));
+	await tick("Daily");
+	// The website's stays ticked, for whoever goes back.
+	assert.deepEqual(await save(), { placements: ["1", "5"], network: "text" });
+	await close();
+});
+
 test("a tab keeps what was typed in it, and what was saved can lead to another", async () => {
 	const { send } = taking();
 	const tabs = (more: object = {}, last = "Notes") =>

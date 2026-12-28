@@ -914,12 +914,23 @@ p.flight-more {
 	list-style: none;
 }
 /* Many websites scroll in place, so that what is chosen stays in sight under them. */
-.flight-tree > ul {
+.flight-lists {
 	max-height: 26rem;
 	overflow-y: auto;
 }
+.flight-lists > div + div,
+.flight-lists > div > * + *,
+.flight-lists > div > ul > li + li,
 .flight-tree > ul > li + li {
 	border-top: 1px solid var(--color-kumo-line);
+}
+/* What the list under it is of, where there are websites and emails. */
+.flight-channel {
+	margin: 0;
+	padding: 0.625rem 0.75rem 0.375rem;
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+	font-weight: 500;
 }
 .flight-seek {
 	padding: 0.5rem;

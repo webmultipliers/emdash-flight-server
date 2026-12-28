@@ -215,7 +215,7 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 		if (file) yield { name, data: new Uint8Array(await file.arrayBuffer()) };
 	}
 	const asked = await db.batch<Rows[number]>([
-		db.prepare("SELECT img, original, sizes FROM sponsor_requests WHERE img <> '' ORDER BY id"),
+		db.prepare("SELECT img, original, sizes, email_ad FROM sponsor_requests WHERE img <> '' OR email_ad <> '' ORDER BY id"),
 		db.prepare("SELECT img FROM sponsor_pictures UNION ALL SELECT img FROM order_changes WHERE img <> ''"),
 	]);
 	for (const img of new Set(asked.flatMap(({ results }) => privateKeys(results)))) {

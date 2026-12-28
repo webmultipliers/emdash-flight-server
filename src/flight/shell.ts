@@ -165,7 +165,7 @@ textarea, .ad p { unicode-bidi: plaintext; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
 .field .agree { display: flex; font-weight: 400; }
 .agree + .agree { margin-block-start: 0.5rem; }
-form:not(:has([data-post]:checked)) .brief, form:has([data-alone]:checked) :is(.kinds, .picture, .alt, .title, .desc, .ctatext, .for-ad), form:not(:has([data-alone]:checked)) .for-post, form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
+form:not(:has([data-post]:checked)) .brief, form:not(:has([data-both]:checked)) .for-mail, form:has([data-both]:checked) .not-mail, form:has([data-alone]:checked) :is(.kinds, .picture, .alt, .title, .desc, .ctatext, .for-ad), form:not(:has([data-alone]:checked)) .for-post, form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
 .unseen { position: absolute; inset-inline-start: -999rem; }
 button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: var(--brand); color: var(--over); font: inherit; font-weight: 600; cursor: pointer; }
 .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: var(--brand); color: var(--over); font-weight: 600; text-decoration: none; }

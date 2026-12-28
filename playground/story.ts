@@ -38,6 +38,7 @@ const priced = (amount: number): Priced => ({
 		placements: "1",
 		post: "",
 		post_price: null,
+		email_price: null,
 		bundle: 0,
 		seasons: "",
 		rises: "",

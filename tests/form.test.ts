@@ -134,6 +134,8 @@ test("placements are picked by their website, which is ticked, in part or not at
 	assert.deepEqual([tickOf(["1", "2"], []), tickOf(["1", "2"], ["2", "3"]), tickOf(["1", "2"], ["1", "2"])], ["none", "some", "all"]);
 	assert.equal(sayPicked(SPOTS), "3 placements on 2 websites");
 	assert.equal(sayPicked(SPOTS.slice(2)), "1 placement on 1 website");
+	const mail = { value: "9", label: "First", site: { id: 9, name: "Weekly", email: true } };
+	assert.deepEqual([sayPicked([mail]), sayPicked([...SPOTS, mail])], ["1 placement in 1 email", "3 placements on 2 websites and 1 in 1 email"]);
 });
 
 test("a placement is found by its name, by its website's, or by both", () => {
@@ -164,6 +166,12 @@ test("a package picks its placements and the entire network in one place", () =>
 		],
 	);
 	assert.equal(its.find((one) => one.action_id === "network").within, "placements");
+	// A price for its emails is asked where there are some, and each place says that it is in one.
+	const asks = (some: any[]) => some.some((one) => one.action_id === "email_price");
+	const mailed = form([1], [placement(1, 1), placement(2, 1, { position: "email" })]);
+	assert.deepEqual([asks(its), asks(mailed)], [false, true]);
+	const places = mailed.find((one) => one.action_id === "placements").places;
+	assert.deepEqual([places[0].site.email, places[1].site.email], [undefined, true]);
 	// With one website, its placements are all there is.
 	const alone = form([1], [placement(1, 1)]);
 	assert.equal(alone.find((one) => one.action_id === "placements").bound, undefined);

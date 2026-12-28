@@ -68,29 +68,37 @@ const change = (percent: number): string => `${Math.abs(percent)}% ${percent > 0
 
 export type Priced = Pick<
 	Package,
-	"amount" | "currency" | "days" | "placements" | "post" | "post_price" | "bundle" | "seasons" | "rises" | "early_days" | "early_percent"
+	"amount" | "currency" | "days" | "placements" | "post" | "post_price" | "email_price" | "bundle" | "seasons" | "rises" | "early_days" | "early_percent"
 >;
 
 /** What the price is for taking all of it together, or 0: one thing alone is no bundle. */
 const bundled = (one: Priced): number => (parts(one.placements).length + (one.post ? 1 : 0) > 1 ? one.bundle : 0);
 
-/** What each part of a package costs, in the currency's smallest unit: its ad space, and its post or episode. */
-export type Share = Record<"ads" | "post", number>;
+/** What each part of a package costs, in the currency's smallest unit: its ad space, and its post or episode. And how much of its ad space is in emails, where that has a price of its own. */
+export type Share = Record<"ads" | "post", number> & { mail?: number };
 
 /** The same, or null where the package has one price for everything. What nobody typed is the rest. */
-export function pricesOf(one: Pick<Priced, "amount" | "placements" | "post" | "post_price">): Share | null {
-	if (one.amount === null || one.placements === "" || one.post === "" || one.post_price === null) return null;
-	const ads = one.amount - one.post_price;
-	return ads < 0 ? null : { ads, post: one.post_price };
+export function pricesOf(one: Pick<Priced, "amount" | "placements" | "post" | "post_price" | "email_price">): Share | null {
+	if (one.amount === null || one.placements === "") return null;
+	if (one.post === "" ? one.email_price === null : one.post_price === null) return null;
+	const post = one.post === "" ? 0 : (one.post_price ?? 0);
+	const ads = one.amount - post;
+	return ads < (one.email_price ?? 0) ? null : { ads, post, ...(one.email_price !== null && { mail: one.email_price }) };
 }
 
 /** What a post or an episode is called to sponsors. */
 export const POSTS: Record<string, string> = asWords({ post: "Sponsored post", episode: "Podcast episode" });
 
 /** The parts of a price in words, each with its amount. */
-const sayShares = ({ ads, post }: Share, one: Pick<Priced, "placements" | "post">): [string, number][] => [
+const sayShares = ({ ads, post, mail }: Share, one: Pick<Priced, "placements" | "post">): [string, number][] => [
 	...(one.post ? [[told(POSTS[one.post]), post] as [string, number]] : []),
-	...(one.placements ? [[t`Ad space`, ads] as [string, number]] : []),
+	...(one.placements && mail === undefined ? [[t`Ad space`, ads] as [string, number]] : []),
+	...(one.placements && mail !== undefined
+		? ([
+				[t`Ad space on the website`, ads - mail],
+				[t`Ad space in emails`, mail],
+			] as [string, number][])
+		: []),
 ];
 
 /** What a discount code takes off: a percentage, or an amount in its currency. */
@@ -143,7 +151,7 @@ export function quote(one: Priced, days: string[], today: string, code?: Discoun
 	if (one.amount === null) return null;
 	const steps: Step[] = [];
 	const prices = pricesOf(one);
-	const apart = prices !== null && one.placements !== "";
+	const apart = prices !== null && one.post !== "";
 	// What the rules are for: the ad space, or everything where that has no price of its own.
 	let total = apart ? prices.ads : one.amount;
 	const only = apart ? t` on the ad space` : "";
@@ -180,10 +188,12 @@ export function quote(one: Priced, days: string[], today: string, code?: Discoun
 	if (code && all < before) steps.push({ why: t`Code ${code.code}, ${sayOff(code)}`, by: all - before });
 	const its = { currency: one.currency, base: one.amount, steps, total: all };
 	if (!prices) return its;
-	const by = apart ? [total, prices.post] : [0, prices.post];
+	const by = [total, prices.post];
 	// Divided anew only where something was taken off everything, so that a part nothing touched stays to the last unit.
-	const [ads, post] = apart && all === before ? by : divided(all, by);
-	return { ...its, parts: sayShares(prices, one), shares: { ads, post } };
+	const [ads, post] = all === before ? by : divided(all, by);
+	// What the rules did to the ad space, they did to each channel's part of it.
+	const mail = prices.mail === undefined ? undefined : prices.ads === 0 ? 0 : Math.round((ads * prices.mail) / prices.ads);
+	return { ...its, parts: sayShares(prices, one), shares: { ads, post, ...(mail !== undefined && { mail }) } };
 }
 
 /** divide(), which never gives something to a part that costs nothing. */
@@ -222,7 +232,7 @@ export function sayRules(one: Priced): string {
 	if (one.amount === null) return "";
 	const seasons = (readSeasons(one.seasons) ?? []).map(([month, percent]) => t`${change(percent)} in ${monthName(month)}`);
 	const prices = pricesOf(one);
-	const apart = prices !== null && one.placements !== "";
+	const apart = prices !== null && one.post !== "";
 	return [
 		prices
 			? `${sayShares(prices, one)

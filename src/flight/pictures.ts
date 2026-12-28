@@ -53,10 +53,34 @@ export function readSizes(stored: string): Cut[] {
 	}
 }
 
+/** What a request brings for its emails, where its other ad is for the website: a picture in each size, which of them all are cut from, and what they show. */
+export interface EmailAd {
+	alt: string;
+	cuts: Cut[];
+	original: string;
+	focus: string;
+}
+
+/** The same as it is stored, or null where one ad is for all of it. */
+export function readEmailAd(stored: string | undefined): EmailAd | null {
+	try {
+		const its = JSON.parse(stored || "null") as EmailAd | null;
+		return its && Array.isArray(its.cuts) ? its : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Every picture that is shown for a request, in one order, so that a number says which one it is: its ad's first, then those for its emails. */
+export const shownIn = (one: Cut & { sizes: string; email_ad: string }): Cut[] => [one, ...readSizes(one.sizes), ...(readEmailAd(one.email_ad)?.cuts ?? [])];
+
 /** The private pictures that some records name. */
 export const privateKeys = (records: Record<string, unknown>[]): string[] =>
 	records
-		.flatMap((one) => [one.img, one.original, ...readSizes(String(one.sizes ?? "")).map((cut) => cut.img)])
+		.flatMap((one) => {
+			const mail = readEmailAd(String(one.email_ad ?? ""));
+			return [one.img, one.original, ...[...readSizes(String(one.sizes ?? "")), ...(mail?.cuts ?? [])].map((cut) => cut.img), mail?.original];
+		})
 		.map((key) => String(key ?? ""))
 		.filter((key) => PRIVATE_KEY.test(key));
 
@@ -197,7 +221,9 @@ export async function fromLibrary({ library, bucket }: Shelf, key: string): Prom
 /** In SQL: every private picture that something names, by where it is. */
 const NAMED = {
 	[ASKED]: `SELECT img FROM sponsor_requests WHERE img <> '' UNION ALL SELECT original FROM sponsor_requests WHERE original <> ''
-		UNION ALL SELECT json_extract(each.value, '$.img') FROM sponsor_requests r, json_each(r.sizes) each WHERE r.sizes <> '' AND json_extract(each.value, '$.img') IS NOT NULL`,
+		UNION ALL SELECT json_extract(each.value, '$.img') FROM sponsor_requests r, json_each(r.sizes) each WHERE r.sizes <> '' AND json_extract(each.value, '$.img') IS NOT NULL
+		UNION ALL SELECT json_extract(each.value, '$.img') FROM sponsor_requests r, json_each(r.email_ad, '$.cuts') each WHERE r.email_ad <> ''
+		UNION ALL SELECT json_extract(email_ad, '$.original') FROM sponsor_requests WHERE email_ad <> '' AND json_extract(email_ad, '$.original') <> ''`,
 	[OWN]: "SELECT img FROM sponsor_pictures UNION ALL SELECT img FROM order_changes WHERE img <> ''",
 };
 

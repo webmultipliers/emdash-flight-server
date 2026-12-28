@@ -8,17 +8,30 @@
  */
 
 import { alerting } from "./alerts.ts";
-import { type Held, leftOn, openings, type Span, taken } from "./availability.ts";
+import { type Spot, type Held, leftOn, openings, type Span, taken } from "./availability.ts";
 import { bannerSize, FORMATS, inWords, isWebAddress, LIMITS } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { newKey } from "./links.ts";
 import { fromUnits, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
-import { type Cut, fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, readSizes, samePicture, type Shelf, toLibrary } from "./pictures.ts";
+import {
+	type Cut,
+	type EmailAd,
+	readEmailAd,
+	fromLibrary,
+	keepPicture,
+	MOST_PICTURE,
+	MOST_SIDE,
+	type Picture,
+	readSizes,
+	samePicture,
+	type Shelf,
+	toLibrary,
+} from "./pictures.ts";
 import { picturesOf, shelve } from "./shelf.ts";
 import { MOST_ADS } from "./ads.ts";
 import { askingPrice, POSTS, quote, sayQuote } from "./pricing.ts";
-import { isWide, sayWhere } from "./reach.ts";
+import { isWide, sayWhere, isBoth } from "./reach.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { homeId, type Site } from "./sites.ts";
@@ -27,6 +40,7 @@ import { nameKey, UNSEEN } from "./same.ts";
 import { type Actor, book, type Code, ELSEWHERE, ORDER, type Package, type Placement, Problem, type SponsorRequest, USED_CODE } from "./store.ts";
 import { addDays, dayIn, isDay, written } from "./time.ts";
 import { takesHouseOnly } from "./positions.ts";
+import { CHANNEL_KEYS, channelOf } from "./channels.ts";
 import { listed, t, told } from "./words.ts";
 
 /** The most one sender may ask for in a day. */
@@ -46,7 +60,7 @@ export const HOLD = 14;
 export const AHEAD = 365;
 
 /** The longest each answer may be, in characters. The message's own limits are the ad's. */
-export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, alt: 200, note: 1000, brief: 2000 };
+export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, alt: 200, mail_alt: 200, note: 1000, brief: 2000 };
 
 /** The smallest picture an image ad can have, in pixels. */
 export const LEAST = { width: 600, height: 314 };
@@ -58,7 +72,7 @@ export const FORGET = 90;
 
 /** What a sponsor fills in. */
 export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string> &
-	Partial<Record<"format" | "title" | "alt" | "picture" | "code" | "price" | "share" | "brief", string>>;
+	Partial<Record<"format" | "title" | "alt" | "picture" | "code" | "price" | "share" | "brief" | "mail_alt" | "mail_picture", string>>;
 
 /** The most pictures read from one form. */
 export const MOST_FILES = 24;
@@ -76,10 +90,35 @@ const calledAs = ({ name, site }: Place): string => (site ? `${name} (${site})` 
 /** Whether a package is a post or an episode and nothing else, which needs no ad. */
 export const isPost = (one: Pick<Package, "post" | "placements">): boolean => one.post !== "" && one.placements === "";
 
-/** The kinds of ad a sponsor can send for a package: what all of its placements take. A banner comes in the sizes they have, one of them at least for each. */
-export function kindsOf(one: Package, placements: Place[]): { formats: string[]; sizes: string[]; wants: Wants[] } {
-	if (isPost(one)) return { formats: [], sizes: [], wants: [] };
+/** The placements of a package that one ad is for: all of them, or where it is on the web and in emails, those of each apart. */
+function groupsOf(one: Package, placements: Place[]): { main: Place[]; mail: Place[] } {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
+	if (!isBoth(one.placements, placements)) return { main: its, mail: [] };
+	const [main, mail] = CHANNEL_KEYS.map((key) => its.filter((placement) => channelOf(placement) === key));
+	return { main, mail };
+}
+
+interface Kinds {
+	formats: string[];
+	sizes: string[];
+	wants: Wants[];
+}
+
+/**
+ * The kinds of ad a sponsor can send for a package: what all of its placements take. A banner comes in the sizes they have, one of them at least for each.
+ * One that is on the web and in emails takes an ad for each. This is the one for the web, and emailKindsOf() the other.
+ */
+export function kindsOf(one: Package, placements: Place[]): Kinds {
+	return isPost(one) ? { formats: [], sizes: [], wants: [] } : kindsIn(one, groupsOf(one, placements).main);
+}
+
+/** What such a package takes for its emails, or null where one ad is for all of it. */
+export function emailKindsOf(one: Package, placements: Place[]): Kinds | null {
+	const { mail } = groupsOf(one, placements);
+	return mail.length === 0 ? null : kindsIn({ ...one, network: "" }, mail);
+}
+
+function kindsIn(one: Package, its: Place[]): Kinds {
 	const wants = its.map((placement) => ({ name: calledAs(placement), sizes: parts(placement.sizes) }));
 	const sizes = [...new Set(wants.flatMap((each) => each.sizes))];
 	const takes = (format: string) => its.every((placement) => parts(placement.formats).includes(format));
@@ -96,15 +135,19 @@ export function kindsOf(one: Package, placements: Place[]): { formats: string[];
 }
 
 /** The sizes one picture is cut into for a package, each with where it goes. A placement gets as many as one flight can hold. */
-export function cutsOf(one: Package, placements: Place[]): Record<"image" | "banner", [string, string][]> {
+export function cutsOf(one: Package, placements: Place[]): Record<"image" | "banner" | "mail", [string, string][]> {
 	const { formats, wants } = kindsOf(one, placements);
-	const most = Math.max(1, Math.min(MOST_ADS, Math.floor(MOST_FILES / Math.max(1, wants.length))));
-	const cuts = new Map<string, string[]>();
-	for (const { name, sizes } of wants) for (const size of sizes.slice(0, most)) cuts.set(size, [...(cuts.get(size) ?? []), name]);
-	const names = placements.filter((placement) => parts(one.placements).includes(String(placement.id))).map(calledAs);
+	const cut = (wants: Wants[]) => {
+		const most = Math.max(1, Math.min(MOST_ADS, Math.floor(MOST_FILES / Math.max(1, wants.length))));
+		const cuts = new Map<string, string[]>();
+		for (const { name, sizes } of wants) for (const size of sizes.slice(0, most)) cuts.set(size, [...(cuts.get(size) ?? []), name]);
+		return [...cuts].map(([size, where]): [string, string] => [size, where.join(", ")]);
+	};
+	const names = groupsOf(one, placements).main.map(calledAs);
 	return {
 		image: formats.includes("image") ? [[BEST, names.join(", ")]] : [],
-		banner: [...cuts].map(([size, where]) => [size, where.join(", ")]),
+		banner: cut(wants),
+		mail: cut(emailKindsOf(one, placements)?.wants ?? []),
 	};
 }
 
@@ -119,20 +162,38 @@ export function packageProblems(one: Package, placements: Placement[], today: st
 	problems.push(...its.filter(({ position }) => takesHouseOnly(position)).map(({ name }) => `${name} shows as a reader leaves, which is for house ads only.`));
 	if (one.offers_until !== "" && one.offers_until < today)
 		problems.push(`Offers for it ended on ${written(one.offers_until)}. Choose one under Requests. To sell it again, change that day or empty it.`);
-	if (isPost(one) || kindsOf(one, placements).formats.length > 0) return problems;
-	if (kindsOf({ ...one, pictures: 1 }, placements).formats.length > 0)
-		return [...problems, "Its placements don’t all take text ads. Turn on “Let sponsors send a picture”, or choose others."];
-	return [
-		...problems,
-		`${its.map((placement) => placement.name).join(" and ")} ${its.length === 1 ? "takes no" : "have no"} kind of ad ${its.length === 1 ? "a sponsor can send" : "in common"}.`,
-	];
+	if (isPost(one)) return problems;
+	const { main, mail } = groupsOf(one, placements);
+	const pictured = { ...one, pictures: 1 };
+	const none = (some: Place[]) =>
+		`${some.map((placement) => placement.name).join(" and ")} ${some.length === 1 ? "takes no" : "have no"} kind of ad ${some.length === 1 ? "a sponsor can send" : "in common"}.`;
+	if (kindsOf(one, placements).formats.length === 0)
+		problems.push(
+			kindsOf(pictured, placements).formats.length > 0
+				? "Its placements don’t all take text ads. Turn on “Let sponsors send a picture”, or choose others."
+				: none(main),
+		);
+	// An email shows only pictures.
+	if (emailKindsOf(one, placements)?.formats.length === 0)
+		problems.push(
+			emailKindsOf(pictured, placements)?.formats.length
+				? "An ad in an email is a picture. Turn on “Let sponsors send a picture”, or leave its emails out."
+				: none(mail),
+		);
+	return problems;
 }
+
+/** What a package takes of a placement. An email has no pages. */
+const spotOf = (one: Package, placement: Placement, pages: string[]): Spot => ({
+	...{ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice },
+	...{ pages: channelOf(placement) === "email" ? [] : pages, except: [], devices: [] },
+});
 
 /** The first days a package can start, on the pages it would be for. */
 export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): Span[] {
 	const busy = placements
 		.filter((placement) => parts(one.placements).includes(String(placement.id)))
-		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings));
+		.flatMap((placement) => taken(spotOf(one, placement, pages), bookings));
 	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
 }
 
@@ -186,8 +247,10 @@ export function readAnswers(
 	terms = "",
 	/** The pictures that came with it, each as its file when it isn't one. */
 	pictures: (Picture | Uint8Array)[] = [],
-): { answers: Answers; problems: Partial<Answers>; used: Picture[] } {
-	const names = ["package", "starts", "sponsored", "website", "email", "title", "desc", "ctatext", "url", "alt", "brief", "note", "agree"] as const;
+	/** Those for its emails, where they have an ad of their own. */
+	mailed: (Picture | Uint8Array)[] = [],
+): { answers: Answers; problems: Partial<Answers>; used: Picture[]; usedInMail: Picture[] } {
+	const names = ["package", "starts", "sponsored", "website", "email", "title", "desc", "ctatext", "url", "alt", "mail_alt", "brief", "note", "agree"] as const;
 	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note" || name === "brief")])) as Answers;
 	answers.sponsored = clean(answers.sponsored.replace(UNSEEN, ""));
 	const chosen = packages.find((one) => String(one.id) === answers.package);
@@ -200,7 +263,9 @@ export function readAnswers(
 		answers.share = sellsShare(chosen) ? clean(sent.get(`share-${chosen.id}`) ?? "") : "";
 	}
 	const { formats, sizes, wants } = chosen ? kindsOf(chosen, placements) : { formats: Object.keys(FORMATS), sizes: [], wants: [] };
-	let used: Picture[] = [];
+	const mail = chosen ? emailKindsOf(chosen, placements) : null;
+	if (!mail) answers.mail_alt = "";
+	let [used, usedInMail]: Picture[][] = [[], []];
 	// Where there is only one kind, the form doesn't ask.
 	const asked = sent.get("format") ?? "";
 	// A post alone has no ad, whatever kind another package on the form asked for.
@@ -223,6 +288,7 @@ export function readAnswers(
 		...(format === "text" && !adless && { desc: t`Write your message.` }),
 		...(asks.includes("ctatext") && { ctatext: t`Write your link’s text.` }),
 		...(asks.includes("alt") && { alt: t`Describe the picture for people who can’t see it.` }),
+		...(mail && { mail_alt: t`Describe the picture for people who can’t see it.` }),
 	};
 	for (const [name, problem] of Object.entries(empty) as [keyof Answers, string][]) if (answers[name] === "") problems[name] = problem;
 	for (const [name, most] of Object.entries(LONGEST) as [keyof typeof LONGEST, number][]) {
@@ -233,6 +299,11 @@ export function readAnswers(
 		const read = usedOf(format, pictures, wants);
 		if (typeof read === "string") problems.picture = read;
 		else used = read;
+	}
+	if (mail) {
+		const read = usedOf("banner", mailed, mail.wants);
+		if (typeof read === "string") problems.mail_picture = read;
+		else usedInMail = read;
 	}
 	for (const name of ["website", "url"] as const)
 		if (!problems[name] && !isWebAddress(answers[name])) problems[name] = t`Use a full web address, such as https://example.com/.`;
@@ -261,7 +332,7 @@ export function readAnswers(
 			problems.starts = `${taken} ${free.length === 0 ? t`This package is ${openings}.` : t`This package ${openings}.`}`;
 		}
 	}
-	return { answers, problems, used };
+	return { answers, problems, used, usedInMail };
 }
 
 /** Whether an offer for a package names a share of voice. */
@@ -344,6 +415,7 @@ const KEPT = [
 	"post",
 	"brief",
 	"post_price",
+	"email_price",
 	"amount",
 	"currency",
 	"sponsored",
@@ -361,6 +433,7 @@ const KEPT = [
 	"sizes",
 	"original",
 	"focus",
+	"email_ad",
 	"sent_by",
 	"note",
 ] as const;
@@ -401,6 +474,8 @@ export interface Agreed {
 	alt?: string;
 	/** The picture's size, such as 300 × 250. */
 	picture?: string;
+	/** What the picture for its emails shows, and its size, where the ad above is for the website. Requests from before 0.108.0 don't say. */
+	mail?: { alt: string; picture: string };
 	/** What its placements did in the 30 days before, where the package says so, as it was when this was sent. Requests from before 0.36.0 don't say. */
 	past?: string;
 	/** The terms they accepted, or empty when there were none. */
@@ -419,7 +494,7 @@ export function leftOf(one: Package, pages: string[], starts: string, placements
 	if (one.placements === "") return days.map(() => 100);
 	const each = placements
 		.filter((placement) => parts(one.placements).includes(String(placement.id)))
-		.map((placement) => leftOn({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings, days));
+		.map((placement) => leftOn(spotOf(one, placement, pages), bookings, days));
 	return days.map((_, at) => Math.min(...each.map((left) => left[at])));
 }
 
@@ -431,6 +506,13 @@ export async function termsMark(terms: string): Promise<string> {
 	if (terms === "") return "";
 	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(terms)));
 	return Array.from(hash.slice(0, 12), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Pictures as a form brings them: each size, the first of them the one that is shown first, what they were cut from, and the point that stays in view. */
+interface Sent {
+	pictures: Picture[];
+	original?: Picture | null;
+	focus?: string;
 }
 
 /**
@@ -448,8 +530,8 @@ export async function ask(
 	server: string,
 	now: number,
 	placements: Place[] = [],
-	/** Its pictures, the first of them the one that is shown first, and the one they were cut from where the page cut them. */
-	sent?: { bucket: R2Bucket; pictures: Picture[]; original?: Picture | null; focus?: string },
+	/** Its pictures, and those for its emails. */
+	sent?: { bucket: R2Bucket; mail?: Sent } & Sent,
 	past = "",
 	code?: Code,
 	/** How much of each of its days is still free (leftOf()). */
@@ -486,6 +568,7 @@ export async function ask(
 		brief: chosen.post ? brief : "",
 		// An offer is one price for all of it.
 		post_price: chosen.post && priced?.shares ? priced.shares.post : null,
+		email_price: chosen.email_price === null ? null : (priced?.shares?.mail ?? null),
 		amount: offer ? toUnits(answers.price ?? "", chosen.currency) : (priced?.total ?? null),
 		currency: chosen.currency,
 		sponsored,
@@ -498,11 +581,12 @@ export async function ask(
 		url,
 		alt,
 		img: "",
-		img_width: sent?.pictures[0].width ?? 0,
-		img_height: sent?.pictures[0].height ?? 0,
+		img_width: sent?.pictures[0]?.width ?? 0,
+		img_height: sent?.pictures[0]?.height ?? 0,
 		sizes: "",
 		original: "",
 		focus: sent?.focus ?? "",
+		email_ad: "",
 		sent_by: sentBy,
 		note,
 	};
@@ -533,7 +617,9 @@ export async function ask(
 		...(priced && sayQuote(priced).length > 0 && { steps: sayQuote(priced) }),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
 		...(past && { past }),
-		...(sent && { format, title, alt, picture: sent.pictures.map((one) => `${one.width} × ${one.height}`).join(", ") }),
+		...(sent && { format }),
+		...(sent && sent.pictures.length > 0 && { title, alt, picture: sizesOf(sent.pictures) }),
+		...(sent?.mail && { mail: { alt: answers.mail_alt ?? "", picture: sizesOf(sent.mail.pictures) } }),
 	};
 	const day = new Date(now * 1000).toISOString().slice(0, 10);
 	if (sent) {
@@ -547,9 +633,17 @@ export async function ask(
 		if (room && (room.sent >= DAILY || room.waiting >= (room.sent === 0 ? ROOM : WAITING))) return null;
 		const keep = async (one: Picture): Promise<Cut> => ({ img: await keepPicture(sent.bucket, one), img_width: one.width, img_height: one.height });
 		const [first, ...others] = await Promise.all(sent.pictures.map(keep));
-		row.img = first.img;
+		row.img = first?.img ?? "";
 		row.sizes = others.length > 0 ? JSON.stringify(others) : "";
 		row.original = sent.original ? (await keep(sent.original)).img : "";
+		if (sent.mail) {
+			const { pictures, original, focus = "" } = sent.mail;
+			const its: EmailAd = {
+				...{ alt: answers.mail_alt ?? "", focus },
+				...{ cuts: await Promise.all(pictures.map(keep)), original: original ? (await keep(original)).img : "" },
+			};
+			row.email_ad = JSON.stringify(its);
+		}
 	}
 	// One whose request isn't kept goes at once. tidyPictures() finds any this misses.
 	const drop = async () => {
@@ -560,7 +654,11 @@ export async function ask(
 		return (
 			found && {
 				key: found.key,
-				is: found.site_id === site.id && sameOnes(namesOf(found), namesOf(row)) && KEPT.every((name) => PICTURES.has(name) || found[name] === row[name]),
+				is:
+					found.site_id === site.id &&
+					sameOnes(namesOf(found), namesOf(row)) &&
+					["alt", "focus"].every((name) => mailSays(found, name) === mailSays(row, name)) &&
+					KEPT.every((name) => PICTURES.has(name) || found[name] === row[name]),
 			}
 		);
 	};
@@ -610,9 +708,13 @@ export async function ask(
 }
 
 /** What holds the names of pictures. Each has one of its own every time it is sent. */
-const PICTURES = new Set<string>(["img", "sizes", "original"]);
-const namesOf = (one: Pick<SponsorRequest, "img" | "sizes" | "original">): string[] =>
-	[one.img, ...readSizes(one.sizes).map((cut) => cut.img), one.original].filter(Boolean);
+const PICTURES = new Set<string>(["img", "sizes", "original", "email_ad"]);
+const namesOf = (one: Pick<SponsorRequest, "img" | "sizes" | "original" | "email_ad">): string[] => {
+	const mail = readEmailAd(one.email_ad);
+	return [one.img, ...[...readSizes(one.sizes), ...(mail?.cuts ?? [])].map((cut) => cut.img), one.original, mail?.original ?? ""].filter(Boolean);
+};
+const mailSays = (one: Pick<SponsorRequest, "email_ad">, name: string): unknown => readEmailAd(one.email_ad)?.[name as "alt" | "focus"];
+const sizesOf = (pictures: Picture[]): string => pictures.map((one) => `${one.width} × ${one.height}`).join(", ");
 const sameOnes = (some: string[], others: string[]): boolean => some.length === others.length && some.every((one, at) => samePicture(one, others[at]));
 
 async function find(db: D1Database, id: number): Promise<SponsorRequest> {
@@ -695,6 +797,8 @@ export async function bookRequest(
 	const sizes: Cut[] = [];
 	const made = [img];
 	const copied: string[] = [];
+	const mail = readEmailAd(one.email_ad);
+	const inMail: Cut[] = [];
 	const values = {
 		...{ booking: `request ${id}`, sponsored, website, contact: one.email, desc, ctatext, url, starts, ends, currency },
 		...{ format, title, alt, img, img_width, img_height },
@@ -723,15 +827,29 @@ export async function bookRequest(
 			made.push(its);
 			sizes.push({ ...cut, img: its });
 		}
+		for (const cut of shelf && mail ? mail.cuts : []) {
+			const its = await toLibrary(shelf as Shelf, cut, { ...named, alt: mail?.alt ?? "" }, now);
+			if (!its) continue;
+			made.push(its);
+			inMail.push({ ...cut, img: its });
+		}
+		if (mail && inMail.length === 0)
+			throw new Problem("The picture for its emails is gone. Ask them for it, upload it to the media library and book it by hand.");
 		// What they cut the sizes from is worth more to them than the sizes. One of their own was only cut again.
-		const worth = one.original ? [{ img: one.original }] : one.focus ? [] : [one, ...readSizes(one.sizes)].filter((each) => each.img !== "");
+		const worthOf = (original: string, focus: string, cuts: Cut[]) => (original ? [{ img: original }] : focus ? [] : cuts.filter((each) => each.img !== ""));
+		const worth = [
+			...worthOf(one.original, one.focus, [one, ...readSizes(one.sizes)]),
+			...(mail ? worthOf(mail.original, mail.focus, mail.cuts).filter((each) => !samePicture(each.img, one.original)) : []),
+		];
 		const theirs = sponsor === null ? [] : await picturesOf(db, sponsor);
 		const own = shelf ? await shelve(db, shelf.bucket, worth, `(SELECT sponsor_id FROM orders WHERE id = ${ORDER})`, theirs, now) : { made: [], steps: [] };
 		copied.push(...own.made);
 		const steps = [
 			db
-				.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, img = ?, sizes = ?, original = '', order_id = ${ORDER} WHERE id = ?`)
-				.bind(said, now, img, sizes.length > 0 ? JSON.stringify(sizes) : "", id),
+				.prepare(
+					`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, img = ?, sizes = ?, original = '', email_ad = ?, order_id = ${ORDER} WHERE id = ?`,
+				)
+				.bind(said, now, img, sizes.length > 0 ? JSON.stringify(sizes) : "", mail ? JSON.stringify({ ...mail, cuts: inMail, original: "" }) : "", id),
 			...own.steps,
 			db.prepare(`UPDATE orders SET package_id = ? WHERE id = ${ORDER}`).bind(one.package_id),
 			logged(db, id, "Booked as a draft", actor, now),
@@ -744,7 +862,7 @@ export async function bookRequest(
 				logged(db, other, "Declined", actor, now, "WHERE changes() > 0"),
 			]),
 		];
-		const { post, post_price, amount } = one;
+		const { post, post_price, email_price, amount } = one;
 		const extra = {
 			site: site.id,
 			network: one.network === 1,
@@ -752,9 +870,10 @@ export async function bookRequest(
 				post: { kind: post, site: all.packages.find((each) => each.id === one.package_id)?.site_id ?? site.id, name: POSTS[post], day: starts, link: url },
 			}),
 			...(amount !== null &&
-				post_price !== null && {
-					prices: { ads: amount - post_price, post: post_price },
+				(post_price !== null || email_price !== null) && {
+					prices: { ads: amount - (post_price ?? 0), post: post_price ?? 0, ...(email_price !== null && { mail: email_price }) },
 				}),
+			...(mail && { mail: { alt: mail.alt, cuts: inMail } }),
 		};
 		const { id: order, again } = await book(db, values, actor, now, "draft", steps, sizes, extra);
 		kept = !again;

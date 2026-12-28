@@ -17,7 +17,6 @@ import { isBot } from "./bots.ts";
 import { isWebAddress } from "./creative.ts";
 import { within } from "./scope.ts";
 import { ready } from "./schema.ts";
-import { TALLIED } from "./sites.ts";
 import { addDays, dayIn } from "./time.ts";
 import { campaignOf, tagged } from "./utm.ts";
 import { asWords } from "./words.ts";
@@ -38,6 +37,8 @@ const BURST_WITHIN = 10;
 /** The longest a visit waits for its sender to be quiet, in seconds. */
 const LONGEST_WAIT = 7200;
 const MOST_VISITS = 20000;
+/** How many times that one run adds up. What is left waits ten minutes. */
+const ROUNDS = 10;
 
 export const CLICKS_NOTE = asWords(
 	"Clicks on these links are an estimate. Programs open links before people do, so clicks that look automatic are shown apart: they came in a burst, from a known bot. The same reader again within ten minutes counts once. What was reached is as the publisher’s own tool says.",
@@ -74,7 +75,7 @@ export function leadsTo({ kind, name, day, link, url, tags, site, utm, order, ca
 
 /** In SQL: a mention with what its address is made from, and where and when it is out. */
 const LINKED = `SELECT m.id, m.kind, m.name, m.day, m.link, c.url, c.tags,
-	COALESCE(s.key, '') AS site, COALESCE(s.utm, '') AS utm, COALESCE(s.time_zone, 'UTC') AS time_zone, COALESCE(s.ceiling, 20000) AS ceiling, o.id AS "order", o.campaign
+	COALESCE(s.key, '') AS site, COALESCE(s.utm, '') AS utm, COALESCE(s.time_zone, 'UTC') AS time_zone, o.id AS "order", o.campaign
 	FROM mentions m JOIN orders o ON o.id = m.order_id LEFT JOIN creatives c ON c.id = m.creative_id
 	LEFT JOIN sites s ON s.id = m.site_id`;
 
@@ -90,7 +91,7 @@ export interface Followed {
  */
 export async function follow(db: D1Database, key: string, request: Request, now: number): Promise<Followed | null> {
 	await ready(db);
-	const one = await db.prepare(`${LINKED} WHERE m.key = ?`).bind(key).first<Leads & { id: number; time_zone: string; ceiling: number }>();
+	const one = await db.prepare(`${LINKED} WHERE m.key = ?`).bind(key).first<Leads & { id: number; time_zone: string }>();
 	const to = one ? leadsTo(one) : "";
 	if (!one || to === "") return null;
 	const today = dayIn(now, one.time_zone);
@@ -104,13 +105,8 @@ export async function follow(db: D1Database, key: string, request: Request, now:
 		to,
 		keep: (sender, browser) =>
 			db
-				.prepare(
-					// A flood has an end: for one link in a day, and for all that wait to be added up.
-					`INSERT INTO link_visits (mention_id, issue_id, day, at, sender, browser, sign) SELECT ?1, 0, ?2, ?3, ?4, ?5, ?6
-					WHERE COALESCE((SELECT clicks + automatic + repeats FROM link_totals WHERE mention_id = ?1 AND day = ?2), 0) < ?7
-					AND COALESCE((SELECT MAX(id) FROM link_visits) - (SELECT MIN(id) FROM link_visits), 0) < ${MOST_VISITS}`,
-				)
-				.bind(one.id, today, now, sender, browser, sign, one.ceiling * TALLIED)
+				.prepare("INSERT INTO link_visits (mention_id, issue_id, day, at, sender, browser, sign) VALUES (?, 0, ?, ?, ?, ?, ?)")
+				.bind(one.id, today, now, sender, browser, sign)
 				.run(),
 	};
 }
@@ -159,8 +155,16 @@ export function judge(visits: Visit[]): Map<number, Verdict> {
 /** Add the visits whose senders are quiet to the totals, and forget them. */
 export async function settle(db: D1Database, now: number): Promise<void> {
 	await ready(db);
-	const { results } = await db.prepare(`SELECT * FROM link_visits ORDER BY id LIMIT ${MOST_VISITS}`).all<Visit>();
-	if (results.length === 0) return;
+	let after = 0;
+	for (let round = 0; round < ROUNDS; round++) {
+		const { results } = await db.prepare(`SELECT * FROM link_visits WHERE id > ? ORDER BY id LIMIT ${MOST_VISITS}`).bind(after).all<Visit>();
+		await settleSome(db, results, now);
+		if (results.length < MOST_VISITS) return;
+		after = results[results.length - 1].id;
+	}
+}
+
+async function settleSome(db: D1Database, results: Visit[], now: number): Promise<void> {
 	const over = now - TOGETHER;
 	const done = [...Map.groupBy(results, (one) => one.sender).values()].flatMap((its) => {
 		const [first, last] = [Math.min(...its.map((one) => one.at)), Math.max(...its.map((one) => one.at))];

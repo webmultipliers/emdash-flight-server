@@ -66,13 +66,45 @@ function useChosen(name: string): [Chosen, (chosen: Chosen) => void] {
 	];
 }
 
+interface Confirm {
+	title: string;
+	text: string;
+	confirm: string;
+	deny: string;
+}
+
+/** A row's button that asks before it does something. */
+function Asks({ words, confirm, act }: { words: string; confirm: Confirm; act: () => void }) {
+	return (
+		<Dialog.Root>
+			<Dialog.Trigger render={<Button size="sm">{words}</Button>} />
+			<Dialog className="flight-dialog">
+				<Dialog.Title className="flight-dialog-title">{confirm.title}</Dialog.Title>
+				<Dialog.Description className="flight-hint">{confirm.text}</Dialog.Description>
+				<div className="flight-dialog-buttons">
+					<Dialog.Close render={<Button variant="secondary">{confirm.deny}</Button>} />
+					<Dialog.Close
+						render={
+							<Button variant="primary" onClick={act}>
+								{confirm.confirm}
+							</Button>
+						}
+					/>
+				</div>
+			</Dialog>
+		</Dialog.Root>
+	);
+}
+
 function Cell({ column, value, send }: { column: Column; value: unknown; send: Send }) {
 	const words = wordsOf(value);
 	if (words === "") return null;
 	if (column.format === "element" && typeof value === "object") {
-		const { action_id, value: place } = value as { action_id: string; value: unknown };
+		const { action_id, value: place, confirm } = value as { action_id: string; value: unknown; confirm?: Confirm };
+		const act = () => send({ type: "block_action", action_id, value: place });
+		if (confirm) return <Asks words={words} confirm={confirm} act={act} />;
 		return (
-			<button type="button" className="flight-open" onClick={() => send({ type: "block_action", action_id, value: place })}>
+			<button type="button" className="flight-open" onClick={act}>
 				{words}
 			</button>
 		);

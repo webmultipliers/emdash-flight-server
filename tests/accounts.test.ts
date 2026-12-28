@@ -577,7 +577,7 @@ test("the admin makes an account, its link once, and says when a passkey is for 
 		handler: (ctx: object) => Promise<{ blocks: { type: string; text?: string; code?: string }[]; toast?: { type: string; message: string } }>;
 	};
 	const send = (input: object, at = SERVER) =>
-		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: `${at}/_emdash/api` } });
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: new Request(`${at}/_emdash/api`) });
 	const press = (action_id: string, value?: unknown, at?: string) => send({ type: "block_action", action_id, value }, at);
 	const submit = (action_id: string, values: object) => send({ type: "form_submit", action_id, values });
 

@@ -83,7 +83,7 @@ const TAKES: Record<string, Job> = {
 		take: "sell",
 	},
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
-	...{ pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
+	...{ "take-out": "manage", "are-readers": "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
 	advertise: "sell",
 	...{ note: "sell", "note-done": "read", "note-drop": "sell" },
 	...{ many: "sell", "many-do": "sell" },
@@ -200,6 +200,9 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "creatives", id: id(value) };
 		case "pick-use":
 			return { verb, table: "placements", id: id(about.id) };
+		case "take-out":
+		case "are-readers":
+			return { verb, table: "placements", id: id((value as { placement?: unknown } | undefined)?.placement) };
 		// It books an ad in the placement, and changes nothing about it.
 		case "advertise":
 			return { verb, table: "placements", id: id(about.id), uses: true };

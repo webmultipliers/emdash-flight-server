@@ -34,6 +34,7 @@ const VIEWS = [
 	"activity",
 	"templates",
 	"backup",
+	"traffic",
 	"connections",
 	"ai",
 	"asked",
@@ -84,7 +85,7 @@ test("nobody sees anything of a site they don't work on", async () => {
 			assert.equal(await stored(db), before, `${name}: many ${table}`);
 		}
 		for (const view of MINE) assert.match(JSON.stringify(await sam.visit(view, ids[view.slice(0, -1) as keyof typeof ids])), /Shop|Northwind/, view);
-		for (const view of ["backup", "connections", "ai", "asked", "staff", "accounts", "version"])
+		for (const view of ["backup", "traffic", "connections", "ai", "asked", "staff", "accounts", "version"])
 			assert.equal((await sam.visit(view)).blocks[0].text, "Overview");
 	}
 	assert.match(JSON.stringify(await sam.visit("reports")), /"served":"5"|"value":"5"/);

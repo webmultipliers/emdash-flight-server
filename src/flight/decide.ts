@@ -38,9 +38,12 @@ import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
 import { sampled } from "./traffic.ts";
 import { tracedAll } from "./goals.ts";
-import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
+import { isHost } from "./networks.ts";
+import { barred, readRules, RULES_OF, type Sender } from "./rules.ts";
+import { allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { overOn, versionOn } from "./days.ts";
 import { speaking } from "./speaking.ts";
+import { ASKED_EXACT, counts, REFUSED_EXACT, steps } from "./tally.ts";
 import { addDays, dayIn, isTimeZone, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
@@ -52,8 +55,8 @@ const MOST_SIZES = 40;
 const ASK_AGAIN = 300;
 /** The most sponsors one reader's browser can ask not to see. */
 export const MOST_HIDDEN = 30;
-/** The most one flight is counted as hidden in a day. */
-const MOST_COUNTED = 100_000;
+/** In SQL: how many times over a question for an ad counts, once a placement had very many on a day. */
+const ASKED_STEPS = steps("requests", ASKED_EXACT);
 
 interface Question {
 	site: string;
@@ -67,6 +70,8 @@ interface Question {
 	said: Said;
 	/** The sponsors the reader hid, by the names their browser was given for them. */
 	hidden: string[];
+	/** Whether the browser says that a program runs it. */
+	automated: boolean;
 }
 
 /** What the script draws as a thank-you. It names no ad of anyone's, so nothing about it is counted. */
@@ -84,7 +89,7 @@ export interface Decision {
 /** What the script asked, or null when it can't be read. Pure. */
 export function read(body: unknown): Question | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, site, keys, device, placements, shown = [], hidden, consent, visit } = body as Record<string, unknown>;
+	const { v, site, keys, device, placements, shown = [], hidden, consent, visit, automated } = body as Record<string, unknown>;
 	if (v !== 1 || typeof site !== "string" || !KEY.test(site)) return null;
 	if (!Array.isArray(placements) || placements.length === 0 || placements.length > MOST_PLACEMENTS || !Array.isArray(shown)) return null;
 
@@ -109,6 +114,7 @@ export function read(body: unknown): Question | null {
 		shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN),
 		said: readSaid(consent),
 		hidden: Array.isArray(hidden) ? hidden.slice(0, MOST_HIDDEN).filter(isCode) : [],
+		automated: automated === true,
 	};
 }
 
@@ -347,13 +353,15 @@ export async function decide(
 	later: Later = () => {},
 	random = draw,
 	/** A known bot is answered as anyone is, and its requests aren't counted. */
-	bot = false,
+	known = false,
 	/** Where the request comes from, as Cloudflare says. It is used here and kept nowhere. */
 	country = "",
 	/** Whether the browser sends Global Privacy Control. It is kept nowhere either. */
 	gpc = false,
 	/** The region and city it comes from, and the clock there, as Cloudflare says. They are used here and kept nowhere. */
 	near: Near = {},
+	/** What else the request says of who asks, for the rules about whose views count (rules.ts). It is kept nowhere either. */
+	from: Pick<Sender, "network" | "address" | "agent"> = {},
 ): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
@@ -365,7 +373,7 @@ export async function decide(
 	const shown = there.map((one) => one.creative);
 	const names = [...new Set(asked.placements.map((one) => one.id))];
 	const found = await db.batch([
-		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
+		db.prepare(`SELECT s.*, ${RULES_OF} FROM sites s WHERE s.key = ?`).bind(asked.site),
 		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
 		db.prepare(FLIGHTS(names.length)).bind(openSince(now), dayIn(now - 86400, "UTC"), asked.site, ...names),
 		db
@@ -387,9 +395,13 @@ export async function decide(
 			: []),
 	]);
 	const [sites, flights, placements, sponsors, owners] = found;
-	const row = (sites.results as SiteRow[])[0];
+	const row = (sites.results as (SiteRow & { rules: string | null })[])[0];
 	const site = row && toSite(row);
 	if (!site?.enabled || !allows(site, origin)) return null;
+	const kept = known ? null : barred(readRules(row.rules), { ...from, country, automated: asked.automated }, isHost);
+	if (kept?.ads === false) return { ok: true, count: true, again: ASK_AGAIN, placements: asked.placements.map(() => ({ keep: false })) };
+	/** Whoever's views don't count isn't in the requests either. */
+	const bot = known || kept !== null;
 
 	const today = dayIn(now, site.time_zone);
 	const hour = weekHourIn(now, site.time_zone);
@@ -558,14 +570,14 @@ export async function decide(
 				db,
 				"requests (day, placement_id, requests, filled, thanks, trips, looked)",
 				requests,
-				// Nothing but this stops a flood from being written, because Cloudflare's spending limit doesn't cover its databases.
-				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks, trips = trips + excluded.trips, looked = looked + excluded.looked WHERE requests < ${site.ceiling * TALLIED}${some ? " RETURNING placement_id, requests" : ""}`,
+				// Past a number only one in so many is written, and counts for so many: Cloudflare's spending limit doesn't cover its databases, and a stranger can ask.
+				`${["requests", "filled", "thanks", "trips", "looked"].map((name) => `${name} = ${name} + excluded.${name} * ${ASKED_STEPS}`).join(", ")} WHERE ${counts("requests", ASKED_EXACT)}${some ? ` RETURNING placement_id, requests, ${ASKED_STEPS} AS each` : ""}`,
 			).then(async (done) => {
-				// What came past that end isn't among these, so its pages aren't counted either.
-				const tallied = done.flatMap((one) => one.results as { placement_id: number; requests: number }[]);
+				// What wasn't written isn't among these, and its pages are counted with the next one that is.
+				const tallied = done.flatMap((one) => one.results as { placement_id: number; requests: number; each: number }[]);
 				const rows = some
 					? sampled(
-							tallied.map((one) => ({ placement: one.placement_id, so: one.requests, pages: pages(one.placement_id) })),
+							tallied.map((one) => ({ placement: one.placement_id, so: one.requests, each: one.each, pages: pages(one.placement_id) })),
 							listed,
 							random,
 						)
@@ -583,7 +595,7 @@ export async function decide(
 				db,
 				"drawn (flight_id, minute, so)",
 				[...Map.groupBy(drawn, (id) => id)].map(([id, all]) => [id, minute, all.length]),
-				`so = so + excluded.so WHERE so < ${site.ceiling * TALLIED}`,
+				"so = so + excluded.so",
 			),
 		);
 	}
@@ -593,7 +605,7 @@ export async function decide(
 				db,
 				"hidden_totals (day, site_id, flight_id, times)",
 				[...unseen].map(([flight, times]) => [today, site.id, flight, times]),
-				`times = times + excluded.times WHERE times < ${MOST_COUNTED}`,
+				`times = times + excluded.times * ${steps("times", REFUSED_EXACT)} WHERE ${counts("times", REFUSED_EXACT)}`,
 			),
 		);
 	}

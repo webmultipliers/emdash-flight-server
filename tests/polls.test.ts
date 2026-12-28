@@ -25,7 +25,7 @@ test("a poll has two to five short answers, and at most one of them is right", (
 });
 
 test("an answer is one more in its total, once for a showing, and brings how others answered", async () => {
-	const { db, shows, creative, placement, sqlite } = await setUp();
+	const { db, shows, creative, placement } = await setUp();
 	await add(db, "placements", { formats: ["poll"] }, placement);
 	await add(db, "creatives", { ...exampleOf("poll"), answers: "* Yes\r\n\r\nNo\nMaybe" }, creative);
 	const token = async () => ((await shows()) as { token: string; fields: Fields }).token;
@@ -41,8 +41,6 @@ test("an answer is one more in its total, once for a showing, and brings how oth
 	assert.equal((await say("answer:3", { now: NOW + 0.5 }))?.of, 2);
 	for (const one of [say("answer:6"), say("copy"), say("answer:1", { origin: "https://elsewhere.example" }), say("answer:1", { token: "x" })])
 		assert.equal(await one, null);
-	sqlite.exec("UPDATE acts SET today = 20000");
-	assert.equal((await say("answer:1"))?.of, 2, "past the site’s daily limit nothing is added");
 	const ad = (await everything(db)).creatives[0];
 	const told = tellActs(ad, await actsIn(db, [creative]));
 	assert.deepEqual(

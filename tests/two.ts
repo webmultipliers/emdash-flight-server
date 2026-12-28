@@ -54,7 +54,7 @@ export async function two() {
 	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<Answer> };
 	const as = (id: string, role: number) => {
 		const send = (input: object) =>
-			route.handler({ input, user: { id, role, email: `${id}@example.com` }, request: { url: "https://ads.example/_emdash/api" } });
+			route.handler({ input, user: { id, role, email: `${id}@example.com` }, request: new Request("https://ads.example/_emdash/api") });
 		return {
 			visit: (view: string, id?: number | "new", given?: object) => send({ type: "block_action", action_id: `go:${view}`, value: { view, id, given } }),
 			press: (action_id: string, value?: unknown) => send({ type: "block_action", action_id, value }),

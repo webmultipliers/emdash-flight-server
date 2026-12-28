@@ -308,26 +308,20 @@ test("a stranger who makes up codes starts only a few emails a day, and none as 
 	assert.deepEqual([rows("emails"), total("served")], [MOST_NEW, counted]);
 });
 
-test("a flood of clicks stops at the day's limit, as loads do, and what is written has an end", async () => {
+test("every load and every click counts, however many came that day", async () => {
 	const { db, flights, opens, clicks, settled, total, forget, sqlite } = await sending();
-	sqlite.exec("UPDATE sites SET ceiling = 2");
 	// One ad for everyone: which readers get which is drawn with a key that is new each time.
 	for (const one of [flights.b, flights.house]) await add(db, "flights", { enabled: false }, one);
 	forget();
-	for (let turn = 0; turn < 4; turn++) {
-		for (const reader of readers(6)) {
-			await opens(reader);
-			await clicks(reader);
-		}
-		await settled();
-	}
-	const { most } = sqlite.prepare("SELECT MAX(MAX(served, clicks)) AS most FROM totals").get() as { most: number };
-	assert.equal(most, 2);
-	const kept = total("loads + clicks", "email_totals");
-	await opens("one-more");
-	await clicks("one-more");
+	await opens("first");
 	await settled();
-	assert.equal(total("loads + clicks", "email_totals"), kept);
+	sqlite.exec("UPDATE totals SET served = 5000000, clicks = 5000000");
+	for (const reader of readers(6)) {
+		await opens(reader);
+		await clicks(reader);
+	}
+	await settled();
+	assert.deepEqual([total("served"), total("clicks")], [5_000_006, 5_000_006]);
 });
 
 test("a goal holds while the first loads wait to be written", async () => {

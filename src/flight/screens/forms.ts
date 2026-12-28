@@ -19,7 +19,6 @@ import { CLOCKS, DATA, DEVICES, type Page, parts, SOURCES, WEEKDAYS, writePages 
 import { NETWORK_KINDS, networkOf, soldOn } from "../reach.ts";
 import { placesIn } from "../regions.ts";
 import type { Code, Flight, Mention, Order, Package, Placement, Prospect, Records, Table } from "../store.ts";
-import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { LEFT } from "../days.ts";
 import { fieldsOf, numbersOf, scatter } from "../inside.ts";
@@ -65,7 +64,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	],
 	codes: [["Where and how often it works", ["packages", "wide", "ends", "uses"]]],
 	sites: [
-		["Ads on the site", ["label", "pages", "utm", "goals", "ceiling", "why", "timing", "stops"]],
+		["Ads on the site", ["label", "pages", "utm", "goals", "why", "timing", "stops"]],
 		["Consent", ["holds", "waits"]],
 		["Selling", ["selling", "language", "tries", "try_page", "listing", "address", "logo", "color", "share_image", "styles", "styled", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
@@ -935,14 +934,6 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					min: 0,
 					max: LATEST_STEP,
 					initial_value: Number(value("chase_tell", "0")),
-				},
-				{
-					type: "number_input",
-					action_id: "ceiling",
-					label: "The most an ad counts in a day in one placement, to stop a flood. Raise it for a site with more readers than that",
-					min: CEILING.least,
-					max: CEILING.most,
-					initial_value: Number(given.ceiling ?? site?.ceiling ?? CEILING.usual),
 				},
 				input("business", "Your business, as an invoice names it: its name, address and any tax number", { multiline: true }),
 				input("pay_to", "How to pay an invoice, such as your bank account (optional). It is printed on each that isn’t paid yet", { multiline: true }),

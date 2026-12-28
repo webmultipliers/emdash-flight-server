@@ -17,6 +17,7 @@ import { writeInvoice } from "../src/flight/invoices.ts";
 import { load } from "../src/flight/load.ts";
 import { addNote } from "../src/flight/notes.ts";
 import { openPick } from "../src/flight/pick.ts";
+import { saveRules } from "../src/flight/rules.ts";
 import { setShare } from "../src/flight/shares.ts";
 import { setArchived } from "../src/flight/store.ts";
 import { keepTemplate } from "../src/flight/templates.ts";
@@ -92,6 +93,11 @@ async function full() {
 	await chooseFor(db, done, { time_zone: "UTC", currency: "USD", pictures: "https://ads.harbour.example.com/images" });
 	await importNow(db, done, BY, REAL);
 	await readImport(db, exported, BY, REAL);
+	// An hour of views that waits for a word, and a website with rules of its own for what counts.
+	sqlite.exec(
+		`INSERT INTO set_aside (placement_id, hour, networks, came, usual, served, seen, clicks, crowd, taken) VALUES (${placement}, ${Math.floor(REAL / 3600) - 24}, '[[64500,50]]', 50, 2, 40, 10, 0, '[]', '[]')`,
+	);
+	await saveRules(db, site, { countries: "NL" }, BY, REAL);
 	const tables = tablesOf(its);
 	const more: [string, number][] = [
 		["orders", past],
@@ -100,6 +106,7 @@ async function full() {
 		["creatives", dead],
 		["accounts", account],
 		["templates", 1],
+		["traffic", site],
 	];
 	return { ...its, tables, more };
 }

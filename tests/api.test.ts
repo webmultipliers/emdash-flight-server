@@ -272,6 +272,7 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 		{ do: "split", order_id: its.orders, first: day(1), many: 2 },
 		{ do: "lines", order_id: its.orders, lines: [] },
 	],
+	set_aside: [{ do: "look" }, { do: "take_out", aside_id: 1 }, { do: "are_readers", aside_id: 1 }],
 	remove_payment: [{ order_id: its.orders, payment_id: 1 }],
 	own_numbers: [{ do: "look", order_id: its.orders }],
 	notes: [{ do: "look", kind: "orders", id: its.orders }],
@@ -311,7 +312,8 @@ test("a key for one site reads and changes nothing of another", async () => {
 			const { reads, every } = CALLS_OF[name];
 			// These name a record of the other site.
 			const asks = !["get", "availability", "test_request", "quote", "website_code", "check_page", "try_change"].includes(name);
-			assert.equal(status, every ? 403 : reads && asks ? 200 : 422, `${name} ${about}: ${JSON.stringify(told).slice(0, 200)}`);
+			const none = name === "set_aside" && one.do === "look";
+			assert.equal(status, every ? 403 : (reads && asks) || none ? 200 : 422, `${name} ${about}: ${JSON.stringify(told).slice(0, 200)}`);
 		}
 	for (const path of ["", "openapi.json"]) assert.ok(!JSON.stringify((await look(path)).told).includes("SECRET"), path);
 	assert.equal(kept(sqlite), before);

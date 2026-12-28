@@ -11,6 +11,7 @@ import { isHost } from "../src/flight/networks.ts";
 import { preview, previewToken } from "../src/flight/preview.ts";
 import { csv, fromHosts, leftOut, type MailDid, mailDid, report } from "../src/flight/report.ts";
 import { ask, bookRequest } from "../src/flight/requests.ts";
+import { saveRules } from "../src/flight/rules.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage, sponsorPage } from "../src/flight/sponsor.ts";
 import { history, lately, remove, sayLately, setPreview, type Values } from "../src/flight/store.ts";
@@ -117,10 +118,12 @@ test("a hosting company's network is known by its number, and one where readers 
 	for (const one of [13335, 15169, 7922, "16509", undefined]) assert.equal(isHost(one), false, String(one));
 });
 
-test("showings from hosting companies are counted, and reports, files and the sponsor's page say how many", async () => {
+test("showings from hosting companies count where the operator lets them, and reports, files and the sponsor's page say how many", async () => {
 	const { db, sqlite, sponsor, order, shown, open } = await serving();
+	await saveRules(db, 0, { hosting: "count" }, ACTOR, NOW);
 	const readers = [await shown(), await shown(), await shown()];
-	const send = (at: number, events: string[], hosted: boolean) => count(db, { v: 1, token: readers[at].token, events }, ORIGIN, NOW + 2, false, hosted);
+	const send = (at: number, events: string[], hosted: boolean) =>
+		count(db, { v: 1, token: readers[at].token, events }, ORIGIN, NOW + 2, false, hosted ? 16509 : 7922);
 	await send(0, ["served", "seen"], true);
 	// The same showing again, and a click later on, are no other showing.
 	await send(0, ["served", "seen"], true);

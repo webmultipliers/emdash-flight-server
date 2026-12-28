@@ -598,7 +598,8 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		db.prepare(`SELECT (SELECT COALESCE(MAX(id), 0) FROM changes) AS version, EXISTS (SELECT 1 FROM sponsors WHERE ${having("sponsors")}) AS sponsors, EXISTS (SELECT 1 FROM creatives WHERE ${having("creatives")}) AS creatives,
 			(SELECT COUNT(*) FROM (SELECT 1 FROM orders WHERE ${having("orders")} LIMIT 2)) AS orders, EXISTS (SELECT 1 FROM flights WHERE ${having("flights")}) AS flights, EXISTS (SELECT 1 FROM sponsor_requests WHERE ${of("site_id")}) AS requests,
 			EXISTS (SELECT 1 FROM totals WHERE served > 0 AND ${of("site_id")}) AS served,
-			EXISTS (SELECT 1 FROM sponsor_requests) OR EXISTS (SELECT 1 FROM orders WHERE kind <> 'house') AS sold, EXISTS (SELECT 1 FROM meta WHERE key = 'steps') AS hidden`),
+			EXISTS (SELECT 1 FROM sponsor_requests) OR EXISTS (SELECT 1 FROM orders WHERE kind <> 'house') AS sold, EXISTS (SELECT 1 FROM meta WHERE key = 'steps') AS hidden,
+			(SELECT COALESCE(SUM(served), 0) FROM set_aside WHERE out = 0 AND back = 0 AND hour > ${Math.floor(want.now / 3600) - LATELY * 24} AND ${want.sites ? `placement_id IN (SELECT id FROM placements WHERE ${of("site_id")})` : "1 = 1"}) AS flagged`),
 	];
 	const asking = [...(want.known ? [] : every), ...reads.map(([, statement]) => statement)];
 	const seeds = asking.length > 0 ? await db.batch(asking) : [];
@@ -769,7 +770,7 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 		missed: [],
 		letters: [],
 		mentions: mentions.results as Mention[],
-		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0 },
+		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0, flagged: 0 },
 		version: 0,
 	};
 }

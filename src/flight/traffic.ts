@@ -24,19 +24,21 @@ export const ENOUGH = 100;
 export interface Asked {
 	placement: number;
 	so: number;
+	/** How many questions this one stands for, once only some are written (tally.ts). */
+	each?: number;
 	pages: string[][];
 }
 
 /** Which rows a question adds, and how much. Pure. */
 export function sampled(asked: Asked[], listed: Set<string>, random: () => number): [placement: number, page: string, times: number][] {
 	const rows = new Map<string, [number, string, number]>();
-	for (const { placement, so, pages } of asked)
+	for (const { placement, so, each = 1, pages } of asked)
 		for (const keys of pages) {
 			const weight = so <= COUNT_ALL ? 1 : random() < 1 / ONE_IN ? ONE_IN : 0;
 			if (weight === 0) continue;
 			for (const page of [...new Set(keys)].filter((key) => listed.has(key)).slice(0, MOST)) {
 				const row = rows.get(`${placement} ${page}`) ?? [placement, page, 0];
-				row[2] += weight;
+				row[2] += weight * each;
 				rows.set(`${placement} ${page}`, row);
 			}
 		}

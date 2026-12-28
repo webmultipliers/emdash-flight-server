@@ -8,7 +8,7 @@ import { leftOut } from "../report.ts";
 import { type Failing, sayFailed } from "../failed.ts";
 import { JOBS, type Stuck } from "../jobs.ts";
 import { type Reported, REPORTED_DAYS, sayReported } from "../reports.ts";
-import { brief } from "../time.ts";
+import { addDays, brief } from "../time.ts";
 import type { Today } from "../today.ts";
 import type { Details } from "../screens.ts";
 import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../store.ts";
@@ -271,7 +271,6 @@ export function overview(
 		}
 	const sums = { served: 0, seen: 0, clicks: 0 };
 	for (const one of did.values()) for (const name of ["served", "seen", "clicks"] as const) sums[name] += one[name];
-	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	const asked = [...new Set(all.amending.map((one) => one.order_id))];
 	const free = toOffer(all, today).length;
@@ -376,13 +375,16 @@ export function overview(
 					EMAILS,
 				]
 			: []),
-		...(over
+		...(all.has.flagged > 0
 			? [
 					{
 						type: "banner",
-						variant: "alert",
-						title: "Some counts were left out",
-						description: `A flight counts only so many of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that in the last ${LATELY} days. If they were real readers, raise the limit on their site’s screen.`,
+						title: "Some views don’t look like your readers",
+						description: `${all.has.flagged.toLocaleString("en-US")} were flagged in the last ${LATELY} days: far more came than usual, and they went another way than your readers’ do. They count until you take them out.`,
+					} as Block,
+					{
+						type: "actions",
+						elements: [go("Look at them", { view: "reports", given: { from: addDays(today.any, -LATELY), to: today.any } })],
 					} as Block,
 				]
 			: []),

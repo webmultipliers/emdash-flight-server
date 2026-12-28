@@ -25,7 +25,11 @@ async function server() {
 	};
 	const send = async (input: object) => {
 		Object.assign(env, { FLIGHT_DB: records.db, DB: records.db });
-		const answer = await route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+		const answer = await route.handler({
+			input,
+			user: { id: "ada", role: 50, email: "ada@example.com" },
+			request: new Request("https://ads.example/_emdash/api"),
+		});
 		return { said: JSON.stringify(answer.blocks), toast: answer.toast, blocks: answer.blocks };
 	};
 	return {

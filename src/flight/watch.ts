@@ -55,7 +55,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		missed: [],
 		letters: [],
 		mentions: mentions.results as Mention[],
-		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0 },
+		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0, flagged: 0 },
 		version: 0,
 	};
 }
@@ -70,7 +70,7 @@ function rushed(placement: Placement, site: Site, { asked, usual }: { asked: num
 
 A popular article or a link from somewhere else can be the reason. So can a program that calls itself a browser: then many ads are served, and hardly any are seen or clicked. Today’s numbers are under Reports, and your website’s own statistics say where the readers came from.
 
-Nothing was paused or left out of the counts. If these aren’t readers, pause the orders there, or turn the placement off, until it is over. You get no other email about it while it goes on.`,
+Nothing was paused. What comes out of proportion, from one place or from everywhere, and doesn’t do what your readers do, is flagged within three hours, and Reports lists it under Flagged views, where you can take it out of the counts. To stop the ads too, pause the orders there, or turn the placement off, until it is over. You get no other email about it while it goes on.`,
 	};
 }
 

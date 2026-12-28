@@ -453,6 +453,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "ai" ||
 			view === "asked" ||
 			view === "connections" ||
+			view === "traffic" ||
 			view === "staff" ||
 			view === "accounts" ||
 			view === "version";
@@ -462,7 +463,7 @@ test("every list, form and record can be drawn", async () => {
 			assert.equal(blocks[0].type, "header");
 			assert.equal(
 				blocks.some((block) => block.type === "form" || (block.block_id?.startsWith("tabs-") && JSON.stringify(block).includes(`"save:${view}:${id}"`))),
-				// The Overview has the guide's own form until an ad was served.
+				// The Overview has the guide's own form until an ad was served. Traffic quality has its forms in tabs (tests/rules.test.ts).
 				view === "overview" ||
 					view === "reports" ||
 					view === "activity" ||
@@ -584,7 +585,7 @@ test("a report follows a placement from request to click", async () => {
 	const { path } = await report(db, readAsked({}, "2027-01-10"));
 	assert.deepEqual(
 		path.map((one) => ({ ...one })),
-		[{ site: "Shop", placement: "Top", requests: 2, filled: 1, served: 0, seen: 0, clicks: 0, thanks: 0, full: false, did: {} }],
+		[{ site: "Shop", placement: "Top", requests: 2, filled: 1, served: 0, seen: 0, clicks: 0, thanks: 0, did: {} }],
 	);
 });
 
@@ -619,8 +620,8 @@ test("the overview says when counts were left out", async () => {
 	const overview = async () =>
 		JSON.stringify(screen({ view: "overview" }, await everything(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
 	assert.doesNotMatch(await overview(), /left out/);
-	sqlite.prepare("INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('2027-01-09', 1, ?, 'ceiling', 1200)").run(flight);
-	assert.match(await overview(), /1,200 came after that/);
+	sqlite.prepare("INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('2027-01-09', 1, ?, 'unlike', 1200)").run(flight);
+	assert.match(await overview(), /Left out of the counts: 1,200 [^"]*look/);
 });
 
 test("a value every object has isn't one of the choices", async () => {

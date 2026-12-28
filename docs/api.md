@@ -90,7 +90,7 @@ console.log(record.state, record.served, record.clicks, days);
 
 These are the names a program calls. A key's [own description](#call-it) has every field. "Contact details" and "every site" in the second column are what the key has to have besides. Looking changes nothing.
 
-They are the same tools an AI app has, except eight that reach further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, and the server's settings.
+They are the same tools an AI app has, except nine that reach further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, what counts as a view, and the server's settings.
 
 | Call | Takes a key that can | What it does |
 | --- | --- | --- |
@@ -145,6 +145,7 @@ They are the same tools an AI app has, except eight that reach further than one 
 | `move_booking` | Sell and book | Give a flight other days, and its order with it where it has to. |
 | `change_many` | Sell and book | One change to up to 100 records, first to see what each becomes, and then for real. |
 | `order_prices` | Sell and book | Split an order’s price into parts to pay, or say what each of its lines costs. |
+| `set_aside` | Sell, book and manage placements | Views that were flagged because they don’t look like readers: look at them, take some out of the counts, or say that they were readers. |
 | `remove_payment` | Sell and book | Take away a payment that was typed by mistake. One from Stripe can’t be. |
 | `own_numbers` | Sell and book | Numbers of your own on an order’s results: look at them, add, change or remove one. |
 | `notes` | Sell and book, with contact details | Notes on a record for whoever works here: read them, write one, or say that one is dealt with. |

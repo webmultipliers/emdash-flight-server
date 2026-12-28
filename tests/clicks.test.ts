@@ -71,12 +71,12 @@ test("clicks are added up once their sender is quiet, and nothing about anyone i
 	await assert.rejects(remove(db, "mentions", mention, ACTOR, NOW), /in use/);
 });
 
-test("a flood on a tracked link still goes there, and stops being written down", async () => {
+test("a flood on a tracked link goes there, and is counted to its end", async () => {
 	const { click, count, sqlite } = await sent();
-	sqlite.exec("UPDATE sites SET ceiling = 1");
 	for (let at = 0; at < 8; at++) await click(`reader-${at}`);
 	assert.deepEqual(await count(), [["2027-01-10", 8, 0, 0]]);
 	assert.ok(await click("one-more", NOW + 60));
+	assert.deepEqual(await count(), [["2027-01-10", 9, 0, 0]]);
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM link_visits").get()!.n, 0);
 });
 

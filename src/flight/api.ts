@@ -362,6 +362,10 @@ export const CALLS_OF: Record<string, Call> = {
 	},
 	order_prices: { least: "sell", says: "Split an order’s price into parts to pay, or say what each of its lines costs.", about: one("orders", "order_id") },
 	remove_payment: { least: "sell", says: "Take away a payment that was typed by mistake. One from Stripe can’t be.", about: one("orders", "order_id") },
+	set_aside: {
+		least: "manage",
+		says: "Views that were flagged because they don’t look like readers: look at them, take some out of the counts, or say that they were readers.",
+	},
 	own_numbers: { least: "sell", says: "Numbers of your own on an order’s results: look at them, add, change or remove one.", about: one("orders", "order_id") },
 	notes: {
 		least: "sell",
@@ -379,6 +383,7 @@ export const NO_CALL: Record<string, string> = {
 	archive_old: "It changes orders of every site at once.",
 	accounting: "It is about the money of every site.",
 	settings: "It is about the server itself.",
+	traffic_quality: "It decides what counts on every website.",
 	connections: "It decides who else gets the records.",
 	import_bookings: "It adds records of every kind at once.",
 	leave_for_revive: "It holds every record.",

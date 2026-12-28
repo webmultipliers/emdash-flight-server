@@ -112,7 +112,8 @@ test("the Overview goes on from the first ad to a page that sells", async () => 
 	const route = createPlugin().routes?.admin as unknown as {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;
 	};
-	const send = (input: object) => route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: `${SERVER}/_emdash/api` } });
+	const send = (input: object) =>
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: new Request(`${SERVER}/_emdash/api`) });
 	const press = async (action_id: string, value?: unknown) => JSON.stringify(await send({ type: "block_action", action_id, value }));
 	const overview = async () => JSON.stringify((await send({ type: "page_load", page: "/overview" })).blocks);
 

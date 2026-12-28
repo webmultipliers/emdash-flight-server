@@ -26,7 +26,6 @@ import { PAGES } from "../src/flight/places.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
 import { sumUp } from "../src/flight/sums.ts";
 import { addDays } from "../src/flight/time.ts";
-import { TALLIED } from "../src/flight/sites.ts";
 import { summarize } from "../src/flight/summary.ts";
 import { watch } from "../src/flight/watch.ts";
 import { takeUsage, usage } from "../src/flight/usage.ts";
@@ -62,7 +61,7 @@ test("a list can be searched for a whole link", async () => {
 });
 
 test("a page full of placements and flights is tallied, up to the most a day has", async () => {
-	const site = await add(db, "sites", { name: "Large", key: "large", domains: "large.example", time_zone: "UTC", why: true, ceiling: "1000" });
+	const site = await add(db, "sites", { name: "Large", key: "large", domains: "large.example", time_zone: "UTC", why: true });
 	const spots: number[] = [];
 	for (let one = 1; one <= 20; one++) spots.push(await add(db, "placements", { site_id: String(site), name: `Spot ${one}`, key: `spot-${one}` }));
 	const order = await add(db, "orders", its.orderValues);
@@ -81,9 +80,11 @@ test("a page full of placements and flights is tallied, up to the most a day has
 	const tallied = "SELECT COUNT(*) AS rows, MIN(requests) AS least, MAX(requests) AS most FROM requests";
 	assert.deepEqual(await all(tallied), [{ rows: 20, least: 1, most: 1 }]);
 
-	await db.batch([db.prepare("UPDATE requests SET requests = ?").bind(1000 * TALLIED), db.prepare("UPDATE hidden_totals SET times = 1000000000")]);
+	// So far that one in ten million is written.
+	const FAR = 1e12;
+	await db.batch([db.prepare("UPDATE requests SET requests = ?").bind(FAR), db.prepare("UPDATE hidden_totals SET times = ?").bind(FAR)]);
 	await ask();
-	assert.deepEqual(await all(tallied), [{ rows: 20, least: 5000, most: 5000 }]);
+	assert.deepEqual(await all(tallied), [{ rows: 20, least: FAR, most: FAR }]);
 	assert.deepEqual(
 		wrote.map((one) => one.meta.rows_written),
 		wrote.map(() => 0),
@@ -304,7 +305,7 @@ test("with a year of counts for 60 flights, an order's screen and a results page
 			await route.handler({
 				input: { type: "block_action", action_id: `go:${view}`, value: { view, id } },
 				user: { id: "ada", role: 50, email: "ada@example.com" },
-				request: { url: "https://ads.example/" },
+				request: new Request("https://ads.example/"),
 			}),
 		);
 	const results = async () => (await showOrder(new Request("https://ads.example/results/x"), watched, "results", 1005, now, async () => new Response())).text();
@@ -336,7 +337,7 @@ test("three years of counts cost a screen, a public address or a job hardly more
 		route.handler({
 			input: { type: "block_action", action_id: `go:${view}`, value: { view, id, given } },
 			user: { id: "ada", role: 50, email: "ada@example.com" },
-			request: { url: "https://ads.example/" },
+			request: new Request("https://ads.example/"),
 		});
 	const open = { limit: async () => ({ success: true }) };
 	const its = { FLIGHT_DB: watched, FLIGHT_LIMIT: open, FLIGHT_CROWD: open, SETUP_LIMIT: open, MEDIA: shelf.bucket } as unknown as FlightEnv;

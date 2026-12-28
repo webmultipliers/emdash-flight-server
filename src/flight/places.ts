@@ -5,6 +5,7 @@ import type { Table } from "./store.ts";
 export type View =
 	| "backup"
 	| "connections"
+	| "traffic"
 	| "deals"
 	| "letters"
 	| "templates"
@@ -65,6 +66,7 @@ export const PAGES: MenuPage[] = [
 	{ view: "activity", label: "Activity", icon: "clock" },
 	...folder("Server", [
 		{ view: "staff", label: "People", icon: "user-gear" },
+		{ view: "traffic", label: "Traffic quality", icon: "shield" },
 		{ view: "connections", label: "Connections", icon: "link" },
 		{ view: "ai", label: "AI", icon: "robot" },
 		{ view: "asked", label: "AI requests", icon: "list" },

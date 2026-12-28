@@ -8,6 +8,7 @@ import { tagsOf } from "../check.ts";
 import { deadIn } from "../found.ts";
 import { followed, forgetLink } from "../follow.ts";
 import { MOST_ZIP, upload } from "../html.ts";
+import { asides, fromWhere, say } from "../judged.ts";
 import { linksIn } from "../inside.ts";
 import { trustLinks } from "../look.ts";
 import { changeMany, changesFor, closedTo, isChangeable, MOST as TOGETHER, plan, readChange, wantMany, warned } from "../many.ts";
@@ -20,6 +21,7 @@ import { homeOf, onSites } from "../sites.ts";
 import { archiveOld, dropTags, Problem, save } from "../store.ts";
 import { talkOn, weWrote } from "../talk.ts";
 import { wantOf } from "../load.ts";
+import { addDays } from "../time.ts";
 import { type Entry, zip } from "../zip.ts";
 import { day, type Desk, flightsOf, id, load, said, type Tool, tool, told, UNTRUSTED } from "./shared.ts";
 
@@ -54,6 +56,36 @@ async function packed(files: { name: string; text?: string; base64?: string }[])
 }
 
 export const ads: Record<string, Tool> = {
+	set_aside: tool({
+		description:
+			"Views that the server flagged because they don't look like readers: they came from one network, or as a flood from everywhere, far out of proportion to a placement's own last two weeks, and went another way than its readers' do. They count until the operator says otherwise. look lists them for some days, with where they came from, how many came, how many are usual and what was said of them. take_out takes one lot out of the counts and out of sponsors' results, by its aside_id. are_readers says they were real: they count, again where they were out, and the server takes readers like them for the placement's own from then on, which can't be undone. Only the operator can say which it was, so ask before either.",
+		input: z.object({
+			do: z.enum(["look", "take_out", "are_readers"]),
+			aside_id: id.optional().describe("For take_out and are_readers, from look"),
+			from: day.optional().describe("The first day to look at. Without it, two weeks back"),
+			to: day.optional(),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { do: what, aside_id: which, from, to }) {
+			if (what !== "look") {
+				if (which === undefined) throw new Problem("Give the aside_id, from look.");
+				await say(db, which, what === "take_out" ? "out" : "readers", actor, now, actor.sites);
+				return { result: what === "take_out" ? "They are out of the counts." : "They count as readers." };
+			}
+			const today = new Date(now * 1000).toISOString().slice(0, 10);
+			const its = await asides(db, from ?? addDays(today, -14), to ?? addDays(today, 1), actor.sites);
+			return {
+				note: UNTRUSTED,
+				rows: its.map(({ id: aside, at, networks, out, back, time_zone: _, ...one }) => ({
+					aside_id: aside,
+					hour: new Date(at * 1000).toISOString(),
+					from: fromWhere(networks),
+					...one,
+					now: back > 0 ? "readers" : out > 0 ? "taken out" : "flagged, and counted",
+				})),
+			};
+		},
+	}),
 	write_to_sponsor: tool({
 		description:
 			"Write under an ad, for its sponsor to read on their private page, where they can answer. Nobody is emailed. It can't be taken back, so show the operator the words first. Get the creative to read the talk so far.",

@@ -160,9 +160,9 @@ test("reports put what was sold beside the site's own ads and what stayed empty,
 			screen({ view: "reports" }, all, { changes: [], days: [], images: [], report: await report(db, readAsked({}, DAY)) }, "https://ads.example", NOW),
 		);
 	};
-	assert.doesNotMatch(await drawn(), /more often than is counted/);
-	sqlite.exec(`UPDATE requests SET requests = 100000 WHERE day = '${DAY}'`);
-	assert.match(await drawn(), /more often than is counted.*raise the daily limit/);
+	sqlite.exec(`UPDATE requests SET requests = 7654321 WHERE day = '${DAY}'`);
+	assert.equal((await report(db, readAsked({}, DAY))).path[0].requests, 7_654_321, "however often it was asked");
+	assert.doesNotMatch(await drawn(), /daily limit/);
 	// A trade is sold space, and is named apart.
 	await add(db, "orders", { kind: "comp", trade: "Two mentions" }, sold.order_id);
 	const [traded] = (await report(db, readAsked({}, DAY))).path;

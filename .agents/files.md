@@ -58,10 +58,14 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/trial.ts`         | Try a change: how a day that is over would have been split with another booking or share, by asking the audit twice. It only reads |
 | `src/flight/drawn.ts`         | What was decided for a flight with a goal and isn't served yet, for some minutes, so that a rush doesn't pass the goal |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
+| `src/flight/crowd.ts`         | Whether an hour of a placement looks like its own readers, by where they came from and what they did. Pure |
+| `src/flight/judged.ts`        | Asks that once an hour, flags what doesn't, and does what the operator says of it |
+| `src/flight/tally.ts`         | Tallies that a flood can't make expensive and that never stop: one by one at first, then one in so many |
 | `src/flight/sums.ts`          | What each ad did in all, added up once a day, so that nothing reads a row for each day           |
 | `src/flight/body.ts`          | Reads what a stranger sent, and stops where it is too long                                      |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
-| `src/flight/networks.ts`      | Which networks belong to hosting companies, so that reports can say how many showings came from there. Pure |
+| `src/flight/networks.ts`      | Which networks belong to hosting companies. Pure |
+| `src/flight/rules.ts`         | What the operator chose about whose views count: visitors, blocks, limits and flagged views, for every site or one |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |
 | `src/flight/key.ts`           | The key those are signed with, and replacing it, and a sponsor's name for readers' browsers      |

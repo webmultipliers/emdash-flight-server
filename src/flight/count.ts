@@ -30,8 +30,12 @@ import { forgetProspects } from "./prospects.ts";
 import { forgetReported } from "./reports.ts";
 import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
-import { allows, type Site, type SiteRow, TALLIED, toSite } from "./sites.ts";
+import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
+import { counts, REFUSED_EXACT, steps } from "./tally.ts";
 import { addDays, dayIn } from "./time.ts";
+import { aboutIt, forgetCrowds } from "./judged.ts";
+import { isHost } from "./networks.ts";
+import { barred, readRules, type Rules, RULES_OF, type Sender } from "./rules.ts";
 import { forgetMail } from "./mail.ts";
 import { forgetWaiting } from "./waiting.ts";
 import { LIFE, OPEN, rowOf, SERVED_WITHIN, type Showing } from "./tokens.ts";
@@ -39,11 +43,8 @@ import { LIFE, OPEN, rowOf, SERVED_WITHIN, type Showing } from "./tokens.ts";
 /** The seconds a message is in view before it counts as seen. A click is no sooner. */
 const SEEN_AFTER = 1;
 
-/** The most refusals tallied in a day for one reason and flight. */
-const REFUSED_TALLY = 10000;
-
-/** Where a flight's messages of a day stop being written down: past it nothing about them is kept, so a flood has an end. */
-const ROOM = `COALESCE((SELECT messages FROM totals WHERE day = ?1 AND placement_id = ?7 AND flight_id = ?3), 0) < ?8 * ${TALLIED}`;
+/** One more refusal, for a reason and flight on a day. */
+const ONE_MORE = `ON CONFLICT DO UPDATE SET refused = refused + ${steps("refused", REFUSED_EXACT)} WHERE ${counts("refused", REFUSED_EXACT)}`;
 
 /** How long a token's row is kept: longer than any token can count. */
 const REMEMBER = LIFE + 3600;
@@ -54,13 +55,14 @@ const REMEMBER = LIFE + 3600;
  * is there already. Its row holds a short piece of text for each thing that
  * was counted, so only pieces are ever added:
  * `<mark>;` for served, then `<mark>s;`, `<mark>c;` and one such as `<mark>.card:2;`.
+ * Behind the first comes `<mark>@…;`, which says what it was and where it came from, for the look at it an hour later (judged.ts).
  */
-const TOGETHER = `(SELECT 1 AS found, instr(tokens, ?4 || 's;') > 0 AS seen, instr(tokens, ?4 || 'c;') > 0 AS clicks, instr(tokens, ?13) > 0 AS did
+const TOGETHER = `(SELECT 1 AS found, instr(tokens, ?4 || 's;') > 0 AS seen, instr(tokens, ?4 || 'c;') > 0 AS clicks, instr(tokens, ?13) > 0 AS did, instr(tokens, ?4 || 'x;') > 0 AS out
 	FROM used_together WHERE name = ?14 AND instr(tokens, ?4) > 0)`;
 const REMEMBERED = `INSERT INTO used_together (name, tokens)
-	SELECT ?14, ?4 || ';' || iif(?5, ?4 || 's;', '') || iif(?6, ?4 || 'c;', '') || ?13
-	WHERE ${ROOM} AND (?11 OR EXISTS (SELECT 1 FROM used_together WHERE name = ?14 AND instr(tokens, ?4) > 0))
-	ON CONFLICT DO UPDATE SET tokens = tokens || iif(instr(tokens, ?4) = 0, ?4 || ';', '') || iif(?5 AND instr(tokens, ?4 || 's;') = 0, ?4 || 's;', '')
+	SELECT ?14, ?4 || ';' || ?8 || iif(?5, ?4 || 's;', '') || iif(?6, ?4 || 'c;', '') || ?13
+	WHERE (?11 OR EXISTS (SELECT 1 FROM used_together WHERE name = ?14 AND instr(tokens, ?4) > 0))
+	ON CONFLICT DO UPDATE SET tokens = tokens || iif(instr(tokens, ?4) = 0, ?4 || ';' || ?8, '') || iif(?5 AND instr(tokens, ?4 || 's;') = 0, ?4 || 's;', '')
 		|| iif(?6 AND instr(tokens, ?4 || 'c;') = 0, ?4 || 'c;', '') || iif(instr(tokens, ?13) = 0, ?13, '')
 	WHERE instr(tokens, ?4) = 0 OR (?5 AND instr(tokens, ?4 || 's;') = 0) OR (?6 AND instr(tokens, ?4 || 'c;') = 0) OR instr(tokens, ?13) = 0`;
 
@@ -73,9 +75,9 @@ export const MOST_TIME = 10;
  * What a message says happened, or null when it can't be read. A click was
  * seen, and anything seen was served, whatever the message left out. Pure.
  */
-export function read(body: unknown): { token: string; seen: boolean; click: boolean; time: number; act: string } | null {
+export function read(body: unknown): { token: string; seen: boolean; click: boolean; time: number; act: string; automated: boolean } | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, token, events, time, act = "" } = body as Record<string, unknown>;
+	const { v, token, events, time, act = "", automated } = body as Record<string, unknown>;
 	if (v !== 1 || typeof token !== "string" || !Array.isArray(events) || events.length === 0 || events.length > EVENTS.length) return null;
 	if (!events.every((event) => EVENTS.includes(event as string))) return null;
 	if (typeof act !== "string" || (act !== "" && !ACT.test(act))) return null;
@@ -84,14 +86,22 @@ export function read(body: unknown): { token: string; seen: boolean; click: bool
 	const seen = click || act !== "" || events.includes("seen");
 	// Whole seconds in view, for what was seen. Anything else says nothing, and the showing counts as before.
 	const timed = seen && typeof time === "number" && Number.isInteger(time) && time >= SEEN_AFTER;
-	return { token, seen, click, time: timed ? Math.min(time, MOST_TIME) : 0, act };
+	return { token, seen, click, time: timed ? Math.min(time, MOST_TIME) : 0, act, automated: automated === true };
 }
 
 /** Whether this message's time counts: it comes with the showing's seen, which counts once, so its time does too. */
-const TIMED = (seen: string) => `(?12 > 0 AND COALESCE(u.seen, 0) < ?5 AND ${seen} < ?8)`;
+const TIMED = "(?12 > 0 AND COALESCE(u.seen, 0) < ?5)";
 
-/** Count a message, or count why it was refused. `hosted` says that it came from the network of a hosting company, and is kept only as the day's total. */
-export async function count(db: D1Database, body: unknown, origin: string | null, now: number, bot = false, hosted = false): Promise<void> {
+/** Count a message, or count why it was refused. `network` is the number of the one it came from, such as a phone company's: how each network's showings went is looked at an hour later (judged.ts). */
+export async function count(
+	db: D1Database,
+	body: unknown,
+	origin: string | null,
+	now: number,
+	bot = false,
+	network = 0,
+	from: Omit<Sender, "network" | "automated"> = {},
+): Promise<void> {
 	await ready(db);
 	const message = read(body);
 	const showing = message && (await prove(db, message.token));
@@ -108,6 +118,9 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	const age = now - showing.issued;
 	if (!site || !allows(site, origin)) return refuse(db, now, site, showing, "another-site");
 	if (bot) return refuse(db, now, site, showing, "bot");
+	const { rules } = site;
+	const out = barred(rules, { ...from, network, automated: message.automated }, isHost);
+	if (out) return refuse(db, now, site, showing, out.reason);
 	if (age > LIFE) return refuse(db, now, site, showing, "expired");
 
 	// The day it was decided on, so what is seen or clicked after midnight stays with its showing.
@@ -116,7 +129,10 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	const early = message.seen && age < SEEN_AFTER;
 	if (early) await refuse(db, now, site, showing, "too-soon");
 	const seen = Number(message.seen && !early);
-	const click = Number(message.click && !early);
+	// Sooner than the operator lets a click count. What it shows stays counted.
+	const quick = message.click && !early && age < rules.click_after;
+	if (quick) await refuse(db, now, site, showing, "quick-click");
+	const click = Number(message.click && !early && !quick);
 	// Only where the site times its ads, and never longer than the showing is old.
 	const time = site.timing && seen ? Math.min(message.time, Math.floor(age)) : 0;
 	const act = early ? "" : message.act;
@@ -130,63 +146,75 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 		seen,
 		click,
 		showing.placement,
-		site.ceiling,
+		aboutIt(kept.row, kept.mark, showing, network, age),
 		showing.creative,
 		showing.issued,
 		Number(age <= SERVED_WITHIN),
 		time,
 		mark,
 		kept.row,
-		Number(hosted),
+		Number(isHost(network)),
 		act,
 		minuteOf(showing.issued),
+		rules.day_most,
 	] as const;
 	/** A statement with the values it names, from ?1 to its last one. */
 	const asking = (sql: string) => db.prepare(sql).bind(...values.slice(0, Math.max(...Array.from(sql.matchAll(/\?(\d+)/g), ([, at]) => Number(at)))));
 
-	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view, ?13 what else was done, as its row says it, ?14 the row's name, ?15 from a hosting company, ?16 what else was done, ?17 the minute it was decided in, where a flight with a goal waits to hear of it.
+	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 what it was, for the look at it later, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view, ?13 what else was done, as its row says it, ?14 the row's name, ?15 from a hosting company, ?16 what else was done, ?17 the minute it was decided in, where a flight with a goal waits to hear of it, ?18 the most views a day, where there is a limit.
 	// A token without a row has counted nothing yet. Too late to be served, it never will.
 	const before = `(SELECT 1) LEFT JOIN ${TOGETHER} u ON 1 LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3`;
+	const waiting = asking(`UPDATE drawn SET so = so - 1 WHERE flight_id = ?3 AND minute = ?17 AND so > 0 AND ?11 AND (SELECT u.found FROM ${before}) IS NULL`);
 	await db.batch([
+		waiting,
+		// One over the day's limit is remembered as that, so nothing about it counts later, and it is said once.
+		...(rules.day_most > 0
+			? [
+					asking(
+						`INSERT INTO used_together (name, tokens) SELECT ?14, ?4 || ';' || ?4 || 'x;' FROM ${before} WHERE u.found IS NULL AND ?11 AND t.served >= ?18
+						ON CONFLICT DO UPDATE SET tokens = tokens || excluded.tokens`,
+					),
+					asking(`INSERT INTO refused (day, site_id, flight_id, reason, refused) SELECT ?1, ?2, ?3, 'ceiling', 1 WHERE changes() > 0 ${ONE_MORE}`),
+				]
+			: []),
 		asking(
 			`INSERT INTO refused (day, site_id, flight_id, reason, refused)
 			SELECT ?1, ?2, ?3, reason, 1 FROM (
 				SELECT CASE
+					WHEN u.out THEN NULL
 					WHEN u.found IS NULL AND NOT ?11 THEN 'expired'
 					WHEN u.seen >= ?5 AND u.clicks >= ?6 AND u.did THEN 'repeat'
-					WHEN (u.found IS NULL AND t.served >= ?8) OR (COALESCE(u.seen, 0) < ?5 AND t.seen >= ?8) OR (COALESCE(u.clicks, 0) < ?6 AND t.clicks >= ?8) THEN 'ceiling'
 				END AS reason
 				FROM ${before}
 			) WHERE reason IS NOT NULL
-			ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
+			${ONE_MORE}`,
 		),
-		asking(`UPDATE drawn SET so = so - 1 WHERE flight_id = ?3 AND minute = ?17 AND so > 0 AND ?11 AND (SELECT u.found FROM ${before}) IS NULL`),
 		// The day's row names the first ad the flight counted. Another one is also counted apart, so results can be told for each.
 		asking(
 			`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, seen, clicks, seconds, timed)
 			SELECT ?1, ?7, ?3, ?9,
-				u.found IS NULL AND t.served < ?8,
-				COALESCE(u.seen, 0) < ?5 AND t.seen < ?8,
-				COALESCE(u.clicks, 0) < ?6 AND t.clicks < ?8,
-				${TIMED("t.seen")} * ?12,
-				${TIMED("t.seen")}
+				u.found IS NULL,
+				COALESCE(u.seen, 0) < ?5,
+				COALESCE(u.clicks, 0) < ?6,
+				${TIMED} * ?12,
+				${TIMED}
 			FROM ${before}
-			WHERE t.creative_id <> ?9 AND ${ROOM} AND CASE WHEN u.found IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
+			WHERE t.creative_id <> ?9 AND CASE WHEN u.found IS NULL THEN ?11 WHEN u.out THEN 0 ELSE u.seen < ?5 OR u.clicks < ?6 END
 			ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
 				seconds = seconds + excluded.seconds, timed = timed + excluded.timed`,
 		),
 		asking(
 			`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks, seconds, timed, messages, hosted)
 			SELECT ?1, ?7, ?3, ?2, ?9,
-				u.found IS NULL AND COALESCE(t.served, 0) < ?8,
-				COALESCE(u.seen, 0) < ?5 AND COALESCE(t.seen, 0) < ?8,
-				COALESCE(u.clicks, 0) < ?6 AND COALESCE(t.clicks, 0) < ?8,
-				${TIMED("COALESCE(t.seen, 0)")} * ?12,
-				${TIMED("COALESCE(t.seen, 0)")},
+				u.found IS NULL,
+				COALESCE(u.seen, 0) < ?5,
+				COALESCE(u.clicks, 0) < ?6,
+				${TIMED} * ?12,
+				${TIMED},
 				1,
-				(u.found IS NULL AND COALESCE(t.served, 0) < ?8) * ?15
+				(u.found IS NULL) * ?15
 			FROM ${before}
-			WHERE ${ROOM} AND CASE WHEN u.found IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
+			WHERE CASE WHEN u.found IS NULL THEN ?11 WHEN u.out THEN 0 ELSE u.seen < ?5 OR u.clicks < ?6 END
 			ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
 				seconds = seconds + excluded.seconds, timed = timed + excluded.timed, messages = messages + 1, hosted = hosted + excluded.hosted`,
 		),
@@ -194,9 +222,8 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 			? [
 					asking(
 						`INSERT INTO acts (creative_id, flight_id, act, day, today, times)
-						SELECT ?9, ?3, ?16, ?1, 1, 1 FROM ${before} WHERE ${ROOM} AND CASE WHEN u.found IS NULL THEN ?11 ELSE NOT u.did END
-						ON CONFLICT DO UPDATE SET times = times + 1, today = CASE WHEN excluded.day > day THEN 1 ELSE today + 1 END, day = MAX(day, excluded.day)
-						WHERE excluded.day > day OR today < ?8`,
+						SELECT ?9, ?3, ?16, ?1, 1, 1 FROM ${before} WHERE CASE WHEN u.found IS NULL THEN ?11 WHEN u.out THEN 0 ELSE NOT u.did END
+						ON CONFLICT DO UPDATE SET times = times + 1, today = CASE WHEN excluded.day > day THEN 1 ELSE today + 1 END, day = MAX(day, excluded.day)`,
 					),
 				]
 			: []),
@@ -210,22 +237,23 @@ async function refuse(db: D1Database, now: number, site: Site | null, showing: S
 	await db
 		.prepare(
 			`INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES (?, ?, ?, ?, 1)
-			ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
+			${ONE_MORE}`,
 		)
 		.bind(dayIn(now, site?.time_zone ?? "UTC"), site?.id ?? 0, showing?.flight ?? 0, reason)
 		.run();
 }
 
-const sites = new WeakMap<D1Database, Map<number, { site: Site | null; at: number }>>();
+type Ruled = Site & { rules: Rules };
+const sites = new WeakMap<D1Database, Map<number, { site: Ruled | null; at: number }>>();
 
-/** A site's domains and time zone, kept for a minute: counting needs nothing fresher. */
-async function siteOf(db: D1Database, id: number, now: number): Promise<Site | null> {
-	const kept = sites.get(db) ?? new Map<number, { site: Site | null; at: number }>();
+/** A site's domains, time zone and rules, kept for a minute: counting needs nothing fresher. */
+async function siteOf(db: D1Database, id: number, now: number): Promise<Ruled | null> {
+	const kept = sites.get(db) ?? new Map<number, { site: Ruled | null; at: number }>();
 	sites.set(db, kept);
 	const found = kept.get(id);
 	if (found && now - found.at < 60) return found.site;
-	const row = await db.prepare("SELECT * FROM sites WHERE id = ?").bind(id).first<SiteRow>();
-	const site = row ? toSite(row) : null;
+	const row = await db.prepare(`SELECT s.*, ${RULES_OF} FROM sites s WHERE s.id = ?`).bind(id).first<SiteRow & { rules: string | null }>();
+	const site = row ? { ...toSite(row), rules: readRules(row.rules) } : null;
 	kept.set(id, { site, at: now });
 	return site;
 }
@@ -263,6 +291,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		"checked links": () => forgetFollowed(db, now),
 		"readers of emails": () => forgetMail(db, now),
 		"what was decided and never served": () => forgetDrawn(db, now),
+		"which networks readers came from": () => forgetCrowds(db, now),
 		"used tokens": () => forgetTokens(db, now),
 		"failed answers": () => forgetFailed(db, now),
 		"what AI apps asked for": () => forgetAsked(db, now),

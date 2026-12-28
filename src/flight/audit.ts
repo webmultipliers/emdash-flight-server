@@ -33,6 +33,7 @@ export type Why =
 	| "goal"
 	| "pace"
 	| "ceiling"
+	| "unlike"
 	| "crowd"
 	| "aimed"
 	| "full"
@@ -142,7 +143,7 @@ export interface Facts {
 	/** What the flights with a goal had served before the first day. */
 	before: { flight_id: number; served: number }[];
 	/** What was over the most one ad counts in a day. */
-	ceiling: { day: string; flight_id: number }[];
+	ceiling: { day: string; flight_id: number; reason?: string }[];
 	/** The days on which a reader's browser had been asked not to show its sponsor. */
 	hidden: { day: string; flight_id: number }[];
 	/** The flights with an ad that a reader has to let another company in for, as their ads are now. */
@@ -275,7 +276,7 @@ export function audited(facts: Facts): Audited[] {
 	for (const one of facts.totals) byDay.set(one.day, [...(byDay.get(one.day) ?? []), one]);
 	const asked = new Map(facts.requests.map((one) => [`${one.day} ${one.placement_id}`, one]));
 	const busy = new Set([...facts.requests.filter((one) => one.requests > 0), ...facts.totals].map((one) => one.day).concat(facts.busy ?? []));
-	const over = new Set(facts.ceiling.map((one) => `${one.day} ${one.flight_id}`));
+	const over = new Set(facts.ceiling.map((one) => `${one.day} ${one.flight_id} ${!one.reason || one.reason === "over-hour" ? "ceiling" : one.reason}`));
 	const needing = new Set(facts.needing);
 	const unwanted = new Set(facts.hidden.map((one) => `${one.day} ${one.flight_id}`));
 	const sells = new Map(facts.categories.map((one) => [one.id, parts(one.categories)]));
@@ -406,7 +407,7 @@ export function audited(facts: Facts): Audited[] {
 			const spent = spentBy({ goal: flight.goal, served: then + its, last_day: day, last_served: its }, ends, day, flight.weekdays);
 			if (then >= flight.goal && flight.goal > 0) why.add("goal");
 			else if (spent && less) why.add(spent);
-			if (over.has(`${day} ${one.id}`)) why.add("ceiling");
+			for (const reason of ["ceiling", "unlike"] as const) if (over.has(`${day} ${one.id} ${reason}`)) why.add(reason);
 			if (crowd && less) why.add("crowd");
 			if (less && held) why.add("consent");
 			if (less && unwanted.has(`${day} ${one.id}`)) why.add("hidden");
@@ -471,7 +472,8 @@ const SAYS: Record<Why, string> = {
 	missing: "Its placement asked for nothing, and others on the website did",
 	goal: "Its goal was reached",
 	pace: "It had that day’s part of its goal",
-	ceiling: "It reached the most one ad counts in a day, and what came after isn’t counted",
+	unlike: "Some of it didn’t look like readers, and was taken out of the counts",
+	ceiling: "It reached the most that counts in a day or an hour, and what was over it isn’t counted",
 	crowd: "More than 100% was sold, so everyone got less",
 	aimed: "Bookings for some pages, devices or countries only were sold on top",
 	full: "All of it was sold to others, so nothing was left to split",
@@ -493,7 +495,8 @@ const TELLS: Record<Why, string> = asWords({
 	missing: "No visit to a page with this spot was recorded",
 	goal: "You had all the times served that you booked",
 	pace: "You had that day’s part of what you booked",
-	ceiling: "It reached the most that is counted in a day",
+	unlike: "Some didn’t look like readers",
+	ceiling: "It reached the most that counts in a day or an hour",
 	crowd: "The spot was shared with more advertisers than it had room for",
 	aimed: "The spot was shared with more advertisers on some pages",
 	full: "Nothing was left to share",
@@ -654,7 +657,7 @@ export async function factsOf(db: D1Database, site: Facts["site"], about: number
 					.bind(site.id, from, to, JSON.stringify(rivals)),
 		db
 			.prepare(
-				"SELECT r.day, r.flight_id FROM json_each(?2) d CROSS JOIN json_each(?3) f CROSS JOIN refused r ON r.day = d.value AND r.site_id = ?1 AND r.flight_id = f.value AND r.reason = 'ceiling'",
+				"SELECT r.day, r.flight_id, r.reason FROM json_each(?2) d CROSS JOIN json_each(?3) f CROSS JOIN refused r ON r.day = d.value AND r.site_id = ?1 AND r.flight_id = f.value AND r.reason IN ('ceiling', 'unlike', 'over-hour') AND r.refused > 0",
 			)
 			.bind(site.id, every, ids),
 		db

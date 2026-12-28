@@ -58,6 +58,7 @@ import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/ai.ts";
 import { askedFor } from "./screens/asked.ts";
 import { connections, type Keys } from "./screens/connections.ts";
+import { type Traffic, traffic, NO_RULES } from "./screens/traffic.ts";
 import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
@@ -216,6 +217,8 @@ export interface Details {
 	/** On the Connections screen. */
 	connections?: Connection[];
 	keys?: Keys;
+	/** On Traffic quality. */
+	traffic?: Traffic;
 	/** On the Backup screen: a file from another ad server, and what came from earlier ones. */
 	imports?: Importing;
 }
@@ -258,6 +261,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "ai") return connecting(server);
 	if (view === "asked") return askedFor(details.requests, id);
+	if (view === "traffic") return traffic(typeof id === "number" ? id : undefined, all, details.traffic ?? NO_RULES, given);
 	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, details.keys ?? { all: [], given: {} }, server);
 	if (view === "accounts") return accounts(id, all, details.accounts ?? [], given, server, details.invite);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);

@@ -486,6 +486,7 @@
 					placements: elements.map(ask),
 					shown: others.map(([, showing]) => showing.token),
 					...(config.consent && { consent: word() }),
+					...automated,
 					...(unwanted.length > 0 && { hidden: unwanted.map((one) => one.code) }),
 				}),
 			});
@@ -503,6 +504,9 @@
 			clearTimeout(limit);
 		}
 	}
+
+	/** What a browser that a program runs says of itself, by the WebDriver standard. */
+	const automated = navigator.webdriver === true && { automated: true };
 
 	/** Send everything that has happened to a showing so far, and what a reader did in it, such as pressing its second card. A preview counts nothing, and neither does a thank-you. */
 	function count(showing, event, act, to = "count") {
@@ -530,7 +534,14 @@
 			keepalive: true,
 			credentials: "omit",
 			referrerPolicy: "no-referrer",
-			body: JSON.stringify({ v: 1, token: showing.token, events: [...new Set([...showing.events, ...events])], ...(time && { time }), ...(act && { act }) }),
+			body: JSON.stringify({
+				v: 1,
+				token: showing.token,
+				events: [...new Set([...showing.events, ...events])],
+				...(time && { time }),
+				...(act && { act }),
+				...automated,
+			}),
 		}).catch(() => {});
 	}
 

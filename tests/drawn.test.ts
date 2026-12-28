@@ -25,7 +25,7 @@ async function admin() {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string }; at?: { view: string; id?: number | string } }>;
 	};
 	const send = (input: object) =>
-		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: new Request("https://ads.example/_emdash/api") });
 	return {
 		...world,
 		open: async (view: string, id?: number | "new", given?: object) => {

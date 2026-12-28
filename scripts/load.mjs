@@ -34,8 +34,6 @@ import { parseArgs } from "node:util";
 
 /** What everyone on one network may ask in a minute (FLIGHT_CROWD in cloudflare.config.ts), with some room left. A deployed server sees all of these readers on one. */
 const MOST_FROM_HERE = 2700;
-/** What the site of a run has to count in a day. */
-const LEAST_CEILING = 1_000_000;
 const PAGES = { "/a/*": "A pages", "topic:b": "B" };
 const RULES = [{ pages: ["/a/*"] }, { pages: ["topic:b"] }, { devices: ["phone"] }, {}];
 const TRADES = ["hosting", "email"];
@@ -112,7 +110,7 @@ async function making() {
 	const pages = Object.entries(PAGES)
 		.map((one) => one.join(" "))
 		.join("\n");
-	await submit("save:sites:new", { key: site, name: site, domains: `${site}.example`, time_zone: "UTC", ceiling: 10_000_000, pages });
+	await submit("save:sites:new", { key: site, name: site, domains: `${site}.example`, time_zone: "UTC", pages });
 	const keys = await submit("api:new", { name: site, may: "manage", all: true, most: 100_000 });
 	const [key] = /flight_[a-f0-9]{48}/.exec(keys) ?? [];
 	assert.ok(key, "No key was made.");
@@ -124,10 +122,11 @@ async function making() {
 		assert.ok((await fetch(`${SERVER}/_emdash/api/media`, { method: "POST", headers, body: form })).ok, "The picture wasn't taken.");
 	}
 	const [, id] = new RegExp(`"${site}"[^]*?"api-delete"[^{}]*"value":"?(\\d+)`).exec(keys) ?? [];
-	return { key, site, done: () => (id ? screen({ type: "block_action", action_id: "api-delete", value: id }) : undefined) };
+	const counts = (its) => submit(`traffic:${its}`, { hosting: "count" });
+	return { key, site, counts, done: () => (id ? screen({ type: "block_action", action_id: "api-delete", value: id }) : undefined) };
 }
 
-const { key, site, done } = isHere && !given.site ? await making() : { key: process.env.FLIGHT_KEY, site: given.site };
+const { key, site, counts, done } = isHere && !given.site ? await making() : { key: process.env.FLIGHT_KEY, site: given.site };
 
 /** One call to the API. A server that wants a pause gets it, as an operator's own program would. */
 async function call(name, sent = {}) {
@@ -145,7 +144,7 @@ async function call(name, sent = {}) {
 	}
 }
 
-/** What nobody may measure by accident: a server that has real websites, or a site that would stop counting half way. */
+/** What nobody may measure by accident: a server that has real websites. */
 async function checked() {
 	const { sites } = await call("overview");
 	const real = sites.flatMap((one) => one.domains).filter((one) => !/\.example$/.test(one));
@@ -155,13 +154,13 @@ async function checked() {
 	// The key says so when it is for some sites only, and could then not see a real website.
 	await call("server").catch(() => stop("The key has to be for every site, so that this can see which websites the server has."));
 	const { fields } = (await call("get", { kind: "sites", id: its.id })).record;
-	if (Number(fields.ceiling) < LEAST_CEILING)
-		stop(`An ad counts ${fields.ceiling} times a day on ${site}. Raise that to 10000000 first, or it stops counting half way.`);
 	const missing = Object.keys(PAGES).filter((page) => !fields.pages.includes(page));
 	if (WITH.includes("aimed") && missing.length > 0) stop(`Add these to the pages of ${site} first: ${missing.join(", ")}`);
 	return { id: its.id, siteKey: fields.key, origin: `https://${its.domains[0]}` };
 }
 const { id: siteId, siteKey, origin } = await checked();
+// This can run at a hosting company, whose views count only where the operator says so.
+await counts?.(siteId);
 
 /** Do some jobs, a few at a time. */
 async function pool(jobs, workers, work) {

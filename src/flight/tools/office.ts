@@ -10,10 +10,14 @@ import { MADE } from "../imports/plan.ts";
 import { fileOf, leaving } from "../leave.ts";
 import { addNote, closeNote, isNoted, notesOf, readersOf } from "../notes.ts";
 import { waiting } from "../screens/import.ts";
+import { dropRules, FATES, keptOut, rulesOf, saveRules, SURE } from "../rules.ts";
+import { LOOKS_BACK } from "../screens/traffic.ts";
 import { Problem } from "../store.ts";
+import { addDays } from "../time.ts";
 import { PLANS, setPlan } from "../usage.ts";
 import { type Desk, id, load, some, type Tool, tool, UNTRUSTED } from "./shared.ts";
 
+const FATE = Object.keys(FATES) as [keyof typeof FATES, ...(keyof typeof FATES)[]];
 const at = (seconds: number): string | undefined => (seconds > 0 ? new Date(seconds * 1000).toISOString() : undefined);
 
 const SIGNS: Record<string, string> = { lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&" };
@@ -189,6 +193,46 @@ export const office: Record<string, Tool> = {
 			if (plan !== undefined) await setPlan(db, plan);
 			if (steps !== undefined) await setSteps(db, steps);
 			return { result: "Saved." };
+		},
+	}),
+	traffic_quality: tool({
+		description:
+			"What counts as a view: whether views from hosting companies' networks and from browsers that a program runs count, who is blocked (addresses, networks, countries, browsers), which networks always count, the limits there are, and what becomes of flagged views. look says the rules for every website and of each website that has its own, and what was left out in the last 30 days. save changes only what is given, for every website or, with site_id, for one alone, which has its own rules from then on. use_common deletes a website's own. It changes what sponsors' results count from then on, and never what was counted, so ask the operator first and never suggest a limit without a reason from their own numbers.",
+		input: z.object({
+			do: z.enum(["look", "save", "use_common"]),
+			site_id: id.optional().describe("One website alone. Leave out for the rules of every website"),
+			hosting: z.enum(FATE).optional().describe("Views from hosting companies: out shows ads and doesn't count them, none shows no ads, count counts them"),
+			automated: z.enum(FATE).optional().describe("The same for browsers that say a program runs them"),
+			blocked: z.enum(["out", "none"]).optional().describe("What the blocked ones get: ads that don't count, or none"),
+			addresses: z.array(z.string()).optional().describe("Blocked addresses and ranges, such as 203.0.113.0/24. The whole list"),
+			networks: z.array(z.string()).optional().describe("Blocked networks by number, such as AS64500. The whole list"),
+			countries: z.array(z.string()).optional().describe("Blocked countries by two letters. The whole list"),
+			agents: z.array(z.string()).optional().describe("Parts of the names of blocked browsers. The whole list"),
+			trusted: z.array(z.string()).optional().describe("Networks that always count. The whole list"),
+			day_most: z.number().int().min(0).optional().describe("Most views of one flight in its placement a day. 0 is no limit"),
+			placement_hour: z.number().int().min(0).optional().describe("Most views in a placement an hour. What is over it is flagged. 0 is no limit"),
+			network_hour: z.number().int().min(0).optional().describe("The same for one network in a placement"),
+			click_after: z.number().int().min(0).optional().describe("Seconds before a click counts. 0 is one second"),
+			judging: z.boolean().optional().describe("Whether the server looks for views that aren't readers"),
+			sure: z
+				.enum(Object.keys(SURE) as [keyof typeof SURE, ...(keyof typeof SURE)[]])
+				.optional()
+				.describe("How sure it is before it flags: very flags the least"),
+			flagged: z.enum(["wait", "out"]).optional().describe("Flagged views count until the operator decides, or are taken out right away"),
+			emails: z.boolean().optional().describe("Whether the operator gets an email about flagged views"),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { do: what, site_id: site = 0, ...values }) {
+			let result: string | undefined;
+			if (what === "save") {
+				if (Object.keys(values).length === 0) throw new Problem("Say what to change.");
+				result = await saveRules(db, site, values, actor, now);
+			}
+			if (what === "use_common") result = await dropRules(db, site, actor, now);
+			const today = new Date(now * 1000).toISOString().slice(0, 10);
+			const [rules, { counted, refused }] = await Promise.all([rulesOf(db), keptOut(db, addDays(today, -LOOKS_BACK))]);
+			const { 0: common, ...own } = Object.fromEntries(rules);
+			return { note: UNTRUSTED, result, every_website: common, own_rules: own, last_30_days: { counted, left_out: refused } };
 		},
 	}),
 	connections: tool({

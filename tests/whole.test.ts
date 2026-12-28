@@ -62,7 +62,7 @@ test("a booking that is moved on the calendar, with its order", async () => {
 		route.handler({
 			input: { type: "block_action", action_id, value },
 			user: { id: "ada", role: 50, email: "ada@example.com" },
-			request: { url: "https://ads.example/_emdash/api" },
+			request: new Request("https://ads.example/_emdash/api"),
 		});
 	await press("go:orders", { view: "orders" });
 	await neverHalf(sqlite, async (its) => {

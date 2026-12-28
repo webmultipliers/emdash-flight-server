@@ -7,7 +7,7 @@
  * What someone with a job sees here is what staff.ts lets them see there.
  */
 
-import { homeOf, TALLIED } from "./sites.ts";
+import { homeOf } from "./sites.ts";
 import { scriptTag, slotTag } from "./snippet.ts";
 import { adsOf as turnsOf } from "./ads.ts";
 import { isFilling, stepsOf, THANKS, voiceOf } from "./engine.ts";
@@ -514,7 +514,7 @@ function counting({ all, did }: Now): string {
 			<div><dt>Seen</dt><dd>At least half of it was in view for one second.</dd></div><div><dt>Clicks</dt><dd>Its link was used.</dd></div>
 			<div><dt>Time in view</dt><dd>How long an ad stayed in view on average once it was seen, up to 10 seconds each. Only for a site where you turned on <strong>Count how long ads stay in view</strong>.</dd></div></dl>
 		<h2>What was left out in the last ${LATELY} days</h2><p>${esc(leftOut(all.refused))}</p>
-		<p>An ad counts at most so many times of a kind in one placement in a day, to stop a flood: ${all.sites.map((one) => `${said(one.ceiling)} on ${esc(one.name)}`).join(", ") || "20,000"}. How often a placement is asked for an ad is counted up to ${TALLIED} times that.</p>
+		<p>No ad stops counting because it had many views. Once an hour the server compares each placement with its own last two weeks. Views that come out of proportion from one place, and go another way than your readers’ do, are flagged under Reports, Flagged views. They count until you take them out there. ${to("traffic", "Traffic quality")} has the choices: hosting companies, browsers a program runs, blocks and limits. <a href="/guide/docs/costs#traffic-quality">What each choice does</a></p>
 		<h2>Your readers</h2><p>The script sets no cookie, and stores nothing on their device but what a reader pressed: the sponsors they asked not to see, and, until they close the tab, the ads they closed. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
 		<p>${(() => {
 			const asking = all.sites.filter((one) => one.why).map((one) => esc(one.name));

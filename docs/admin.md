@@ -66,7 +66,7 @@ What you have to sell: your websites and the places on them.
 
 ### Reports
 
-How it went, for you, your sponsors and your bookkeeper: what became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
+How it went, for you, your sponsors and your bookkeeper: what became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too. **Flagged views** lists those that [don't look like your readers](costs.md#telling-readers-from-programs), with buttons to take them out of the counts or keep them.
 
 ### Activity
 
@@ -84,6 +84,7 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 How the server itself is set up. Only administrators see this.
 
 - **People**: who else can sign in, and what each can do.
+- **Traffic quality**: [whose views count](costs.md#traffic-quality), whom to block, the limits you set, and what becomes of flagged views.
 - **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
 - **AI**: how to let [an AI app](ai.md) run the ad server with you.
 - **AI requests**: [everything an AI app asked for](ai.md#how-it-stays-yours), also what it only read, and what came of it.

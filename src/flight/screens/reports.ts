@@ -5,6 +5,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { CLICKS_NOTE } from "../clicks.ts";
 import { inView, fromHosts, leftOut, money as worth, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum, trades } from "../report.ts";
 import { type Earned, MONTHS } from "../earned.ts";
+import { type Aside, fromWhere } from "../judged.ts";
 import { invoiceTable, type Listing } from "./invoices.ts";
 import { priceIn } from "../orders.ts";
 import type { Bookish } from "../books.ts";
@@ -140,20 +141,6 @@ function unsold(path: Path[]): Block[] {
 			"Nothing was asked for on these days.",
 			"asked",
 		),
-		...(split.some(({ one }) => one.full)
-			? [
-					{
-						type: "banner",
-						title: "Asked for more often than is counted in a day",
-						description: `${split
-							.filter(({ one }) => one.full)
-							.map(({ name }) => name)
-							.join(
-								", ",
-							)}. The rest wasn’t counted, so the numbers under Asked for and Nothing shown are too low. If those were readers, raise the daily limit on the site’s form.`,
-					} as Block,
-				]
-			: []),
 		{
 			type: "context",
 			text: "A request is counted when the page asks, and an ad when it is drawn a moment later. A reader who leaves in between is in the first number only, so the parts can miss the whole by a little: Columns has that difference.",
@@ -176,6 +163,77 @@ function unsold(path: Path[]): Block[] {
 				),
 			],
 		},
+	];
+}
+
+/** What doesn't look like readers, each hour with what gave it away, and what the operator can say of it. */
+function flagged(aside: Aside[]): Block[] {
+	return [
+		{
+			type: "context",
+			text: "Far more came than that placement’s last two weeks explain, from one place or as a flood from everywhere, and they didn’t do what its readers do, or it is over a limit you set. They count until you take them out, unless you chose that they go right away. If they were readers, say so, and readers like them aren’t flagged again.",
+		},
+		table(
+			[
+				{ key: "when", label: "Hour" },
+				{ key: "placement", label: "Placement" },
+				{ key: "from", label: "Where from" },
+				{ key: "came", label: "Came", format: "number" },
+				{ key: "usual", label: "Usual, about", format: "number" },
+				...extra([
+					{ key: "served", label: "Flagged", format: "number" },
+					{ key: "seen", label: "Of those, seen", format: "number" },
+					{ key: "clicks", label: "Clicks", format: "number" },
+				]),
+				{ key: "out", label: "Counted", format: "element" },
+				{ key: "back", label: "Readers", format: "element" },
+			],
+			aside.map((one) => ({
+				when: new Date(one.at * 1000).toLocaleString("en-US", { timeZone: one.time_zone, month: "short", day: "numeric", hour: "numeric" }),
+				placement: `${one.site}: ${one.placement}`,
+				from: `${fromWhere(one.networks)}${one.why === "limit" ? `, over your limit of ${one.usual.toLocaleString("en-US")}` : ""}`,
+				came: one.came,
+				usual: one.why === "limit" ? "" : one.usual,
+				served: one.served,
+				seen: one.seen,
+				clicks: one.clicks,
+				out:
+					one.back > 0 || one.out > 0
+						? one.back > 0
+							? "Counted"
+							: "Taken out"
+						: {
+								type: "button",
+								action_id: "take-out",
+								label: "Take out",
+								value: { id: one.id, placement: one.placement_id },
+								confirm: {
+									title: "Take these views out?",
+									text: `${one.served.toLocaleString("en-US")} views leave the counts and sponsors’ results. You can put them back.`,
+									confirm: "Take them out",
+									deny: "Leave them in",
+								},
+							},
+				back:
+					one.back > 0
+						? "Yes"
+						: {
+								type: "button",
+								action_id: "are-readers",
+								label: one.out > 0 ? "Put back" : "They’re readers",
+								value: { id: one.id, placement: one.placement_id },
+								confirm: {
+									title: "Were these readers?",
+									text: `${one.served.toLocaleString("en-US")} views ${one.out > 0 ? "go back in" : "stay in"} the counts. ${one.why === "limit" ? "That can’t be undone." : "The server takes readers like them for yours from then on, and that can’t be undone."}`,
+									confirm: "They were readers",
+									deny: "Not yet",
+								},
+							},
+				by: { when: one.at },
+			})),
+			"Nothing was flagged on these days.",
+			"aside",
+		),
 	];
 }
 
@@ -302,6 +360,7 @@ export function reports(
 						),
 					],
 				},
+				...(shown.aside.length > 0 ? [{ label: "Flagged views", blocks: flagged(shown.aside) }] : []),
 				...(came.length > 0 ? [{ label: "What came of it", blocks: cameOf(came) }] : []),
 				...(shown.links.length > 0
 					? [

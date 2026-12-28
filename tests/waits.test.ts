@@ -65,7 +65,7 @@ test("a screen doesn't wait for one answer before it asks the next question", as
 		route.handler({
 			input: { type: "block_action", action_id: `go:${view}`, value: { view, id } },
 			user: { id: "ada", email: "ada@example.com", role: ADMINISTRATOR },
-			request: { url: "https://ads.example/" },
+			request: new Request("https://ads.example/"),
 		});
 	const open = { limit: async () => ({ success: true }) };
 	const its = { FLIGHT_DB: db, FLIGHT_LIMIT: open, FLIGHT_CROWD: open, SETUP_LIMIT: open, MEDIA: bucket } as unknown as FlightEnv;

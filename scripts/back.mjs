@@ -159,6 +159,7 @@ async function fill({ get, db, sqlite }) {
 	await add("codes", { site_id: site, code: "BREAD", percent: "10" }).catch(() => {});
 	await add("prospects", { site_id: site, name: "Maybe" });
 
+	sqlite.exec(`INSERT INTO traffic_rules (site_id, rules) VALUES (0, '{"hosting":"count"}')`);
 	for (const back of [12, 5, 1, 0]) {
 		const now = NOW - back * DAY;
 		await visits(decide, db, 150, now, async (answer, one) => {
@@ -167,6 +168,25 @@ async function fill({ get, db, sqlite }) {
 					await count(db, { v: 1, token: shown.token, events: one % 7 ? ["served", "seen"] : ["served", "seen", "click"], time: 4 }, ORIGIN, now + 5);
 		});
 	}
+	// Two weeks of readers in one placement, and then a program there, which is taken out of the counts.
+	const hour = Math.floor(NOW / 3600) - 3;
+	const { judgeCrowds, say } = await get("src/flight/judged.ts");
+	const usual = sqlite.prepare("INSERT INTO crowds (placement_id, hour, came, crowd) VALUES (?, ?, ?, ?)");
+	for (let ago = 1; ago <= 336; ago++)
+		usual.run(
+			top,
+			hour - ago,
+			27 + 3 * ((ago % 4) + (ago % 3)),
+			JSON.stringify([701, 702, 703].map((network) => [network, 4, 5 + (ago % 4), 3, 4 + (ago % 3)])),
+		);
+	await visits(decide, db, 100, hour * 3600 + 60, async (answer) => {
+		const { token } = answer.placements[0];
+		if (token) await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, hour * 3600 + 65, false, 16509);
+	});
+	await judgeCrowds(db, (hour + 2) * 3600);
+	if (sqlite.prepare("SELECT COUNT(*) AS n FROM set_aside").get().n !== 1)
+		throw new Error("Nothing was flagged, so nothing says what an older version makes of it.");
+	await say(db, sqlite.prepare("SELECT id FROM set_aside").get().id, "out", actor, NOW);
 	await closeMonths(db, NOW);
 	await sumUp(db, NOW);
 	return { mail, orders: sqlite.prepare("SELECT COUNT(*) AS n FROM orders").get().n };
@@ -227,7 +247,7 @@ async function look({ get, db, sqlite, env }, name) {
 	// Every screen and every public page opens.
 	const route = createPlugin().routes.admin;
 	const send = (input) =>
-		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: new Request("https://ads.example/_emdash/api") });
 	const opened = async (view, id) => {
 		try {
 			const { blocks } = await send({ type: "block_action", action_id: `go:${view}`, value: { view, id } });

@@ -54,7 +54,7 @@ Each service has its own way to write those two codes.
 
 ## What is counted
 
-Your sponsor will ask how many people saw it. Nobody can know that of an email. A picture that is asked for is a **load**, counted as an impression of its flight on the day it loaded. It is not a person:
+Your sponsor will ask how many people saw it. Nobody can know that of an email. A picture that is asked for is a **load**, counted for its flight on the day it loaded. It is not a person:
 
 - **Apple Mail** loads the pictures of most emails ahead, whether they are read or not. Those loads are counted, and counted apart as loaded ahead.
 - **Gmail and Yahoo** fetch pictures through their own servers, once or more for a reader.
@@ -62,11 +62,17 @@ Your sponsor will ask how many people saw it. Nobody can know that of an email. 
 
 So no "seen" is ever counted for an email. Don't promise a sponsor readers. Clicks are firmer. Those of bots that say what they are, of link checkers that only ask whether a page is there, and of networks of hosting companies are counted beside them as automatic, never among them.
 
-An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words. In **Reports**, an email's loads are under Served, and its Seen is 0.
+An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words. In **Reports**, emails have a tab of their own beside the web, and nothing ever adds the two together: a load is no view. Lists that hold both have a column **Loads** beside Served, and the media kit has a part for each.
+
+**What a thousand cost** is said for each channel by itself: per 1,000 served on websites, per 1,000 loads in emails. An order that is on both for one price has neither, because nobody can say which part of the price is for which. [Give its flights prices of their own](payments.md#what-each-line-costs) and it has both.
 
 A stranger who knows the tag can ask for pictures. So only ten new emails a day are remembered for a placement, and more than 20,000 requests a minute from one network for a placement aren't counted. They are still answered.
 
 A goal counts loads, and can be passed by the few that come in the same moment. A mail service's server asks for the picture, not the reader, so nothing is known about the page, the device or the country. A flight that is limited to some of those doesn't show in an email. Its days and hours work. A political ad doesn't show in an email either, because its label and notice can't be shown there.
+
+## When an email goes quiet
+
+An email isn't a website: days without a load are normal. So you get no email from your server for a quiet night or week. It learns from the last half year how long it takes from one email to the next, and tells you when nothing was loaded for twice as long as ever. It also tells you when a sponsor's ad has a day left at most and no email showed it yet. Then the email wasn't sent, or the tag isn't in it.
 
 ## Privacy
 

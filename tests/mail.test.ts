@@ -423,7 +423,7 @@ test("results say loads for what they are: never seen, with what was loaded ahea
 	assert.equal(did[0].loads + did[1].loads, 40, "every load belongs to one of the two orders");
 	assert.equal(did[0].ahead + did[1].ahead, 4);
 	assert.equal(did[0].clicks + did[1].clicks + did[0].automatic + did[1].automatic, 10);
-	assert.match(sayMail(did[0]), /never as seen/);
+	assert.match(sayMail(did[0]), /nothing in an email counts as seen/);
 	assert.equal(sayMail({ loads: 0, ahead: 0, unnamed: 0, clicks: 0, automatic: 0 }), "");
 	const page = await (await showOrder(new Request("https://ads.example/results/x"), db, "results", order, NOW + 60, async () => new Response())).text();
 	assert.match(page, new RegExp(`In emails, its picture was loaded ${did[0].loads} times\\. A load is not a reader`));

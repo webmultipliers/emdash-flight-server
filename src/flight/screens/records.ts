@@ -42,6 +42,7 @@ import { type Beside, compared, period, sayShare } from "../past.ts";
 import { parts } from "../pages.ts";
 import { ENOUGH, inAll, sayPart } from "../traffic.ts";
 import { isTopic } from "../topics.ts";
+import { CHANNELS, type ChannelKey, channels } from "../channels.ts";
 import { type AdDid, percent, rates, sayMail } from "../report.ts";
 import { REPORTED_DAYS, sayReported } from "../reports.ts";
 import type { Joining } from "../network.ts";
@@ -94,6 +95,7 @@ import {
 	besideWhole,
 	chart,
 	counts,
+	didStats,
 	doubled,
 	go,
 	heading,
@@ -189,7 +191,7 @@ export function list(
 						website: one.website,
 						orders: orders.length,
 						creatives: all.creatives.filter((creative) => creative.sponsor_id === one.id).length,
-						...counts(total(flights)),
+						...counts(total(flights, all)),
 						...yoursIn(one),
 					};
 				}),
@@ -344,14 +346,20 @@ function earning(order: Order, all: Records, day: string): Block[] {
 			type: "fields",
 			fields: [
 				{ label: "Per day", value: price(come.day) },
-				{ label: "Per 1,000 served", value: price(come.served) },
-				{ label: "Per 1,000 seen", value: price(come.seen) },
-				{ label: "Per click", value: price(come.click) },
+				...Object.entries(come.on).flatMap(([key, its]) => {
+					const { name, sees, thousand } = CHANNELS[key as ChannelKey];
+					const on = (label: string) => (Object.keys(come.on).length > 1 ? `${name}: ${label.toLowerCase()}` : label);
+					return [
+						{ label: on(thousand), value: price(its.served) },
+						...(sees ? [{ label: on("Per 1,000 seen"), value: price(its.seen) }] : []),
+						{ label: on("Per click"), value: price(its.click) },
+					];
+				}),
 			],
 		},
 		{
 			type: "context",
-			text: `${order.kind === "comp" ? "What it would have cost" : pricedLines(order, all) ? "The price of its flights" : "Its price"} is spread evenly over ${pricedLines(order, all) ? "their" : "its"} days: ${price(come.earned)} so far. Only you see this.`,
+			text: `${order.kind === "comp" ? "What it would have cost" : pricedLines(order, all) ? "The price of its flights" : "Its price"} is spread evenly over ${pricedLines(order, all) ? "their" : "its"} days: ${price(come.earned)} so far.${come.mixed ? " It is on websites and in emails for one price, so nobody can say what each costs. Give its flights prices of their own to see that." : ""} Only you see this.`,
 		},
 	];
 }
@@ -680,7 +688,6 @@ function bySite(order: Order, all: Records): Block[] {
 	const its = all.flights.filter((one) => one.order_id === order.id);
 	const on = [...Map.groupBy(its, (one) => all.placements.find((each) => each.id === one.placement_id)?.site_id ?? 0)];
 	if (on.length < 2) return [];
-	const total = (some: Flight[], what: "served" | "seen" | "clicks") => some.reduce((so, one) => so + one[what], 0);
 	return [
 		heading("By website"),
 		table(
@@ -694,7 +701,7 @@ function bySite(order: Order, all: Records): Block[] {
 			on.map(([id, some]) => ({
 				site: all.sites.find((one) => one.id === id)?.name ?? "One you don’t work on",
 				flights: some.length,
-				...{ served: total(some, "served"), seen: total(some, "seen"), clicks: total(some, "clicks") },
+				...counts(total(some, all)),
 			})),
 			"",
 		),
@@ -779,6 +786,7 @@ export function history(all: Records, did: Map<number, Lately> = new Map(), one?
 						{ key: "requests", label: "Asked for", format: "number" },
 						{ key: "served", label: "Served", format: "number" },
 						{ key: "seen", label: "Seen", format: "number" },
+						{ key: "loads", label: "Loads", format: "number" },
 						{ key: "since", label: "First day" },
 					],
 					all.placements.map((one) => {
@@ -786,8 +794,7 @@ export function history(all: Records, did: Map<number, Lately> = new Map(), one?
 						return {
 							placement: named(all).placement(one),
 							requests: its?.requests,
-							served: its?.served,
-							seen: its?.seen,
+							...(its?.email ? { loads: its.served } : { served: its?.served, seen: its?.seen }),
 							since: its ? brief(its.since) : "No history yet",
 						};
 					}),
@@ -1467,7 +1474,10 @@ function keeping(sponsor: number, { pictures, page }: NonNullable<Details["own"]
 function together(sponsor: Sponsor, all: Records, today: Today): Block[] {
 	const day = today.any;
 	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
-	const sums = total(all.flights.filter((one) => orders.some((order) => order.id === one.order_id)));
+	const sums = total(
+		all.flights.filter((one) => orders.some((order) => order.id === one.order_id)),
+		all,
+	);
 	const people = contactsOf(sponsor.contact);
 	const adds = (many: (one: Order) => number) => {
 		const sum = new Map<string, number>();
@@ -1499,9 +1509,7 @@ function together(sponsor: Sponsor, all: Records, today: Today): Block[] {
 			{ label: "Orders", value: orders.length },
 			{ label: "Paid", value: adds((one) => owing(one, today.order(one.id)).paid) },
 			{ label: "Still owed", value: adds((one) => owing(one, today.order(one.id)).owed) },
-			{ label: "Served", value: sums.served },
-			{ label: "Seen", value: sums.seen },
-			{ label: "Clicks", value: sums.clicks },
+			...didStats(sums),
 		]),
 		...(first && first <= day
 			? [
@@ -2016,7 +2024,7 @@ function tabbed(
 			const reported = details.reported ?? [];
 			const daily = table(
 				[{ key: "day", label: "Day" }, ...RATED],
-				details.days.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
+				details.days.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(total([{ ...one, placement_id: flight.placement_id }], all)) })),
 				"Nothing counted yet.",
 			);
 			return {
@@ -2035,7 +2043,7 @@ function tabbed(
 									]
 								: []),
 							heading("Day by day"),
-							...chart(details.days),
+							...chart(details.days, channels(all.placements)(flight)),
 							...(details.days.length > MOST_DAYS
 								? [
 										{
@@ -2276,9 +2284,10 @@ export function record(
 			? [
 					stats([
 						{ label: "Now", value: flight.state },
-						{ label: "Served", value: flight.served, ...(flight.goal > 0 && { description: `of ${flight.goal.toLocaleString("en-US")}` }) },
-						{ label: "Seen", value: flight.seen },
-						{ label: "Clicks", value: flight.clicks },
+						...didStats(total([flight], all), channels(all.placements)(flight) === "email").map((one, at) => ({
+							...one,
+							...(at === 0 && flight.goal > 0 && { description: `of ${flight.goal.toLocaleString("en-US")}` }),
+						})),
 					]),
 				]
 			: []),

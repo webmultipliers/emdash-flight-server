@@ -4,6 +4,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { adsOf } from "../ads.ts";
 import { ALLOW } from "../agent.ts";
+import { byChannel, type ChannelKey, type Counts } from "../channels.ts";
 import { leftOut } from "../report.ts";
 import { type Failing, sayFailed } from "../failed.ts";
 import { JOBS, type Stuck } from "../jobs.ts";
@@ -19,7 +20,7 @@ import { METER_NAMES, PLANS, sharesOf, SOURCES, type Usage } from "../usage.ts";
 import { booking } from "./forms.ts";
 import { type Guide, guide, guiding, sell, starting, steps } from "./guide.ts";
 import { unread } from "./letters.ts";
-import { chart, clash, counts, EMAILS, go, heading, named, NUMBERS, open, opens, stats, type Stood, table, timing } from "./shared.ts";
+import { chart, clash, counts, didOn, didStats, EMAILS, go, heading, named, NUMBERS, open, opens, stats, type Stood, table, timing, total } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
@@ -255,7 +256,7 @@ export function overview(
 							open: open("flights", one.id, sponsor(one)),
 							placement: placement(one),
 							...timing(one.starts, one.ends, today.placement(one.placement_id)),
-							...counts(one),
+							...counts(total([one], all)),
 						})),
 						"",
 					),
@@ -263,14 +264,20 @@ export function overview(
 			: []),
 	];
 	if (given.all !== undefined) return [title, { type: "actions", elements: [go("Back to the Overview", { view: "overview" })] }, ...lists];
-	const daily = new Map<string, { day: string; served: number; seen: number }>();
-	for (const { days } of did.values())
-		for (const { day, served, seen: looked } of days) {
-			const so = daily.get(day) ?? { day, served: 0, seen: 0 };
-			daily.set(day, { day, served: so.served + served, seen: so.seen + looked });
-		}
-	const sums = { served: 0, seen: 0, clicks: 0 };
-	for (const one of did.values()) for (const name of ["served", "seen", "clicks"] as const) sums[name] += one[name];
+	const on = (one: Lately): ChannelKey => (one.email ? "email" : "web");
+	const sums = byChannel([...did.values()], on);
+	const daily = (channel: ChannelKey) => {
+		const days = new Map<string, { day: string } & Counts>();
+		for (const one of did.values())
+			for (const { day, served, seen: looked, clicks } of on(one) === channel ? one.days : []) {
+				const so = days.get(day) ?? { day, served: 0, seen: 0, clicks: 0 };
+				days.set(day, { day, served: so.served + served, seen: so.seen + looked, clicks: so.clicks + clicks });
+			}
+		return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+	};
+	// Pages come first, and what emails did stands under a name of its own.
+	const isMailed = sums.email.served + sums.email.clicks > 0;
+	const isPaged = sums.web.served + sums.web.clicks > 0;
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	const asked = [...new Set(all.amending.map((one) => one.order_id))];
 	const free = toOffer(all, today).length;
@@ -362,9 +369,7 @@ export function overview(
 			{ label: "Live now", value: live.length },
 			{ label: "Need attention", value: attention.length },
 			{ label: `End within ${ENDS_SOON} days`, value: ending.length },
-			{ label: `Served, last ${LATELY} days`, value: sums.served },
-			{ label: "Seen", value: sums.seen },
-			{ label: "Clicks", value: sums.clicks },
+			...didStats(didOn(sums), isMailed).map((one, at) => (at === 0 ? { ...one, label: `${one.label}, last ${LATELY} days` } : one)),
 		]),
 		...(emails && !emails.on
 			? [
@@ -388,7 +393,8 @@ export function overview(
 					} as Block,
 				]
 			: []),
-		...chart([...daily.values()]),
+		...(isPaged || !isMailed ? chart(daily("web")) : []),
+		...(isMailed ? chart(daily("email"), "email") : []),
 		booking(all, today.any),
 		...lists,
 		// Before the first ad there is nothing to say of it, and a first step to take.

@@ -380,9 +380,12 @@ test("results of an ad in an email say what was loaded and clicked, and never th
 	count.run("2027-01-05", 1, 100, 60, 2);
 	const both = await written();
 	assert.match(both, /On the website\nServed: 100\nSeen: 60 \(60%\)\nClicks: 2 \(2%\)\n\nIn emails, its picture was loaded 1,000 times/);
+	sqlite.exec(
+		"INSERT INTO email_totals (day, placement_id, flight_id, creative_id, loads, clicks) SELECT day, placement_id, flight_id, creative_id, served, clicks FROM totals WHERE placement_id <> 1",
+	);
 	const file = csv("Northwind", await report(db, { sponsor, from: "2027-01-04", to: "2027-01-10" }));
-	assert.match(file, /,1000,,,12,1\.2%\r\n/, "a load has no Seen, rather than none");
-	assert.match(file, /Total,,,,1100,60,60%,14,/, "and is no part of what could have been seen");
+	assert.match(file, /,1000,12,1\.2%\r\n/, "a load has no Seen, rather than none");
+	assert.match(file, /Total,,,,100,60,60%,2,2%\r\n[\s\S]*Total,,,,1000,12,1\.2%/, "and is no part of what was served");
 	const did = [...(await lately(db, "2027-01-10")).values()];
 	assert.match(sayLately(did), /served 100, seen 60.*in emails was loaded 1,050 times/s);
 	assert.doesNotMatch(sayLately(did.filter((one) => one.email)), /seen/);

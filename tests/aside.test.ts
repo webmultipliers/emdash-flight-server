@@ -195,7 +195,7 @@ test("credit and effective rates leave a traded ad out", async () => {
 		...all,
 		flights: all.flights.map((one) => ({ ...one, served: one.id === flight ? 1000 : 9000, seen: 500, clicks: 1 })),
 	};
-	assert.equal(rates(order, "2027-03-31", did)?.served, 10000, "only the paid ad's views are what the price came to");
+	assert.equal(rates(order, "2027-03-31", did)?.on.web?.served, 10000, "only the paid ad's views are what the price came to");
 	await set({ [`flight-${flight}-pays`]: "free", [`mention-${post}-pays`]: "" });
 	const swapped = await read();
 	assert.equal(rates(swapped.order, "2027-03-31", swapped.all), null);

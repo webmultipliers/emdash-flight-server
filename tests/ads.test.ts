@@ -126,8 +126,8 @@ test("each ad's results are told apart, and add up to the flight's", async () =>
 	await show(0.9, ["seen"]);
 	const did = (await adsDid(db, "flight", id).all<AdDid>()).results.map((one) => ({ ...one }));
 	assert.deepEqual(did, [
-		{ creative_id: creative, served: 2, seen: 1, clicks: 0 },
-		{ creative_id: second, served: 2, seen: 2, clicks: 1 },
+		{ creative_id: creative, served: 2, seen: 1, clicks: 0, loads: 0, mail_clicks: 0 },
+		{ creative_id: second, served: 2, seen: 2, clicks: 1, loads: 0, mail_clicks: 0 },
 	]);
 	assert.deepEqual(
 		(await adsDid(db, "order", order).all<AdDid>()).results.map((one) => ({ ...one })),

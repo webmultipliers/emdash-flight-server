@@ -105,6 +105,8 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/pay.ts`           | Payments through the publisher's own Stripe account: the key, a sponsor's way there and back, and what the trigger finds |
 | `src/flight/stripe.ts`        | What is asked of Stripe's API, and its answers in our words. Nothing else talks to Stripe        |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
+| `src/flight/channels.ts`      | Web and email: what each counts, what that is called, and adding it up without ever mixing the two. Pure |
+| `src/flight/hush.ts`          | Whether the picture in an email went quiet, against its own rhythm of the last half year. Pure |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
 | `src/flight/look.ts`          | The daily look at each ad that runs: whether its pictures and files are still there and its links open, a few ads an hour |
 | `src/flight/found.ts`         | What that look found, by the key of each thing, and the words about it. Pure                    |

@@ -10,7 +10,7 @@ import { FORMATS, LIMITS, SHAPE } from "./creative.ts";
 import { parts } from "./pages.ts";
 import { MOST_PICTURE } from "./pictures.ts";
 import { isWide, sayWide } from "./reach.ts";
-import { NOTE } from "./report.ts";
+import { MAIL_NOTE, NOTE } from "./report.ts";
 import { isPost, kindsOf, LEAST, saySizes } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
@@ -18,7 +18,7 @@ import { answering } from "./speaking.ts";
 import { asking, capital, inviting, KINDS, pageNames, type Shop, shopOf, sitesFrom, telling } from "./sponsor.ts";
 import { esc, page, paragraphs } from "./shell.ts";
 import type { Person } from "./staff.ts";
-import { LATELY, type Package } from "./store.ts";
+import { type Lately, LATELY, type Package } from "./store.ts";
 import { addDays, brief, written } from "./time.ts";
 import { locale, t, told } from "./words.ts";
 
@@ -94,19 +94,34 @@ function numbers({ site, spots, sold, did, today }: Shop): string {
 	const shown = sold.filter((one) => one.history);
 	const here = new Set(spots.filter((one) => one.site_id === site.id).map((one) => one.id));
 	const some = [...new Set(shown.flatMap((one) => parts(one.placements).map(Number)))].filter((id) => here.has(id)).flatMap((id) => did.get(id) ?? []);
+	const [web, mail] = [some.filter((one) => !one.email), some.filter((one) => one.email)];
 	if (some.length === 0) return "";
+	const name = (what: string) => (web.length > 0 && mail.length > 0 ? `<h3>${what}</h3>` : "");
+	return `<section id="numbers"><h2>${t`The last ${LATELY} days`}</h2>
+			${web.length > 0 ? name(t`On the website`) + onPages(web, today) : ""}${mail.length > 0 ? name(t`In emails`) + inEmails(mail) : ""}
+		</section>`;
+}
+
+const stat = (label: string, many: number) => `<div><dt>${label}</dt><dd>${said(many)}</dd></div>`;
+const happened = (some: Lately[]) => t`The first was on ${esc(written(some.map((one) => one.since).sort()[0]))}. It is what happened, not a promise.`;
+
+/** What emails did. Nothing there can say that it was seen, so there is no chart of that. */
+function inEmails(some: Lately[]): string {
+	const all = (name: "served" | "clicks") => some.reduce((so, one) => so + one[name], 0);
+	return `<dl class="stats">${stat(t`Times an ad’s picture was loaded`, all("served"))}${stat(t`Clicks`, all("clicks"))}</dl>
+			<p class="hint">${happened(some)} ${esc(told(MAIL_NOTE))}</p>`;
+}
+
+function onPages(some: Lately[], today: string): string {
 	const all = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0);
 	const days = Array.from({ length: LATELY }, (_, at) => addDays(today, at - LATELY + 1)).map((day) => ({
 		day,
 		seen: some.reduce((so, one) => so + (one.days.find((each) => each.day === day)?.seen ?? 0), 0),
 	}));
-	const since = some.map((one) => one.since).sort()[0];
 	const most = Math.max(...days.map((one) => one.seen));
 	const width = 100 / LATELY;
 	const tell = ({ day, seen }: (typeof days)[number]) => (seen === 1 ? t`${brief(day)}: seen 1 time` : t`${brief(day)}: seen ${said(seen)} times`);
-	const stat = (label: string, many: number) => `<div><dt>${label}</dt><dd>${said(many)}</dd></div>`;
-	return `<section id="numbers"><h2>${t`The last ${LATELY} days`}</h2>
-			<dl class="stats">${stat(t`Times a page asked for an ad`, all("requests"))}${stat(t`Ads served`, all("served"))}${stat(t`Ads seen`, all("seen"))}</dl>
+	return `<dl class="stats">${stat(t`Times a page asked for an ad`, all("requests"))}${stat(t`Ads served`, all("served"))}${stat(t`Ads seen`, all("seen"))}</dl>
 			${
 				most > 0
 					? `<p class="hint" data-day aria-live="polite">${t`Ads seen each day. The most was ${said(most)}.`}</p>
@@ -123,8 +138,7 @@ function numbers({ site, spots, sold, did, today }: Shop): string {
 				.join("")}</tbody></table></div></details>`
 					: ""
 			}
-			<p class="hint">${t`The first was on ${esc(written(since))}. It is what happened, not a promise. ${esc(told(NOTE))}`}</p>
-		</section>`;
+			<p class="hint">${happened(some)} ${esc(told(NOTE))}</p>`;
 }
 
 /** Write an ad and see it in place. The button takes the words along to the request form, where nothing is sent before the sponsor says so. */
@@ -252,6 +266,8 @@ header p:not(.hint, .buttons) { max-width: 40rem; font-size: 1.125rem; }
 main > section { margin-block: 3.5rem 0; scroll-margin-top: 1rem; }
 main > section > h2 { margin-block-start: 0; font-size: 1.5rem; }
 h3 { margin: 0; font-size: 1.125rem; }
+#numbers h3 { margin-block-end: 0.5rem; }
+#numbers p + h3 { margin-block-start: 2rem; }
 .bar { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; max-width: 62rem; margin-inline: auto; padding: 1rem 1.25rem 0; }
 .bar a { padding-block: 0.25rem; color: inherit; }
 .bar [aria-current] { font-weight: 600; text-decoration: none; }

@@ -44,10 +44,10 @@ test("a list leaves out a column nothing is in, and a long name is cut", () => {
 });
 
 test("a chart needs two days, and has them in order", () => {
-	assert.deepEqual(chart([{ day: "2027-01-01", served: 5, seen: 3 }]), []);
+	assert.deepEqual(chart([{ day: "2027-01-01", served: 5, seen: 3, clicks: 1 }]), []);
 	const drawn = chart([
-		{ day: "2027-01-02", served: 6, seen: 4 },
-		{ day: "2027-01-01", served: 5, seen: 3 },
+		{ day: "2027-01-02", served: 6, seen: 4, clicks: 1 },
+		{ day: "2027-01-01", served: 5, seen: 3, clicks: 1 },
 	])[1] as unknown as { config: { series: { data: [number, number][] }[] } };
 	assert.deepEqual(
 		drawn.config.series.map((one) => one.data.map(([, value]) => value)),

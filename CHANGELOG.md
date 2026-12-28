@@ -16,6 +16,18 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.106.0
+
+**Results keep websites and emails apart.** An email only says that its picture was loaded, never that someone saw it. Those loads were counted among the ads served, which made the numbers of both wrong.
+
+- **Reports** has a tab for the web and one for email when you use both. Emails have loads, loaded ahead, clicks, and clicks by software. The Overview and every list have loads beside served, in a column of their own.
+- **What a thousand cost** is said for each channel by itself. Before, the loads of an email pushed down the rate of an order that is on a website too. An order on both for one price has no rate now, until [its flights have prices](docs/payments.md#what-each-line-costs).
+- **Sponsors** see what their ad did on the website and in emails under two headings, and the file you send them has a table for each.
+- **The media kit** no longer calls loads in an email times a page asked for an ad, or says that nobody saw them.
+- **No false alarms from an email.** Two days without a load were reported as a page that stopped asking for ads. [An email is now compared with its own rhythm](docs/email-ads.md#when-an-email-goes-quiet), and you hear of a booking that is about to end without having been in any.
+- An ad on a page and one in an email are no longer said to compete for the same page.
+- **In the results file for a spreadsheet**, two columns are new, `channel` and `loads`. In rows of an email, `served` and `seen` are empty now. The tool `report` answers with `in_emails` beside `total`.
+
 ## 0.105.0
 
 **The admin’s menu has one-word names and a new order.** Every address stays the same, so what you bookmarked still opens, and pages you hid or moved stay that way.

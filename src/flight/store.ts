@@ -673,7 +673,7 @@ export interface Lately {
 	/** Whether it is in an email, where served is how often its picture was loaded, and nothing is seen. */
 	email: boolean;
 	/** Each of those days with anything on it, in no order. */
-	days: { day: string; served: number; seen: number }[];
+	days: Day[];
 	/** What each listed page, topic or word had of the requests, where that was asked for. */
 	pages?: Map<string, PagePart>;
 }
@@ -709,7 +709,7 @@ export async function lately(db: D1Database, today: string, site = 0, pages?: st
 			clicks: one.clicks + clicks,
 			whole: old.has(id),
 			email: Boolean(email),
-			days: [...one.days, { day, served, seen }],
+			days: [...one.days, { day, served, seen, clicks }],
 		});
 	}
 	for (const [id, its] of (await parted) ?? []) Object.assign(did.get(id) ?? {}, { pages: its });

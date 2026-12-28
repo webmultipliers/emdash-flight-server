@@ -193,7 +193,6 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
 | `scripts/smaller.mjs`         | Takes those out when the server is built, and puts out those that are the same everywhere as files. The tests run what it makes |
 | `scripts/menu.mjs`            | Puts Flight's pages first in the admin's menu, by changing EmDash's code as the server is built |
-| `scripts/icons.mjs`           | Gives the admin the icons its menu names instead of all there are, the same way                 |
 | `src/flight/places.ts`        | The admin's pages (`PAGES`) and the shape of a place. Pure, because the admin in the browser reads it too |
 | `src/admin/index.tsx`         | Flight's pages in the admin, in React: gets a screen's blocks from the server, sends what is pressed, and remembers how a list was left |
 | `src/admin/Blocks.tsx`        | Draws those blocks. What isn't drawn here is drawn by EmDash's own Block Kit                    |

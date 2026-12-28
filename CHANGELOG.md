@@ -19,7 +19,6 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 ## 0.103.3
 
 - **The admin and the pages of your sponsors open faster.** A screen used to ask the database one question, wait, and ask the next. Now it asks together what doesn’t depend on each other. An order’s screen waits about 12 times instead of 33, the reports 10 instead of 24, the Overview 7 instead of 16, and a sponsor’s page of their booking 7 instead of 19. They look and say the same.
-- **Opening the admin downloads about a third less.** It got every icon there is, more than a thousand, to draw the ones in its menu, and now gets only those.
 - **Flights**, **Reports**, the **Overview** and an order’s screen no longer read the same records twice.
 
 ## 0.103.2

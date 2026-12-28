@@ -172,7 +172,12 @@ async function fill({ get, db, sqlite }) {
 	const { judgeCrowds, say } = await get("src/flight/judged.ts");
 	const usual = sqlite.prepare("INSERT INTO crowds (placement_id, hour, came, crowd) VALUES (?, ?, ?, ?)");
 	for (let ago = 1; ago <= 336; ago++)
-		usual.run(top, hour - ago, 27 + 3 * ((ago % 4) + (ago % 3)), JSON.stringify([701, 702, 703].map((network) => [network, 4, 5 + (ago % 4), 3, 4 + (ago % 3)])));
+		usual.run(
+			top,
+			hour - ago,
+			27 + 3 * ((ago % 4) + (ago % 3)),
+			JSON.stringify([701, 702, 703].map((network) => [network, 4, 5 + (ago % 4), 3, 4 + (ago % 3)])),
+		);
 	await visits(decide, db, 100, hour * 3600 + 60, async (answer) => {
 		const { token } = answer.placements[0];
 		if (token) await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, hour * 3600 + 65, false, 16509);

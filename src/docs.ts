@@ -38,6 +38,7 @@ const NAMES: Record<string, string> = {
 	consent: "Consent",
 	privacy: "Privacy",
 	costs: "Costs and limits",
+	scaling: "How Flight scales",
 	backup: "Backups",
 	updating: "Updating",
 	never: "What can never happen",

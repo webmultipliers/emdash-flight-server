@@ -1,7 +1,7 @@
 /**
  * How often the public addresses ask the database, at their worst: every
- * question a stranger can send has an end, however it is made. The free plan
- * stops a request at 50.
+ * question a stranger can send has an end, however it is made. None needs 50:
+ * the ads wait for the same database.
  */
 
 import "./platform.ts";

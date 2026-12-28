@@ -9,7 +9,8 @@ It is always a picture with a link, because that is the only thing an email stil
 1. In the admin, open **Inventory**, **Emails** and add your email. Choose the website it is [sold with](#with-your-website-or-on-its-own), or nothing.
 2. On its screen, add a placement: that is a place for an ad in it. Give it the one size of picture it takes, such as 600 × 200. An email can have several.
 3. Add the ad, called a creative, of the kind **Banner**, with a picture of that size or twice as large, and [book it](admin.md#book-an-ad-yourself) into this placement like into any other. Only banners show in an email. The kind called **Image ad** has words beside its picture, and doesn't. Keep the file under about 200 KB.
-4. On the email's screen, open **Setup**. It has the tag of each placement for your service. Paste it where the ad should be, and send yourself a test.
+4. On the email's screen, open **Setup** and choose the service you send with. Paste the tag of each placement where its ad should be.
+5. Send yourself a test, open it with its pictures on, and press **Check again** under **Setup**. It says when each picture was first loaded, and whether your service filled in the codes.
 
 The tag is a link around a picture:
 
@@ -21,6 +22,12 @@ The tag is a link around a picture:
 ```
 
 `EMAIL` and `READER` are where your service writes a code for the email and one for the subscriber, each time it sends. With them, a reader who clicks arrives at the ad they saw, and readers are split between your sponsors by the share each was sold.
+
+## Look before you send
+
+**Testing**, **Ads** has a tab **Email**. Choose a placement, and it shows what an email opened now would: each picture, the part of your readers who get it, and where a click on it goes. Below that is every booking there, with the reason it shows or stays out. Nothing is counted, and no email has to be sent for it.
+
+If **Setup** says **Check its code**, the ad shows, but the code for the email or the reader came as your service's blank or not at all. [Without the codes](#without-the-codes) has what that does. Some services fill them in only when they really send, so send the test to a list with only you on it.
 
 ## With your website or on its own
 

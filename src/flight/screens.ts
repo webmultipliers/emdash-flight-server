@@ -32,7 +32,9 @@ import type { Earned } from "./earned.ts";
 import type { Sharing } from "./shares.ts";
 import type { Code } from "./html.ts";
 import type { Importing } from "./import.ts";
-import type { Tested } from "./inspect.ts";
+import { channelOf } from "./channels.ts";
+import type { Arrived } from "./mail.ts";
+import type { Mailed, Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Figure } from "./figures.ts";
 import type { Showcase, Shown } from "./showcase.ts";
@@ -122,6 +124,10 @@ export interface Details {
 	audit?: { all: Audited[]; more: boolean };
 	/** On the screen that tests a request. Null when there is no placement to test. */
 	tested?: Tested | null;
+	/** On the same screen: who gets which picture in an email. Null when no email has a placement. */
+	mailed?: Mailed | null;
+	/** On the screen of an email or of a placement in one: whether its picture was loaded. */
+	arrived?: Arrived[];
 	/** On the screen that tries a change. Null when there is no placement to try one in. */
 	trial?: Trial | null;
 	/** On the Requests and Emails screens, and on an administrator’s Overview: whether emails can be sent, and why the latest to the administrators wasn't. */
@@ -257,7 +263,10 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (id === "many") return isChangeable(view) ? changing(view, all, given, details.many ?? {}) : [];
 	if (view === "activity") return activity(details.activity ?? NONE, all, details.limited ?? false);
 	if (view === "deals") return dealing(all, today, details.proposals);
-	if (view === "test") return testing(all, stood, details.tested);
+	if (view === "test") {
+		const on = all.placements.find((one) => one.id === Number(given.placement));
+		return testing(all, stood, details.tested, details.mailed, on && channelOf(on));
+	}
 	if (view === "trial") return trying(all, details.trial, today.any);
 	if (view === "backup") return backups(all, server, details.imports, details.size);
 	if (view === "version") return version({ news: details.news, ran: details.ran });

@@ -292,16 +292,26 @@ test("the admin takes an email from its first field to its code, on a server wit
 	assert.match(await open("placements", Number(placed.at?.id)), /\/v1\/e\/weekly-digest\/top\/img/);
 	const screen = await open("emails", id);
 	for (const tab of ["Placements", "Setup", "Results", "For sponsors", "Settings"]) assert.match(screen, new RegExp(`"label":"${tab}"`));
+	assert.match(screen, /Not loaded yet/);
 	assert.match(await open("overview"), /Get the code/);
+	// Without a website, Test ads is about the email alone, whichever placement it is asked for.
+	for (const given of [{}, { placement: String(placed.at?.id) }]) {
+		const test = await open("test", undefined, given);
+		assert.match(test, /No reader gets an ad/);
+		assert.doesNotMatch(test, /Add a placement first|"type":"tab"/);
+	}
 });
 
 test("an email that is sold with a website has no tab for sponsors, and both kinds of placement can be added", async () => {
 	const world = await admin();
 	const email = await emailOf(world.db, world.site);
-	await booked(world, email);
+	const { placement } = await booked(world, email);
 	const screen = await world.open("emails", email);
 	assert.doesNotMatch(screen, /"label":"For sponsors"/);
 	assert.match(screen, /Shop/);
+	const both = await world.open("test", undefined, { placement: String(placement) });
+	assert.match(both, /"default_tab":1/, "pressing Test its ads on an email's placement opens the test for emails");
+	assert.doesNotMatch(await world.open("test"), /"default_tab"/);
 	const list = await world.open("placements");
 	assert.match(list, /Add one on a website/);
 	assert.match(list, /Add one in an email/);

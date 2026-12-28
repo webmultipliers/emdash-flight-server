@@ -121,6 +121,7 @@ test("rows sort by what they mean, with the empty ones last", () => {
 	);
 	assert.deepEqual([partOf("42% of its days"), partOf("130% of its goal"), partOf("No end")], [42, 100, null]);
 	assert.deepEqual(["Live", "Overdue", "Ended"].map(toneOf), ["success", "error", "secondary"]);
+	assert.deepEqual(["Works", "Check its code", "Not loaded yet", "Shows to 50% of readers"].map(toneOf), ["success", "warning", "secondary", "success"]);
 });
 
 test("a change to a list goes to its first page and keeps the rest", () => {

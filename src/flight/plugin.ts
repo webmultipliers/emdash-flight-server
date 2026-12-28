@@ -34,7 +34,9 @@ import { followed, forgetLink } from "./follow.ts";
 import { trustLinks } from "./look.ts";
 import { correspond, sendLetter, skipLetter } from "./letters.ts";
 import { wornOf } from "./worn.ts";
-import { inspect } from "./inspect.ts";
+import { arrived } from "./mail.ts";
+import { isEmail } from "./positions.ts";
+import { inspect, inspectMail } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
 import { coded, codeOf } from "./html.ts";
 import { linksIn } from "./inside.ts";
@@ -784,6 +786,10 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	return { now };
 }
 
+/** What was asked of the test for websites, which a placement in an email has no part in. */
+const onPage = (given: Record<string, string>, all: Records): Record<string, string> =>
+	all.placements.some((one) => one.id === Number(given.placement) && isEmail(one.position)) ? { ...given, placement: "" } : given;
+
 /** What the guide on the Overview says about a website: what its pages asked for, and what one of them holds. */
 async function look(db: D1Database, all: Records, page: string | undefined, server: string): Promise<Guide | undefined> {
 	const site = guided(all);
@@ -1117,7 +1123,14 @@ export function createPlugin() {
 							view === "overview" && who.id
 								? waitingFor(db, who.id, sites).then(async (notes) => ({ notes, names: notes.length > 0 ? await namedIn(db, notes, now, sites) : all }))
 								: undefined,
-						tested: view === "test" ? inspect(db, all, place.given ?? {}, now) : undefined,
+						tested: view === "test" ? inspect(db, all, onPage(place.given ?? {}, all), now) : undefined,
+						mailed: view === "test" ? inspectMail(db, all, place.given ?? {}, now) : undefined,
+						arrived:
+							one?.view === "emails"
+								? arrived(db, { email: one.id }, now)
+								: one?.view === "placements" && all.placements.some((each) => each.id === one.id && isEmail(each.position))
+									? arrived(db, { placement: one.id }, now)
+									: undefined,
 						trial: view === "trial" ? trial(db, all, place.given ?? {}, now) : undefined,
 						emails:
 							view === "requests" || view === "letters" || overview ? alertError(db).then((error) => ({ on: ctx.email !== undefined, error })) : undefined,

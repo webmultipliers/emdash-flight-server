@@ -133,6 +133,7 @@ export function Blocks({ blocks, send, beside }: { blocks: Block[]; send: Send /
 					key={block.type === "table" ? `table-${at}` : (block.block_id ?? at)}
 					data-block={block.type}
 					data-heading={block.block_id?.startsWith("heading-") || undefined}
+					data-mail={block.block_id?.startsWith("mail-") || undefined}
 				>
 					<Part block={block} send={send} />
 				</div>

@@ -16,6 +16,14 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.109.0
+
+**Setting up an email takes three steps, and the server says when it works.**
+
+- **Setup** on an email's screen, under **Inventory**, **Emails**, goes from a place for the ad to its code to a test you send yourself. Choose the service you send with, and only its code is there, for every placement at once. A placement's own screen has the same.
+- **It tells when the picture was first loaded**, for each placement, so you know that the code is in your email. When the code for the email or for the reader wasn't filled in, it says which, and what that means for your readers.
+- **Testing**, **Ads** has a tab for email. It shows each picture your readers get now, the part of them who get it, where a click on it really goes, and why your other bookings stay out. Nothing is counted.
+
 ## 0.108.0
 
 **One package can be on your website and in your emails.** A sponsor asks for it once, for one price, and gets one booking and one invoice.

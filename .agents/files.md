@@ -85,6 +85,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/labels.ts`        | Tags and the operator's own fields, on sponsors, orders and creatives. Pure                      |
 | `src/flight/many.ts`          | One change to several records: what each would be, or why it can't, and writing them all in a few statements |
 | `src/flight/screens/find.ts`  | What the search of the whole admin finds and offers, in words. `search()` in `load.ts` finds it. Pure |
+| `src/flight/screens/mailing.ts` | The three steps that set up an email, whether its picture was loaded, and the test of who gets which picture there |
 | `src/flight/staff.ts`         | Who isn't an administrator: the jobs, what each sees and changes, and refusing the rest          |
 | `src/flight/notes.ts`         | Notes on a record for whoever works here: who can write, read, finish and delete one, and telling the colleague one is for |
 | `src/flight/activity.ts`      | What everyone changed, from the change log, for whoever looks                                    |

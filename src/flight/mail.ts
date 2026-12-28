@@ -30,13 +30,14 @@
 import { failed, isLost } from "./failed.ts";
 import { campaignOf, tagged } from "./utm.ts";
 import { served } from "./creative.ts";
+import { ON_EMAIL } from "./channels.ts";
 import { type Mailable, mailable } from "./decide.ts";
 import { type Part, partsOf, settle, spentBy, stepsOf } from "./engine.ts";
 import { traced } from "./goals.ts";
 import { lastingKey } from "./key.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./limits.ts";
-import { parts } from "./pages.ts";
-import { leftToday, weekHourIn } from "./time.ts";
+import { parts, type Visit } from "./pages.ts";
+import { dayIn, leftToday, weekHourIn } from "./time.ts";
 import { type Running, together } from "./together.ts";
 import { sign } from "./tokens.ts";
 
@@ -136,6 +137,8 @@ export interface Sender {
 }
 
 type Work = (work: Promise<unknown>) => void;
+/** An ad in a flight. */
+type AnAd = Pick<Part, "flight" | "creative">;
 
 interface State extends Mailable {
 	/** How the traffic is split at this moment. */
@@ -165,6 +168,14 @@ const runningOf = <Value>(of: object): Running<Value> => {
 	return its as Running<Value>;
 };
 
+/** What is known of whoever opens an email: the hour, and the size there is room for. */
+export const visitOf = ({ site, placement }: Mailable, now: number): Visit => ({
+	keys: [],
+	device: "",
+	sizes: parts(placement.sizes),
+	hour: weekHourIn(now, site.time_zone),
+});
+
 /** A placement as a started Worker read it a few seconds ago at most. */
 async function stateOf(db: D1Database, { site, placement }: Asked, now: number): Promise<State | null> {
 	const kept = states.get(db) ?? new Map<string, Kept<State | null>>();
@@ -176,10 +187,9 @@ async function stateOf(db: D1Database, { site, placement }: Asked, now: number):
 		const found = await mailable(db, site, placement, now, unwritten(db));
 		const make = (found: Mailable): State => {
 			const sizes = parts(found.placement.sizes);
-			const visit = { keys: [], device: "", sizes, hour: weekHourIn(now, found.site.time_zone) };
 			return {
 				...found,
-				now: partsOf(found.flights, found.today, visit, stepsOf(found.placement)).map(rounded),
+				now: partsOf(found.flights, found.today, visitOf(found, now), stepsOf(found.placement)).map(rounded),
 				loaded: new Map(),
 				width: Number(sizes[0]?.split("x")[0]) || USUAL_WIDTH,
 			};
@@ -217,8 +227,7 @@ function keepFirst<Value>(kept: Map<string, Kept<Value>>, which: string, one: Ke
 const rounded = (one: Part): Part => ({ ...one, part: Math.round(one.part * 1e6) / 1e6 });
 const written = (split: Part[]): string => JSON.stringify(split.map((one) => [one.flight, one.creative, one.part]));
 const readSplit = (text: string): Part[] => (JSON.parse(text) as number[][]).map(([flight, creative, part]) => ({ flight, creative, part }));
-const same = (one: Pick<Part, "flight" | "creative"> | null, other: Pick<Part, "flight" | "creative"> | null): boolean =>
-	one?.flight === other?.flight && one?.creative === other?.creative;
+const same = (one: AnAd | null, other: AnAd | null): boolean => one?.flight === other?.flight && one?.creative === other?.creative;
 
 /** An email that was opened before: how its readers were split then, and whether any of them has a mark. */
 interface Sent {
@@ -310,7 +319,7 @@ interface Waiting extends Batch {
 interface Batch {
 	ads: Map<string, { day: string; site: number; placement: number; flight: number; creative: number } & Counts>;
 	asked: Map<string, { day: string; placement: number; requests: number; filled: number }>;
-	marks: Map<string, { email: number; mark: string; ad: Pick<Part, "flight" | "creative"> | null }>;
+	marks: Map<string, { email: number; mark: string; ad: AnAd | null }>;
 	moved: Set<number>;
 }
 const nothingYet = (): Batch => ({ ads: new Map(), asked: new Map(), marks: new Map(), moved: new Set() });
@@ -491,7 +500,7 @@ function writing(db: D1Database, its: Batch): D1PreparedStatement[] {
 const counts = (): Counts => ({ loads: 0, ahead: 0, unnamed: 0, hosted: 0, clicks: 0, automatic: 0 });
 
 /** Count something an ad did, or that a placement was asked and had nothing. */
-function tally(its: Waiting, state: State, ad: Pick<Part, "flight" | "creative"> | null, what: Partial<Counts>, asked: boolean): void {
+function tally(its: Waiting, state: State, ad: AnAd | null, what: Partial<Counts>, asked: boolean): void {
 	const { today: day, placement, site } = state;
 	if (asked) {
 		const key = `${day} ${placement.id}`;
@@ -506,7 +515,7 @@ function tally(its: Waiting, state: State, ad: Pick<Part, "flight" | "creative">
 }
 
 /** Remember which ad a reader saw last, or that it is the first split's again. The newest wins. */
-function mark(its: Waiting, sent: Sent, reader: string, ad: Pick<Part, "flight" | "creative"> | null): void {
+function mark(its: Waiting, sent: Sent, reader: string, ad: AnAd | null): void {
 	const key = `${sent.id} ${reader}`;
 	its.marks.delete(key);
 	if (its.marks.size >= MOST_WAITING) its.marks.delete(its.marks.keys().next().value as string);
@@ -548,7 +557,7 @@ async function pictureOf(bucket: R2Bucket, key: string): Promise<{ bytes: ArrayB
 }
 
 /** The flight and the ad of it that a part names, as the placement has them now. */
-function adOf(state: State, part: Pick<Part, "flight" | "creative">) {
+function adOf(state: Mailable, part: AnAd) {
 	const flight = state.flights.find((one) => one.id === part.flight);
 	const ad = flight?.ads.find((one) => one.creative === part.creative);
 	return flight && ad ? { flight, ad } : null;
@@ -610,6 +619,20 @@ export async function picture(db: D1Database, bucket: R2Bucket, asked: Asked, no
 	}
 }
 
+/** A click's address, with what tells the sponsor and the site where it came from. */
+function tag({ site, placement }: Mailable, url: string, tags: number, about: { id: number; campaign: string }, tier: string, part: AnAd): string {
+	const to = tagged(url, tags ? site.utm : "", { site: site.key, placement: placement.key, order: campaignOf(about) });
+	return tier === "house" ? traced(to, site, part.flight, part.creative) : to;
+}
+
+/** Where a click on an ad that can show now goes, or null when something is wrong with it. */
+export function leadsTo(found: Mailable, part: AnAd, now: number): string | null {
+	const its = adOf(found, part);
+	if (!its || its.flight.problems.length + its.ad.problems.length > 0) return null;
+	const { url } = served(its.ad.row, its.ad.size, { day: found.today, left: leftToday(now, found.site.time_zone) });
+	return url ? tag(found, url, its.ad.row.tags, { id: its.flight.order, campaign: its.flight.campaign }, its.flight.tier, part) : null;
+}
+
 /** An ad that is over but was never taken away: its link still leads where it led. */
 const OVER = `SELECT c.url, c.tags, o.id AS "order", o.campaign, f.tier FROM flights f
 	JOIN orders o ON o.id = f.order_id AND o.status = 'authorized'
@@ -638,16 +661,7 @@ async function target(db: D1Database, found: NonNullable<Awaited<ReturnType<type
 			: null;
 	// Without a name of their own, a reader has what everyone without one has now.
 	const saw = marked ?? (reader === "" ? ad : first);
-	const tag = (url: string, tags: number, about: { id: number; campaign: string }, tier: string, part: Pick<Part, "flight" | "creative">) => {
-		const to = tagged(url, tags ? site.utm : "", { site: site.key, placement: placement.key, order: campaignOf(about) });
-		return tier === "house" ? traced(to, site, part.flight, part.creative) : to;
-	};
-	const live = (part: Pick<Part, "flight" | "creative">): string | null => {
-		const its = adOf(state, part);
-		if (!its || its.flight.problems.length + its.ad.problems.length > 0) return null;
-		const { url } = served(its.ad.row, its.ad.size, { day: state.today, left: leftToday(now, site.time_zone) });
-		return url ? tag(url, its.ad.row.tags, { id: its.flight.order, campaign: its.flight.campaign }, its.flight.tier, part) : null;
-	};
+	const live = (part: AnAd) => leadsTo(state, part, now);
 	if (saw) {
 		const to = live(saw);
 		if (to) return { to, ad: saw };
@@ -657,7 +671,7 @@ async function target(db: D1Database, found: NonNullable<Awaited<ReturnType<type
 				.prepare(OVER)
 				.bind(saw.flight, saw.creative, placement.id)
 				.first<{ url: string; tags: number; order: number; campaign: string; tier: string }>();
-			if (over?.url) return { to: tag(over.url, over.tags, { id: over.order, campaign: over.campaign }, over.tier, saw), ad: saw };
+			if (over?.url) return { to: tag(state, over.url, over.tags, { id: over.order, campaign: over.campaign }, over.tier, saw), ad: saw };
 		}
 	}
 	const instead = ad && !same(ad, saw) ? live(ad) : null;
@@ -680,6 +694,36 @@ export async function pressed(db: D1Database, asked: Asked, now: number, sender:
 		status: 302,
 		headers: { Location: to, "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" },
 	});
+}
+
+/** Whether a placement's tag works in a real email: when its picture was first loaded, and whether the codes in it are filled in. */
+export interface Arrived {
+	placement: number;
+	/** The first day its picture was asked for, or empty. */
+	first: string;
+	/** In the last days: loads of an ad, how many of them had no reader's code, and whether one had an email's. */
+	loads: number;
+	unnamed: number;
+	coded: boolean;
+}
+
+/** How many days back the codes are looked at, so that a tag that was put right isn't blamed for what it was. */
+export const ARRIVED_DAYS = 7;
+
+/** What came of the tags of an email's placements, or of one placement's. */
+export async function arrived(db: D1Database, { email, placement }: { email?: number; placement?: number }, now: number): Promise<Arrived[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT p.id AS placement,
+				COALESCE((SELECT MIN(day) FROM requests WHERE placement_id = p.id AND requests > 0), '') AS first,
+				COALESCE((SELECT SUM(loads) FROM email_totals WHERE placement_id = p.id AND day >= ?2), 0) AS loads,
+				COALESCE((SELECT SUM(unnamed) FROM email_totals WHERE placement_id = p.id AND day >= ?2), 0) AS unnamed,
+				EXISTS (SELECT 1 FROM emails WHERE placement_id = p.id AND day >= ?2) AS coded
+			FROM placements p WHERE ${email === undefined ? "p.id" : "p.site_id"} = ?1 AND ${ON_EMAIL("p")} ORDER BY p.id`,
+		)
+		.bind(email ?? placement ?? 0, dayIn(now - ARRIVED_DAYS * 86400, "UTC"))
+		.all<Omit<Arrived, "coded"> & { coded: number }>();
+	return results.map((one) => ({ ...one, coded: one.coded === 1 }));
 }
 
 /** Delete readers' marks once their email was first opened long ago, and then the email's own row. */

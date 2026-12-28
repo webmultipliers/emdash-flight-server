@@ -4,16 +4,20 @@ import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { type Reason, THANKS } from "../engine.ts";
 import { saySteps, STEP_COUNTS, STEP_NAMES } from "../fills.ts";
-import type { Shut, Tested } from "../inspect.ts";
+import { CHANNELS, type ChannelKey } from "../channels.ts";
+import type { Mailed, Shut, Tested } from "../inspect.ts";
 import { DEVICES, parts, SOURCES } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Placement, Records } from "../store.ts";
+import { isEmail } from "../positions.ts";
 import type { Placed } from "./forms.ts";
+import { testingMail } from "./mailing.ts";
 import { go, heading as part, named, open, opens, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
 export const WHY: Record<Reason | Shut, string> = {
 	"site-off": "Its site is turned off, so every page is refused",
+	"email-off": "Its email is turned off",
 	"placement-off": "Its placement is turned off",
 	waits: "The website asks for no ad until the reader says yes",
 	in: "Can show",
@@ -95,11 +99,21 @@ function unsold(tested: Tested, all: Records): Block {
 }
 
 /** Ask as a page would, and see what each flight answered. */
-export function testing(all: Records, stood: Stood[], tested: Tested | null | undefined): Block[] {
-	const heading: Block = { type: "header", text: "Test ads" };
+export function testing(all: Records, stood: Stood[], tested: Tested | null | undefined, mailed?: Mailed | null, first?: ChannelKey): Block[] {
+	const title: Block = { type: "header", text: "Test ads" };
+	if (!mailed) return [title, ...testingWeb(all, stood, tested)];
+	const emails = testingMail(all, stood, mailed);
+	if (!tested) return [title, ...emails];
+	const panels = [
+		{ label: CHANNELS.web.name, blocks: testingWeb(all, stood, tested) },
+		{ label: CHANNELS.email.name, blocks: emails },
+	];
+	return [title, { type: "tab", block_id: "tests", panels, ...(first === "email" && { default_tab: 1 }) } as Block];
+}
+
+function testingWeb(all: Records, stood: Stood[], tested: Tested | null | undefined): Block[] {
 	if (!tested)
 		return [
-			heading,
 			{
 				type: "section",
 				text: "Add a placement first.",
@@ -121,7 +135,6 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 	const whole = all.orders.some((one) => one.whole === 1);
 	const rivals = all.sponsors.filter((one) => whole || one.categories !== "");
 	return [
-		heading,
 		{ type: "context", text: "Ask for an ad as a page would, and see why each flight wins or loses. Nothing is counted." },
 		{
 			type: "form",
@@ -131,7 +144,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 					type: "select",
 					action_id: "placement",
 					label: "Placement",
-					options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })),
+					options: all.placements.filter((one) => !isEmail(one.position)).map((one) => ({ value: String(one.id), label: name.placement(one) })),
 					initial_value: String(tested.placement),
 				},
 				text("page", "Page, by its address", tested.page, "/blog/a-post"),

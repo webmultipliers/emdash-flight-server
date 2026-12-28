@@ -16,6 +16,18 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.111.0
+
+**AI apps and the API know emails as you do: as a channel of their own beside your websites.** Switch **Agent access** off and on once under **Plugins** after this update, because tools changed. A key for the API needs nothing.
+
+- **An email is a kind of record**, `emails`, that can be listed, read, found and, by an AI app, added and changed. The overview names websites and emails apart, and each placement's channel.
+- **`test_request` tests an email**: what part of its readers gets each ad now, who gets nothing, and where a click leads.
+- **`website_code` and `get` say whether an email works**: the tag for each service, when each picture was first loaded, and which code wasn't filled in.
+- **`book` takes an ad for each channel** in one booking, where a package is on websites and in emails. A package's `email_price` can be read and changed too.
+- An email asked for with the kind `sites` is sent to `emails`.
+
+The guides and the website now say "email" where they mean any email you send.
+
 ## 0.110.0
 
 **One email follows the rules one page does.** Until now each placement of an email chose its ad alone, so two competitors could end up in one email.

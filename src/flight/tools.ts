@@ -13,12 +13,13 @@ import { z } from "zod";
 import { FOREVER, held, shares, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
 import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, sayVerdict } from "./audit.ts";
+import { channelOf } from "./channels.ts";
 import { CLICKS_NOTE } from "./clicks.ts";
 import { LIMITS } from "./creative.ts";
 import { answerAmendment, readPrice, sayAmendment, sayPrice, waitingOn } from "./amend.ts";
 import { answerChange, answersOn } from "./approvals.ts";
 import { deals } from "./deals.ts";
-import { inspect } from "./inspect.ts";
+import { inspect, inspectMail } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
 import { earned, MONTHS } from "./earned.ts";
 import { billable, billedSoFar, invoiceAddress, invoicesOf, setInvoice, writeInvoice, writeNote } from "./invoices.ts";
@@ -39,7 +40,7 @@ import { type AdDid, adsDid, csv, fromHosts, leftOut, MAIL_NOTE, money, inView, 
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, packageOpenings, pagesOf } from "./requests.ts";
 import { POSTS } from "./pricing.ts";
 import { isWide, sayWide } from "./reach.ts";
-import { onSites } from "./sites.ts";
+import { onSites, websOf } from "./sites.ts";
 import { onPage, type Want, wantOf } from "./load.ts";
 import {
 	type Values,
@@ -52,6 +53,7 @@ import {
 	type Creative,
 	history,
 	Problem,
+	type Records,
 	remove,
 	save,
 	setPaused,
@@ -87,6 +89,7 @@ import {
 	latelyOf,
 	suggestedFor,
 	saved,
+	some,
 	type Tool,
 	tool,
 	kind,
@@ -100,10 +103,31 @@ import { money as prices } from "./tools/money.ts";
 import { office } from "./tools/office.ts";
 import { selling } from "./tools/selling.ts";
 
+/** What the reasons of a test mean. */
+const REASONS =
+	"in: it can show, by its chance. page, words, except, device, country, place, language, source, data, hours, size: its rules. alone: another sponsor is on the page or in the email, and one of the two has all of it. rival: a competitor's ad is there. consent: it has another company's code, and the reader didn't let that company in. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so what fills the rest waits. step: a step before it in the placement's order has it. unused: the placement doesn't show this when nothing is sold. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.";
+
+/** Who gets which picture in an email that is opened now. */
+async function mailTest(db: D1Database, all: Records, placement: number, now: number) {
+	const tested = await inspectMail(db, all, { placement }, now);
+	const part = (one: number) => `${Math.round(one * 1000) / 10}%`;
+	return {
+		channel: "email",
+		shows_nothing_because: tested?.shut,
+		readers_who_get_nothing: part(tested?.nothing ?? 1),
+		flights: tested?.flights.map(({ id, chance, reason, aside, state, ads }) => ({
+			...{ readers: part(chance), reason, state: state || undefined },
+			...(aside && { note: "Readers who got a competitor's ad in another placement of this email, or one that has the whole email, don't get this one." }),
+			ads: ads.map((one) => ({ creative_id: one.creative, readers: part(one.part), click_opens: one.to })),
+			flight: told("flights", id, all, now),
+		})),
+	};
+}
+
 const RECORDS: Record<string, Tool> = {
 	overview: tool({
 		description:
-			"What the ad server is doing now: its sites and placements, the flights that are live, and the ones that should run but don't, with the reason. Start here.",
+			"What the ad server is doing now: its websites, its emails, the placements of each, the flights that are live, and the ones that should run but don't, with the reason. Start here.",
 		input: z.object({}),
 		destructive: false,
 		async run(desk) {
@@ -114,10 +138,12 @@ const RECORDS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				today: today.any,
-				sites: all.sites.map(({ id, name, domains, enabled }) => ({ id, name, domains, enabled })),
+				sites: websOf(all.sites).map(({ id, name, domains, enabled }) => ({ id, name, domains, enabled })),
+				emails: some(all.emails.map(({ id, name, sold_with, enabled }) => ({ id, name, sold_with, enabled }))),
 				placements: all.placements.map((one) => ({
 					id: one.id,
 					site_id: one.site_id,
+					channel: channelOf(one),
 					name: one.name,
 					formats: one.formats,
 					sizes: one.sizes,
@@ -142,7 +168,7 @@ const RECORDS: Record<string, Tool> = {
 			search: z.string().default("").describe("Words in its name, its sponsor's name or its link, or its ID"),
 			tag: z.string().default("").describe("Only what has this tag: sponsors, creatives and orders, and flights and mentions by their order's"),
 			archived: z.boolean().default(false).describe("The archived ones instead, for sponsors, creatives and orders"),
-			site_id: id.optional().describe("Only what has to do with this site"),
+			site_id: id.optional().describe("Only what has to do with this site, or this email"),
 			show: z.string().default("").describe("One of the views in the answer, such as live, coming, owed or attention"),
 			sort: z.string().default("").describe("One of the sorts in the answer, with a minus before it for the most first, such as -served"),
 			only: z.array(z.string()).default([]).describe("Just these fields of each, such as name, starts and ends. A long list is much shorter then"),
@@ -176,7 +202,7 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks, what a sponsor said about a creative, the talk about it and what could be better in it, or what a placement did in the last 30 days and what to paste for it. For an order also what its ad still needs, whether each booking got what it was sold day by day, its insertion order, proposals, payments and public results. For a sponsor their requests and the pictures they keep, and for a site its script and addresses.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks, what a sponsor said about a creative, the talk about it and what could be better in it, or what a placement did in the last 30 days and what to paste for it. For an order also what its ad still needs, whether each booking got what it was sold day by day, its insertion order, proposals, payments and public results. For a sponsor their requests and the pictures they keep, for a site its script and addresses, and for an email what to paste and whether its pictures were loaded.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run(desk, { kind: table, id: which }) {
@@ -237,7 +263,7 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	test_request: tool({
 		description:
-			"Ask for an ad as a page would, and see why each flight in the placement wins or loses. Use it for “why isn't this showing?”. Nothing is counted.",
+			"Ask for an ad as a page would, and see why each flight in the placement wins or loses. Use it for “why isn't this showing?”. Nothing is counted. For a placement of an email it says what part of the readers gets each ad now, and where a click leads. An email has no page, so the other fields are for websites only.",
 		input: z.object({
 			placement_id: id,
 			page: z.string().default("/").describe("The page's address, such as /blog/a-post"),
@@ -269,12 +295,13 @@ const RECORDS: Record<string, Tool> = {
 		async run(desk, { placement_id: placement, ...asked }) {
 			const { db, now } = desk;
 			const all = await load(desk, { now, current: true, ids: { sponsors: [asked.beside] } });
-			if (!all.placements.some((one) => one.id === placement)) throw new Problem(`There is no placement ${placement}.`);
+			const spot = all.placements.find((one) => one.id === placement);
+			if (!spot) throw new Problem(`There is no placement ${placement}.`);
+			if (channelOf(spot) === "email") return { note: UNTRUSTED, reasons: REASONS, ...(await mailTest(db, all, placement, now)) };
 			const tested = await inspect(db, all, { ...asked, placement }, now);
 			return {
 				note: UNTRUSTED,
-				reasons:
-					"in: it can show, by its chance. page, words, except, device, country, place, language, source, data, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. consent: it has another company's code, and the reader didn't let that company in. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so what fills the rest waits. step: a step before it in the placement's order has it. unused: the placement doesn't show this when nothing is sold. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+				reasons: REASONS,
 				sent: tested?.sent,
 				when_nothing_is_sold: tested && { steps: tested.steps, thank_you: tested.steps.includes("thanks") ? tested.thanks : undefined },
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
@@ -322,7 +349,7 @@ const RECORDS: Record<string, Tool> = {
 	inventory: tool({
 		description:
 			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month. With days, up to a year ahead, those days instead, and who has them.",
-		input: z.object({ from: day.optional(), to: day.optional(), site_id: id.optional() }),
+		input: z.object({ from: day.optional(), to: day.optional(), site_id: id.optional().describe("Only this site, or this email") }),
 		destructive: false,
 		async run(desk, { from, to, site_id: only }) {
 			const { now } = desk;
@@ -371,7 +398,7 @@ const RECORDS: Record<string, Tool> = {
 			sponsor_id: id.optional(),
 			from: day.optional(),
 			to: day.optional(),
-			site_id: id.optional().describe("Only this site"),
+			site_id: id.optional().describe("Only this site, or this email"),
 			order_id: id.optional().describe("Only the rows and total of this order. So with the two below: what else is in the answer isn't narrowed by them"),
 			placement_id: id.optional(),
 			creative_id: id.optional(),
@@ -469,6 +496,9 @@ const RECORDS: Record<string, Tool> = {
 		input: z.object({
 			booking: z.string().min(1).max(100).describe("A name for this booking, such as northwind-march-2027"),
 			creative_id: id.optional(),
+			email_creative_id: id
+				.optional()
+				.describe("For placements on websites and in emails at once: the same sponsor's banner for those in emails, where creative_id is for the websites"),
 			turns: z.number().int().min(1).max(MOST_TURNS).default(1).describe("How often that creative shows against the ones in more"),
 			more: z.string().default("").describe("Other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1"),
 			sponsor: z.string().optional().describe("For a new ad: the sponsor's name. One there already is used again"),
@@ -479,7 +509,9 @@ const RECORDS: Record<string, Tool> = {
 			url: z.string().optional().describe("For a new ad: its link"),
 			img: z.string().optional().describe("For a new image ad or banner: a picture's key, from images"),
 			alt: z.string().optional().describe("What that picture shows"),
-			placements: z.array(id).default([]).describe("They can be on several sites"),
+			email_img: z.string().optional().describe("For a new ad on websites and in emails at once: the picture's key for its banner in the emails"),
+			email_alt: z.string().optional().describe("What that picture shows"),
+			placements: z.array(id).default([]).describe("They can be on several sites, and in emails too. An email takes banners only"),
 			network: z
 				.boolean()
 				.default(false)
@@ -507,7 +539,7 @@ const RECORDS: Record<string, Tool> = {
 			currency: z.string().optional(),
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 			voice: z.number().int().min(0).max(100).default(0).describe("The part of the available traffic that was sold, in percent. 0 splits what is left"),
-			whole: z.boolean().default(false).describe("Whether it has the whole page: no other sponsor shows beside it. Give every placement those pages have"),
+			whole: z.boolean().default(false).describe("Whether it has the whole page or email: no other sponsor shows beside it. Give every placement those have"),
 			share: z.number().int().min(1).max(100).default(1).describe("Its weight against the others that split what is left"),
 			goal: z.number().int().min(0).default(0).describe("Times each flight is to be served"),
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages, such as /blog/*"),
@@ -531,6 +563,10 @@ const RECORDS: Record<string, Tool> = {
 			const { db, library, bucket, actor, now } = desk;
 			if ((sent.creative_id === undefined) === (sponsor === undefined))
 				throw new Problem("Give either a creative’s ID or a sponsor and the words of a new ad.");
+			if (sent.email_creative_id !== undefined && sent.creative_id === undefined) throw new Problem("With a new ad, give email_img, not email_creative_id.");
+			if (sent.email_img && sent.creative_id !== undefined) throw new Problem("With a creative there already, give email_creative_id, not email_img.");
+			const { img: cut, img_width, img_height }: Values = sent.email_img ? await sized(library, bucket, { img: sent.email_img }) : {};
+			if (cut && !img_width) throw new Problem("The picture for the emails isn’t in the media library. images lists what is.");
 			const from = sold === undefined ? undefined : await soldAs(desk, sold, sent.starts, page);
 			const values: Values = { ...sent, ...from?.values, name: sent.name ?? from?.values.name, amount: sent.amount ?? from?.values.amount };
 			if (post && !(await load(desk, { now })).sites.some((one) => one.id === post.site_id)) throw new Problem(`There is no site ${post.site_id}.`);
@@ -541,6 +577,7 @@ const RECORDS: Record<string, Tool> = {
 				}),
 				// Its parts add up to its own price, so not to another one.
 				...(from && { site: from.site }),
+				...(cut ? { mail: { alt: sent.email_alt ?? "", cuts: [{ img: String(cut), img_width: Number(img_width), img_height: Number(img_height) }] } } : {}),
 				...(from?.prices && !post && sent.amount === undefined && { prices: from.prices }),
 			};
 			const { id: order, again } = await book(

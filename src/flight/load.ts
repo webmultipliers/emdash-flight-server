@@ -683,7 +683,7 @@ export const naming = (values: Record<string, unknown>): Ids => {
 	return {
 		sponsors: id("sponsor_id"),
 		orders: id("order_id"),
-		creatives: [...id("creative_id"), ...(readMore(String(values.more ?? "")) ?? []).map((one) => one.creative)],
+		creatives: [...id("creative_id"), ...id("email_creative_id"), ...(readMore(String(values.more ?? "")) ?? []).map((one) => one.creative)],
 	};
 };
 

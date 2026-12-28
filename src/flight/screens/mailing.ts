@@ -4,7 +4,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Mailed, Shut } from "../inspect.ts";
 import type { Reason } from "../engine.ts";
-import { type Arrived, NOT_YET, SERVICES, tagOf } from "../mail.ts";
+import { type Arrived, NOT_YET, SERVICES, tagOf, uncoded } from "../mail.ts";
 import { percent } from "../report.ts";
 import { homeOf, type Site, sellerOf } from "../sites.ts";
 import type { Placement, Records } from "../store.ts";
@@ -16,18 +16,6 @@ import { go, heading, named, open, opens, sells, type Stood, table } from "./sha
 export const IN_EMAIL = "In your email";
 /** The same for all of an email's placements, on its own screen. */
 export const SETUP = "Setup";
-
-/** What is wrong with the codes in a tag that is loaded already. */
-function uncoded({ loads, unnamed, coded }: Arrived): string {
-	if (loads === 0) return "";
-	const reader = unnamed === loads;
-	if (!reader && coded) return "";
-	const which = reader && !coded ? "The codes for the email and the reader aren’t" : reader ? "The reader’s code isn’t" : "The email’s code isn’t";
-	const so = reader
-		? "every reader of an email gets the same ad"
-		: "nothing is remembered of an email, and a click after a booking changed can open another ad than the reader saw";
-	return `${which} filled in, so ${so}. Paste the code for the service you send with. Some services fill it in only when they really send, so send the test to a list with only you on it.`;
-}
 
 /** The code for each placement, one tab for each service. */
 function codes(its: Placement[], email: Site, all: Records, server: string): Block {

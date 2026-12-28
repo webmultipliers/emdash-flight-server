@@ -76,7 +76,7 @@ export const money: Record<string, Tool> = {
 			do: z.enum(["look", "add", "change", "remove"]),
 			order_id: id,
 			number_id: id.optional().describe("For change and remove"),
-			name: z.string().default("").describe("What it is, such as Newsletter opens"),
+			name: z.string().default("").describe("What it is, such as Opens of the email"),
 			number: z.string().default("").describe("In digits, such as 1200"),
 			starts: day.optional().describe("The first day it is for"),
 			ends: day.optional().describe("The last day. Without it, the first"),

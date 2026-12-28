@@ -25,7 +25,7 @@ Only an administrator can.
    ```
 
 3. Sign in when it asks, and approve Flight's tools and the media library.
-4. Ask it: "What is my ad server doing?" It should name your websites.
+4. Ask it: "What is my ad server doing?" It should name your websites and emails.
 
 ### Where to add it in your app
 
@@ -50,6 +50,7 @@ Say it as you would to a colleague. Names are enough.
 | --- | --- |
 | Start the day | "What waits for me? Put the oldest first." |
 | Find out why | "Why isn't the Contoso ad on our recipe pages?" |
+| Check an email | "Does the ad in our weekly email work, and who gets which one?" |
 | See what you can sell | "What is free in May, and what would a quarter of it cost?" |
 | Book | "Book Contoso a quarter of it for the first week of May, as a draft." |
 | Pitch | "Write a proposal for the bakery that called, for two weeks in June." |
@@ -75,7 +76,7 @@ Add your own rules at its end, such as who gets a discount and what your reports
 - **Sell.** Work out what a package costs, on one website or the entire network, book it as a draft, answer requests and the waiting list, write proposals, ask for an order to be accepted, follow prospects, and renew.
 - **Look after ads.** Change them, give an HTML ad its files, check their links, write to a sponsor under an ad, move a booking, and pause one order or a hundred.
 - **Keep the money.** Record payments, split a price into parts, give and use credit, write invoices and credit notes, and make the files for your accounting.
-- **Set up.** Add placements and packages, get the code for your website, make an "Advertise here" ad, keep templates, bring records from another ad server, and connect other tools.
+- **Set up.** Add emails, placements and packages, get the code for your website or an email, make an "Advertise here" ad, keep templates, bring records from another ad server, and connect other tools.
 - **Delete** and archive. A record with counts can't be deleted.
 
 Before a bigger change, it can ask what it would do: saving, deleting and changing many records all have a dry run that writes nothing. When someone changed a record since your AI read it, nothing is saved over them.

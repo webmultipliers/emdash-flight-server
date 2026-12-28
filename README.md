@@ -54,9 +54,10 @@ You paste one script into your website. When a reader comes to a place for an ad
 
 ### Show
 
+- **On your website and in your emails.** Each has its own places, setup and results, and [one package can sell both](docs/email-ads.md) for one price.
 - **On one website or a whole network.** [Sell a package](docs/network.md) for one, for some or for all of them, and run it from one place.
 - **On any website.** You click on your page to choose where an ad goes. There are steps for [WordPress](docs/wordpress.md), [Ghost and EmDash](docs/ghost-and-emdash.md).
-- **[Ten kinds of ad](docs/ads.md)**, from a line of text to coupons, polls and video, and [pictures in your emails](docs/email-ads.md).
+- **[Ten kinds of ad](docs/ads.md)**, from a line of text to coupons, polls and video. An email takes pictures.
 - **Aimed by the page, not the person.** An ad can be for [some pages, topics, places, devices or hours](docs/implementation.md#who-a-flight-can-be-for), and never beside a competitor's.
 - **Never an empty spot.** [What nobody bought](docs/selling.md#when-nobody-bought-a-place) goes to your own ads, affiliate links or “Advertise here”.
 - **Fair to readers.** They can ask why they see an ad, report it or hide its sponsor. An ad with another company's code [waits for their yes](docs/consent.md).
@@ -96,7 +97,7 @@ New here? Start with **[From nothing to a sold ad](docs/start.md)**. The guides 
 | Add the script, with targeting and JavaScript | [For developers](docs/implementation.md) |
 | Use WordPress | [WordPress](docs/wordpress.md) |
 | Use Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
-| Put ads in a newsletter or another email | [Ads in your emails](docs/email-ads.md) |
+| Put ads in the emails you send | [Ads in your emails](docs/email-ads.md) |
 | Ask for ads from an app or a client of your own | [Ads without the script](docs/client.md) |
 | **Look after your readers** | |
 | Show ads only once a reader agrees | [Consent](docs/consent.md) |

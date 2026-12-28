@@ -236,7 +236,7 @@ export const office: Record<string, Tool> = {
 		},
 	}),
 	connections: tool({
-		description: `Other tools this server tells about its records, or that read files of them. look lists them, save adds or changes one, on and off switch it, test sends it a message, and delete ends it. Its key, the address it uses and contact details stay on the Connections screen, where a person gives them out. One that is told (send) covers ${Object.keys(ABOUT).join(", ")}; one that reads (read) covers ${Object.keys(FILES).join(", ")}. What it gets leaves this server, so ask the operator first.`,
+		description: `Other tools this server tells about its records, or that read files of them. look lists them, save adds or changes one, on and off switch it, test sends it a message, and delete ends it. Its key, the address it uses and contact details stay on the Integrations screen, where a person gives them out. One that is told (send) covers ${Object.keys(ABOUT).join(", ")}; one that reads (read) covers ${Object.keys(FILES).join(", ")}. What it gets leaves this server, so ask the operator first.`,
 		input: z.object({
 			do: z.enum(["look", "save", "on", "off", "test", "delete"]),
 			connection_id: id.optional().describe("Leave out with save to add one"),

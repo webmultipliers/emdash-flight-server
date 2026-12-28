@@ -13,7 +13,7 @@ import { failing, sayFailed } from "../failed.ts";
 import { deadIn, notesOn } from "../found.ts";
 import { JOBS, stuck } from "../jobs.ts";
 import { onlyOrder, search } from "../load.ts";
-import { NOT_YET, SERVICES, tagOf } from "../mail.ts";
+import { arrived, NOT_YET, SERVICES, tagOf, uncoded } from "../mail.ts";
 import { needsOf } from "../needs.ts";
 import { tableOf } from "../notes.ts";
 import { fromUnits, priceIn } from "../orders.ts";
@@ -29,7 +29,7 @@ import { calling } from "../screens/activity.ts";
 import { finding } from "../screens/find.ts";
 import { picturesOf } from "../shelf.ts";
 import { showcaseAddress, showcaseOf, shownFor } from "../showcase.ts";
-import { homeOf, onSites, type Site } from "../sites.ts";
+import { homeOf, isAnEmail, onSites, sellerOf, type Site } from "../sites.ts";
 import { scriptTag, slotTag } from "../snippet.ts";
 import { weakSpots } from "../spots.ts";
 import { isWide, sayWide } from "../reach.ts";
@@ -123,17 +123,32 @@ const emailed = async (db: D1Database, of: "order" | "flight" | "placement", whi
 	sayMail((await mailDid(db, of, which).first<MailDid>()) ?? undefined) || undefined;
 
 /** What to paste for one placement: a slot, or the tags for an email. */
-export function codeFor(one: Records["placements"][number], site: Site | undefined, server: string) {
+export function codeFor(one: Records["placements"][number], site: Site | undefined, server: string, sent = site) {
 	if (!isEmail(one.position))
 		return isMarked(one)
 			? { slot: slotTag(one) }
 			: { slot: undefined, finds_its_own_spot: "Nothing to paste: the script finds its place by the placement’s own settings." };
 	return {
 		email_tags: Object.fromEntries(
-			SERVICES.map(({ name, email, reader, says }) => [name, { says, code: tagOf(homeOf(site, server), site?.key ?? "", one, email, reader) }]),
+			SERVICES.map(({ name, email: code, reader, says }) => [name, { says, code: tagOf(homeOf(site, server), sent?.key ?? "", one, code, reader) }]),
 		),
 		not_possible: NOT_YET,
 	};
+}
+
+/** What to paste for each placement of an email, and whether its picture was loaded since. */
+export async function setupOf(db: D1Database, email: Site, all: Records, server: string, now: number) {
+	const came = await arrived(db, { email: email.id }, now);
+	return all.placements
+		.filter((one) => one.site_id === email.id)
+		.map((one) => {
+			const its = came.find((each) => each.placement === one.id);
+			return {
+				...{ placement_id: one.id, name: one.name, first_loaded: its?.first || "Not yet. Send a test and open it with its pictures on." },
+				wrong_with_its_code: (its && uncoded(its)) || undefined,
+				...codeFor(one, sellerOf(email, all.sites), server, email),
+			};
+		});
 }
 
 /** What goes on a website, and the addresses it has here. */
@@ -205,11 +220,15 @@ export async function besides({ db, server, now, actor }: Desk, table: Table, wh
 	if (table === "placements") {
 		const one = all.placements.find((each) => each.id === which) as Records["placements"][number];
 		const site = all.sites.find((each) => each.id === one.site_id);
-		return { to_paste: codeFor(one, site, server), in_emails: await emailed(db, "placement", which) };
+		return { to_paste: codeFor(one, sellerOf(site, all.sites), server, site), in_emails: await emailed(db, "placement", which) };
 	}
 	if (table === "sites") {
 		const site = all.sites.find((one) => one.id === which) as Site;
 		return { to_paste: addressesOf(site, server) };
+	}
+	if (table === "emails") {
+		const email = all.sites.find((one) => one.id === which) as Site;
+		return { placements: await setupOf(db, email, all, server, now) };
 	}
 	if (table === "packages") {
 		const one = all.packages.find((each) => each.id === which) as Records["packages"][number];
@@ -310,7 +329,7 @@ export const reading: Record<string, Tool> = {
 	}),
 	find: tool({
 		description:
-			"Find any record by a few words or its number: sponsors, orders, flights, creatives, requests, prospects, packages, placements, sites and codes, a few of each. Use it when the kind isn't known.",
+			"Find any record by a few words or its number: sponsors, orders, flights, creatives, requests, prospects, packages, placements, sites, emails and codes, a few of each. Use it when the kind isn't known.",
 		input: z.object({ words: z.string().min(1).max(200) }),
 		destructive: false,
 		async run(desk, { words }) {
@@ -406,12 +425,18 @@ export const reading: Record<string, Tool> = {
 	}),
 	website_code: tool({
 		description:
-			"What to put on a website or in an email: the site's script, a slot for each placement that needs one, the tag for each email service, and the public addresses the site has here.",
-		input: z.object({ site_id: id }),
+			"What to put on a website or in an email: the site's script, a slot for each placement that needs one, or for an email the tag for each email service, whether its pictures were loaded and what is wrong with its codes, and the public addresses it has here.",
+		input: z.object({ site_id: id.describe("A site's, or an email's") }),
 		destructive: false,
 		async run(desk, { site_id: which }) {
 			const all = await load(desk, { now: desk.now });
 			const site = oneSite(all.sites, which);
+			if (isAnEmail(site))
+				return {
+					note: `${UNTRUSTED} Paste one tag for each placement, of the service the email is sent with. Once is enough.`,
+					pages: addressesOf(sellerOf(site, all.sites) as Site, desk.server).pages,
+					placements: await setupOf(desk.db, site, all, desk.server, desk.now),
+				};
 			return {
 				note: `${UNTRUSTED} The script goes once on every page that shows ads.`,
 				...addressesOf(site, desk.server),
@@ -429,6 +454,7 @@ export const reading: Record<string, Tool> = {
 		async run(desk, { site_id: which, page }) {
 			const all = await load(desk, { now: desk.now });
 			const site = oneSite(all.sites, which);
+			if (isAnEmail(site) && page !== "") throw new Problem(`${which} is an email, which has no page. website_code says whether its pictures were loaded.`);
 			if (page === "") {
 				if (!site.address) throw new Problem("Give a page. That site has no address of its own.");
 				// It brings the media kit along, with a file only the build can read.

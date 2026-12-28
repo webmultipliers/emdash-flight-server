@@ -16,6 +16,10 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.103.1
+
+- **The guide in your server** says how one package can be on several websites or on all of them, with pictures. The guides to requests, results and promises say it too.
+
 ## 0.103.0
 
 A package or a booking can be for one website, for some of them, or for the entire network.

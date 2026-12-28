@@ -489,6 +489,7 @@ function selling({ all, server, person, now }: Now): string {
 					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p>${all.sites.length > 1 ? "</details>" : ""}</section>`;
 			})
 			.join("")}
+		${all.sites.length > 1 ? '<p>A package can be on several of these websites, or on <strong>the entire network</strong>, for one price. A sponsor asks for it once, and it is one booking. <a href="/guide/docs/network#sell-a-package-for-several-websites">How it works</a></p>' : ""}
 		<p>For a place several sponsors want, a package can <strong>take offers</strong> until a day: they name their days, share and price, and you choose. Nobody learns about another offer. <a href="/guide/docs/selling#take-offers-for-a-place-several-sponsors-want">How it works</a></p>
 		<p>To offer something to one sponsor yourself, write a <strong>proposal</strong> from a package or a draft order: one page with a private link, to send or to print. It stays as you sent it. ${to("deals", "The proposals you made")}</p>
 		<p>A finance department can ask for an <strong>insertion order</strong>. Ask for one on an order’s screen, and the sponsor accepts it on their booking page by typing their name. The exact words are kept, and a changed order asks again. <a href="/guide/docs/selling#have-a-sponsor-accept-an-insertion-order">How it works</a></p>

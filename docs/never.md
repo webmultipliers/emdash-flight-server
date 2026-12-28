@@ -7,6 +7,7 @@ Your sponsors trust you with their money and their name, so you need to know wha
 - **Two sponsors of one category never show on a page together.** A flour mill didn't pay to stand beside another flour mill.
 - **Nobody ever shows beside an order that bought the whole page.** Who bought the page alone gets it alone.
 - **A booking never gets another part than it was sold, whatever else is booked.** A sponsor who bought a quarter of the views gets a quarter, give or take what chance does.
+- **A booking for your entire network never takes a place somebody bought.** On a website you add later, it goes only where there is room.
 - **An ad in an email never changes just because a reader opens it again.** A sponsor's picture shouldn't turn into another's while the email lies in the inbox.
 - **A reader never sees a sponsor they hid.** The server doesn't keep who hid whom, either.
 - **Another company's code never reaches a reader who didn't let that company in.** Where such ads wait for consent, saying no is enough to keep it away.
@@ -37,6 +38,7 @@ Your sponsors trust you with their money and their name, so you need to know wha
 ## Who sees what
 
 - **Someone who works on one website never sees or changes another's records.** You can let a colleague in without showing them everything.
+- **Someone who works on some websites never sells or changes what is on others too.** A package for all of them is for someone who works on all of them.
 - **A program with a key for one website never reaches another.** It works there and nowhere else.
 - **A sponsor's account never opens a booking it isn't linked to.** Sponsors see only what is theirs.
 - **A sponsor never learns that someone else made an offer, how many did, or how high.** A sealed offer stays sealed.
@@ -65,6 +67,7 @@ Your sponsors trust you with their money and their name, so you need to know wha
 - [invoices.test.ts](../tests/invoices.test.ts): "two at once bill a part once, and the numbers of a site have no gaps", "one never changes with its order, its sponsor or its site".
 - [earned.test.ts](../tests/earned.test.ts): "a price is spread over its days, and a closed month stays as it was".
 - [staff.test.ts](../tests/staff.test.ts): "nobody sees anything of a site they don't work on", "nobody changes anything of a site they don't work on".
+- [network.test.ts](../tests/network.test.ts): "nothing that was sold there gives way to it, and it goes there once the days are free", "someone who works on some of the websites can't sell, book or change what reaches the others".
 - [api.test.ts](../tests/api.test.ts): "a key for one site reads and changes nothing of another".
 - [accounts.test.ts](../tests/accounts.test.ts): "an account opens nothing it isn't linked to, on any page and with any form".
 - [offers.test.ts](../tests/offers.test.ts): "nobody can learn from their pages that there is another offer, how many, or how high".

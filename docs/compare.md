@@ -42,7 +42,7 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 ## Flight
 
-**What is different:** nobody types a sale in twice. A sponsor picks a package on your page, you accept it, they pay into your own Stripe account, and Flight shows their ad on its days. If you sold a quarter of the views, the report says whether the ad got them. The software and the records are yours, and there is no fee for each sale.
+**What is different:** nobody types a sale in twice. A sponsor picks a package on your page, you accept it, they pay into your own Stripe account, and Flight shows their ad on its days. If you sold a quarter of the views, the report says whether the ad got them. The software and the records are yours, and there is no fee for each sale. With several websites, one package can be [on some or on all of them](network.md#sell-a-package-for-several-websites), as one booking with one invoice.
 
 **What you give up:**
 

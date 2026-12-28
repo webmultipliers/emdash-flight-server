@@ -11,7 +11,7 @@ The **order** is what you and the sponsor agreed. A **flight** is one ad in one 
   <img src="graphics/booking.png" alt="Nine steps by who does them. Your sponsor asks, you answer with a draft, the server holds the days, the sponsor approves and pays, you authorize, the server shows the ad and compares what was sold with what they got, the sponsor reads the results, and you renew." width="720">
 </picture>
 
-1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, for an image ad or a banner, and [one is enough for every size](selling.md#one-picture-in-every-size). They can't ask for days that are already sold.
+1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, for an image ad or a banner, and [one is enough for every size](selling.md#one-picture-in-every-size). They can't ask for days that are already sold. A package [on several websites](network.md#sell-a-package-for-several-websites) is asked for once, and is one order on all of them.
 2. **It waits under Requests.** Its picture stays private until you book it. A request holds no days.
 3. **You answer.** Press **Make it a draft booking**, and the sponsor, the ad, the order and its flights are made as a draft. It holds its days for 14 days, unless you choose otherwise. Or decline it. Then it is deleted after 90 days.
 4. **They approve their ad** on their private page, or ask for a change, in up to three versions. A change waits for you on the ad's screen and never goes live by itself.
@@ -111,6 +111,8 @@ Each order has two private links, also one you booked yourself. Whoever has a li
 
 - **The booking page** shows where it stands, the ad, what is owed and the results. The link a sponsor got with their request becomes this one.
 - **The results page** has only the numbers and the ad, so they can pass it on. Each day is a bar in a chart, with the same numbers in a table under it.
+
+When the ad was on several websites, both also say what each of them did.
 
 Neither shows another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen, under **For the sponsor**, you can copy either link, replace it or turn it off.
 

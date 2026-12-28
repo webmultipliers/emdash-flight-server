@@ -264,3 +264,40 @@ test("a server made from a backup goes on with the next number", async () => {
 	assert.deepEqual(await invoicesOf(next, id), await invoicesOf(db, id));
 	assert.equal(await writeInvoice(next, id, {}, ACTOR, NOW), "INV-0003");
 });
+
+test("money that came in is taken off the invoices one after the other, and once", async () => {
+	const { db, id, write, read, say } = await billing();
+	await recordPayment(db, id, { amount: "300", day: "2027-01-10" }, ACTOR, NOW);
+	await write({ tax: "41.75" });
+	await write();
+	await write({ what: "rest" });
+	const docs = await read();
+	assert.deepEqual(
+		docs.map((one) => (JSON.parse(one.words) as Words).covered),
+		[25050, 4950, 0],
+	);
+	const taxed = await say(docs[0]);
+	assert.ok(taxed.includes("$208.75") && taxed.includes("$41.75"), "what it bills, and the tax in it");
+	assert.ok(!(await say(docs[1])).includes("VAT 20%"));
+	assert.ok((await say(docs[1])).includes("$450.50"), "what is left to pay of it");
+});
+
+test("an invoice takes only a day that exists, and less tax than its amount", async () => {
+	const { write, read } = await billing();
+	await assert.rejects(write({ due: "2027-02-30" }), /isn’t a date/);
+	await assert.rejects(write({ tax: "250.50" }), /less than \$250\.50/);
+	await assert.rejects(write({ tax: "a lot" }), /Write the tax as an amount/);
+	assert.equal((await read()).length, 0);
+	await write({ tax: "250.49", due: "2027-02-28" });
+	assert.deepEqual([(await read())[0].tax, (await read())[0].due], [25049, "2027-02-28"]);
+});
+
+test("a credit note can take back all of the tax with a part of the amount", async () => {
+	const { db, id, write, read } = await billing();
+	await write({ what: "rest", tax: "250.10" });
+	const [one] = await read();
+	const note = (amount: string, tax: string) => writeNote(db, id, one.id, { amount, tax, note: "x" }, ACTOR, NOW);
+	await assert.rejects(note("1000", "250.11"), /The tax is a part of the amount, so it is less than \$250\.10/);
+	assert.equal(await note("1000", "250.10"), "INV-0002");
+	assert.deepEqual([(await read())[1].amount, (await read())[1].tax].map(Math.abs), [100000, 25010]);
+});

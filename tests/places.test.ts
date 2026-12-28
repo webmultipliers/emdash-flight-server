@@ -11,7 +11,7 @@ import { smaller } from "../scripts/smaller.mjs";
 import { decide } from "../src/flight/decide.ts";
 import { isBeside, isMarked, placeOf } from "../src/flight/positions.ts";
 import { packageProblems } from "../src/flight/requests.ts";
-import { save, standing } from "../src/flight/store.ts";
+import { type Package, type Placement, save, standing } from "../src/flight/store.ts";
 import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
 import { rest } from "./page.ts";
 
@@ -190,4 +190,22 @@ test("what shows as a reader leaves is for house ads only, in words and in decis
 test("a place is one of those the script knows", () => {
 	for (const good of ["afterend", "paragraph:3", "every:2", "every:12"]) assert.ok(isBeside(good), good);
 	for (const bad of ["", "every:1", "every:0", "every:100", "every:", "edge:bottom", "edge:top", "leaving", "paragraph:0"]) assert.ok(!isBeside(bad), bad);
+});
+
+test("a package is kept off the page by the website of each of its placements that is off", () => {
+	const spot = (id: number, site_id: number) =>
+		({ id, site_id, name: `Spot ${id}`, enabled: 1, formats: "text", sizes: "", tier: "", position: "" }) as unknown as Placement;
+	const site = (id: number, enabled: boolean) => ({ id, name: `Site ${id}`, enabled });
+	const pack = { placements: "1,2", network: "", post: "", amount: 100, days: 7, pages: "", choose: 0, offers_until: "" } as unknown as Package;
+	const said = (...sites: boolean[]) =>
+		packageProblems(
+			pack,
+			[spot(1, 1), spot(2, 2), spot(3, 3)],
+			"2027-01-10",
+			sites.map((enabled, at) => site(at + 1, enabled)),
+		).filter((one) => / is off\./.test(one));
+	assert.deepEqual(
+		[said(true, true, true), said(true, false, true), said(false, false, false), said(true, true, false)],
+		[[], ["Site 2 is off."], ["Site 1 is off.", "Site 2 is off."], []],
+	);
 });

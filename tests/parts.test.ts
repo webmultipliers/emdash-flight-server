@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { recordPayment, renew, splitOrder } from "../src/flight/billing.ts";
+import { recordPayment, renew, setPrices, splitOrder } from "../src/flight/billing.ts";
 import { giveCredit, useCredit } from "../src/flight/credits.ts";
 import { correspond } from "../src/flight/letters.ts";
 import { linksOf } from "../src/flight/links.ts";
@@ -11,7 +11,7 @@ import { missing, owing, readParts, schedule, splitPrice } from "../src/flight/o
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import { rememberServer } from "../src/flight/address.ts";
-import { history, type Order, type Values } from "../src/flight/store.ts";
+import { history, setArchived, type Order, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://flight.example";
@@ -177,4 +177,14 @@ test("the order's form shows the parts as they are typed", async () => {
 	const drawn = JSON.stringify(screen({ view: "orders", id }, await everything(db), { changes: [], days: [], images: [], payments: [] }, SERVER, NOW));
 	assert.ok(drawn.includes(JSON.stringify(PARTS.replaceAll(" 500", " 500.00"))));
 	assert.match(drawn, /Payments: unpaid, \$1,250\.50 to come, the next \$250\.50 due Jan 15/);
+});
+
+test("a deposit is less than the whole price, and what is archived is changed by nobody", async () => {
+	const { db, id } = await parted();
+	const split = (percent: string) => splitOrder(db, id, { first: "2027-01-31", many: "2", percent }, ACTOR, NOW);
+	for (const wrong of ["100", "-1", "x"]) await assert.rejects(split(wrong), /below 100/);
+	await split("99");
+	await add(db, "orders", { status: "cancelled" }, id);
+	await setArchived(db, "orders", id, true, ACTOR, NOW);
+	await assert.rejects(setPrices(db, id, {}, ACTOR, NOW), /Bring it back first/);
 });

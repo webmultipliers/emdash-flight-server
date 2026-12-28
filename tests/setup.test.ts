@@ -56,6 +56,15 @@ test("a sender who tries too often is stopped, even with the right code", async 
 	assert.match(await answer.text(), /Too many tries/);
 });
 
+test("the shortest code that is taken is the one the page asks for", async () => {
+	const { DB } = emdash();
+	const page = await (await guardSetup(get(), { DB, SETUP_CODE: "short", SETUP_LIMIT }))!.text();
+	const least = Number(/Give it (\d+) characters or more/.exec(page)?.[1]);
+	assert.ok(least >= 8, page);
+	const opens = async (length: number) => (await guardSetup(enter("x".repeat(length)), { DB, SETUP_CODE: "x".repeat(length), SETUP_LIMIT }))?.status === 303;
+	assert.deepEqual([await opens(least - 1), await opens(least)], [false, true]);
+});
+
 test("without a code, or with one that can be guessed, it stays closed", async () => {
 	for (const SETUP_CODE of [undefined, "", "short"]) {
 		const { DB } = emdash();

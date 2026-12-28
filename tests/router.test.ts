@@ -7,7 +7,10 @@ import { test } from "node:test";
 import { AS_FILES } from "../scripts/smaller.mjs";
 
 import { linksOf } from "../src/flight/links.ts";
+import { write } from "../src/flight/mail.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
+import type { Values } from "../src/flight/store.ts";
+import { metered } from "../src/flight/usage.ts";
 import { add, setUp } from "./helpers.ts";
 import "./platform.ts";
 
@@ -212,4 +215,39 @@ test("the guide's page about sponsors is left to the guide, and no site can take
 	assert.equal(ask("/guide/sponsors"), null);
 	assert.equal(ask("/guide/sponsors/"), null);
 	await assert.rejects(add(db, "sites", { name: "Guide", key: "guide", domains: "guide.example", time_zone: "UTC" }), /guide is at \/guide/);
+});
+
+test("a site's script asks about a visit only what one of its ads that can run is for", async () => {
+	// Each on a server of its own, because a script is kept for a while.
+	const visit = async (values: Values) => {
+		const { ask, db, flight } = await server();
+		await add(db, "flights", values, flight);
+		const script = await ((await ask("/shop/flight.js")) as Response).text();
+		return Object.keys(JSON.parse(/"visit":(\{.*?\}),"/.exec(script)?.[1] ?? "{}"));
+	};
+	assert.deepEqual(await visit({}), []);
+	assert.deepEqual(await visit({ languages: ["en"] }), ["language"]);
+	assert.deepEqual(await visit({ sources: ["search"] }), ["source"]);
+	assert.deepEqual(await visit({ data: "less" }), ["less"]);
+	assert.deepEqual(await visit({ data: "less", enabled: false }), []);
+});
+
+test("a link in an email that is only looked at isn't a click", async () => {
+	const { ask, db, sqlite, site, sponsor, order, orderValues, flightValues } = await server();
+	const day = (from: number) => new Date(Date.now() + from * 86400000).toISOString().slice(0, 10);
+	await add(db, "orders", { ...orderValues, starts: day(-5), ends: day(20) }, order);
+	const news = await add(db, "placements", { site_id: String(site), name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	const banner = { sponsor_id: String(sponsor), format: "banner", img: KEY, img_width: 600, img_height: 100, alt: "An ad", url: "https://northwind.example/a" };
+	const creative = await add(db, "creatives", banner);
+	await add(db, "flights", { ...flightValues, creative_id: String(creative), placement_id: String(news), starts: day(-5), ends: "" });
+	const go = (method: string) =>
+		ask("/v1/e/shop/news/go?e=one&r=reader", { method, headers: { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0" } });
+	for (const method of ["HEAD", "HEAD", "GET"]) {
+		const answer = (await go(method)) as Response;
+		assert.deepEqual([answer.status, new URL(answer.headers.get("Location") ?? "").host], [302, "northwind.example"], method);
+	}
+	assert.equal(((await go("POST")) as Response).status, 405);
+	// What waits to be written belongs to the database as the router reads it.
+	await write(metered(db, "ads"));
+	assert.deepEqual({ ...sqlite.prepare("SELECT SUM(clicks) AS clicks, SUM(automatic) AS automatic FROM email_totals").get() }, { clicks: 1, automatic: 2 });
 });

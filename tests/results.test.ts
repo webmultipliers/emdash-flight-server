@@ -9,7 +9,7 @@ import { decide } from "../src/flight/decide.ts";
 import { linksOf, setLink } from "../src/flight/links.ts";
 import { isHost } from "../src/flight/networks.ts";
 import { preview, previewToken } from "../src/flight/preview.ts";
-import { csv, fromHosts, leftOut, report } from "../src/flight/report.ts";
+import { csv, fromHosts, leftOut, type MailDid, mailDid, report } from "../src/flight/report.ts";
 import { ask, bookRequest } from "../src/flight/requests.ts";
 import { saveRules } from "../src/flight/rules.ts";
 import { screen } from "../src/flight/screens.ts";
@@ -318,4 +318,48 @@ test("a long order's results print by week, then by month, with the same total",
 	fill("2026-03-01", 300);
 	assert.match(await page(), /October 2026<\/th><td>310</);
 	assert.doesNotMatch(weeks, /USD|\$/);
+});
+
+test("what ads in emails did is told for an order, a flight and a placement, each with its own", async () => {
+	const { db, sqlite, order, flight, flightValues, placement } = await setUp();
+	const second = await add(db, "flights", flightValues);
+	const put = sqlite.prepare("INSERT INTO email_totals (day, placement_id, flight_id, creative_id, loads, clicks) VALUES ('2027-01-05', ?, ?, 1, ?, ?)");
+	put.run(placement, flight, 100, 10);
+	put.run(placement, second, 20, 2);
+	// The number of a flight is the number of a placement too.
+	put.run(second, 999, 3, 1);
+	const did = async (of: "order" | "flight" | "placement", id: number) => {
+		const one = await mailDid(db, of, id).first<MailDid>();
+		return [one?.loads, one?.clicks];
+	};
+	assert.deepEqual(await did("order", order), [120, 12]);
+	assert.deepEqual(
+		[await did("flight", flight), await did("flight", second)],
+		[
+			[100, 10],
+			[20, 2],
+		],
+	);
+	assert.deepEqual(
+		[await did("placement", placement), await did("placement", second)],
+		[
+			[120, 12],
+			[3, 1],
+		],
+	);
+	assert.equal(leftOut([{ reason: "bot", refused: 0 }]), "Left out of the counts: nothing.");
+});
+
+test("what ran in a placement is told with that placement's own counts", async () => {
+	const { db, sqlite, site, placement, flight, flightValues } = await setUp();
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side" });
+	const second = await add(db, "flights", { ...flightValues, placement_id: String(side) });
+	const put = sqlite.prepare(
+		"INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES ('2027-01-05', ?, ?, ?, 1, ?, ?, ?)",
+	);
+	put.run(placement, flight, site, 100, 50, 5);
+	put.run(side, second, site, 30, 20, 1);
+	const { path } = await report(db, { sponsor: 0, from: "2027-01-01", to: "2027-01-31" });
+	const did = Object.fromEntries(path.map((one) => [one.placement, one.did]));
+	assert.deepEqual(did, { Side: { cash: { served: 30, seen: 20, clicks: 1 } }, Top: { cash: { served: 100, seen: 50, clicks: 5 } } });
 });

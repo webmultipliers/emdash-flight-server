@@ -162,6 +162,11 @@ test("tags and own fields go on several at once, and lists find them", async () 
 	assert.deepEqual((await load(db, { now: NOW, list: { table: "orders" } })).part?.tags, ["q2", "Spring"]);
 	await change(db, "orders", [other], { do: "untag", label: "Q2" });
 	assert.equal((await everything(db)).orders[0].labels, "Spring");
+	const full = Array.from({ length: 20 }, (_, at) => `tag ${at}`).join();
+	await add(db, "orders", { ...orderValues, labels: full } as Values, other);
+	const did = await change(db, "orders", [order, other], { do: "tag", label: "one more" });
+	assert.deepEqual([did.done, did.left], [[order], [{ id: other, why: "A record can have 20 tags." }]]);
+	assert.equal((await everything(db)).orders.find((one) => one.id === other)?.labels, full);
 });
 
 test("someone with some sites changes nothing that another site uses", async () => {
@@ -213,4 +218,49 @@ test("tags and fields are read as they are typed", () => {
 	assert.deepEqual(factsOf("Rep: Ada: Lovelace"), [["Rep", "Ada: Lovelace"]]);
 	assert.equal(typeof readFacts("no colon"), "string");
 	assert.deepEqual(readFacts(setFact("Rep: Ada\nTerms: 30", "rep", "")), { facts: "Terms: 30" });
+});
+
+test("a move of an order says that its posts stay on their days", async () => {
+	const { db, order, site } = await setUp();
+	const note = async (given: object = { do: "move", days: 3 }) => (await look(db, "orders", [order], given))[0].note ?? "";
+	const post = async (day: string) => add(db, "mentions", { order_id: String(order), kind: "post", site_id: String(site), name: "A post", day });
+	assert.doesNotMatch(await note(), /stay/);
+	await post("2027-01-20");
+	assert.match(await note(), /Its post or episode stays on its day\./);
+	await post("2027-01-21");
+	assert.match(await note(), /Its posts and episodes stay on their days\./);
+	assert.doesNotMatch(await note({ do: "until", ends: "2027-02-10" }), /stay/);
+});
+
+test("flights that take their order along move together, or stay together", async () => {
+	const { db, sqlite, orderValues, flightValues, order, flight } = await setUp();
+	const second = await add(db, "flights", { ...flightValues, share: 2 });
+	const other = await add(db, "orders", { ...orderValues, name: "Other" });
+	const alone = await add(db, "flights", { ...flightValues, order_id: String(other) });
+	const seen = await latest(db);
+	await add(db, "flights", { share: 3 }, second);
+	const did = await change(db, "flights", [flight, second, alone], { do: "move", days: 7 }, seen);
+	assert.deepEqual([did.done, did.left.map((one) => one.id)], [[alone], [flight, second]], "one of them was changed meanwhile");
+	const starts = () => sqlite.prepare("SELECT starts FROM orders WHERE id = ?").get(order)?.starts;
+	assert.equal(starts(), "2027-01-01");
+	assert.deepEqual((await change(db, "flights", [flight, second], { do: "move", days: 7 })).done, [flight, second]);
+	assert.equal(starts(), "2027-01-08");
+});
+
+test("a new last day before a flight's first is refused for that one, and changes the others", async () => {
+	const { db, sqlite, order, flight, flightValues } = await setUp();
+	await add(db, "flights", { starts: "2027-01-01", ends: "2027-01-31" }, flight);
+	const late = await add(db, "flights", { ...flightValues, starts: "2027-01-20", ends: "2027-01-31" });
+	const over = await add(db, "flights", { ...flightValues, starts: "2027-01-01", ends: "2027-01-09" });
+	const did = await change(db, "flights", [flight, late, over], { do: "until", ends: "2027-01-15" });
+	assert.deepEqual(did, {
+		done: [flight],
+		left: [
+			{ id: late, why: "That is before its first day." },
+			{ id: over, why: "It is over." },
+		],
+	});
+	const ends = (id: number) => sqlite.prepare("SELECT ends FROM flights WHERE id = ?").get(id)?.ends;
+	assert.deepEqual([ends(flight), ends(late), ends(over)], ["2027-01-15", "2027-01-31", "2027-01-09"]);
+	assert.equal(sqlite.prepare("SELECT ends FROM orders WHERE id = ?").get(order)?.ends, "2027-01-31");
 });

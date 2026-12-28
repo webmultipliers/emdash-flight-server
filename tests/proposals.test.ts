@@ -164,3 +164,16 @@ test("the screens have the form and the link, and the list of all of them has no
 	assert.ok(deals.includes("Contoso") && deals.includes("Open") && !deals.includes(one.key as string));
 	assert.deepEqual(await proposalsOn(db, [site + 1]), []);
 });
+
+test("one that holds until today can still be sent, and a draft says for how long its days are kept", async () => {
+	const { pack, order, make, newest, read, draft } = await desk();
+	await make("packages", pack, { ends: "2027-01-10" });
+	assert.match((await read((await newest()).key)).text, /January 10, 2027/);
+	const says = async (held_until: string) => {
+		await draft({ held_until });
+		await make("orders", order);
+		return (await read((await newest("orders", order)).key)).text;
+	};
+	assert.match(await says("2027-01-20"), /These days are kept for you until January 20, 2027/);
+	for (const none of ["", "2027-01-09"]) assert.doesNotMatch(await says(none), /are kept for you/);
+});

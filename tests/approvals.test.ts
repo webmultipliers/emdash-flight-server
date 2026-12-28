@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { answerChange, answersOn } from "../src/flight/approvals.ts";
@@ -163,13 +164,18 @@ test("one version can be used alone, and none of what was already answered", asy
 });
 
 test("a flight that is full takes no more versions, and the change still waits", async () => {
-	const { db, sponsor, creative, flight, send, words } = await booked();
+	const { db, sponsor, creative, flight, flightValues, send, words } = await booked();
 	const more: number[] = [];
 	for (let at = 0; at < 5; at++) more.push(await add(db, "creatives", { ...words, sponsor_id: sponsor, format: "text", desc: `Ad ${at}` }));
 	await add(db, "flights", { more: more.map((id) => `${id}:1`).join(",") }, flight);
 	await send({ do: "change", ...words, ...second({ ...words, desc: "Second" }, 2) });
 	const waiting = (await answersOn(db, creative)).map((one) => one.id);
-	await assert.rejects(answerChange(db, waiting[0], { use: waiting, keep: false }, "", ACTOR, NOW), /at most 6 ads/);
+	const refused = () => assert.rejects(answerChange(db, waiting[0], { use: waiting, keep: false }, "", ACTOR, NOW), /at most 6 ads/);
+	await refused();
+	// One that has room for them doesn't make up for one that hasn't.
+	const roomy = await add(db, "flights", { ...flightValues, creative_id: String(creative) });
+	await refused();
+	assert.equal((await everything(db)).flights.find((one) => one.id === roomy)?.more, "");
 	assert.equal(
 		(await answersOn(db, creative)).every((one) => one.status === "new"),
 		true,
@@ -220,4 +226,50 @@ test("a link of the people here shows a version in place while it waits", async 
 	assert.equal(await see(token.replace(/^a/, "")), undefined);
 	await answerChange(db, id, false, "", ACTOR, NOW);
 	assert.equal(await see(token), undefined, "once it is answered, it shows nothing");
+});
+
+test("the operator is told what a sponsor's answer means, and that a draft waits for them", async () => {
+	const texts = (sqlite: DatabaseSync) => (sqlite.prepare("SELECT text FROM alerts ORDER BY id").all() as { text: string }[]).map((one) => one.text);
+	const { db, sqlite, order, creative, send, words } = await booked();
+	await send({ do: "change", ...words });
+	assert.match(texts(sqlite)[0], /^The ad stays as it is until you use the change/);
+	await answerChange(db, (await answersOn(db, creative))[0].id, false, "", ACTOR, NOW);
+	await add(db, "orders", { status: "draft" }, order);
+	await send({ do: "approve" });
+	assert.match(texts(sqlite)[1], /as it is now\. The order is still a draft/);
+});
+
+test("an ad that two orders use is answered for one of them, and the other's change goes on waiting", async () => {
+	const { db, creative, orderValues, latest } = await booked();
+	const second = await add(db, "orders", orderValues);
+	const insert = (order: number, desc: string) =>
+		db
+			.prepare("INSERT INTO ad_answers (creative_id, order_id, at, status, ad, note, reply) VALUES (?, ?, 1, 'new', ?, '', '') RETURNING id")
+			.bind(creative, order, JSON.stringify({ desc }))
+			.first<{ id: number }>();
+	const first = await insert(1, "First");
+	const other = await insert(second, "Second");
+	await answerChange(db, first?.id as number, false, "", ACTOR, NOW);
+	assert.equal((await latest()).what, "The sponsor’s change wasn’t used");
+	assert.deepEqual(
+		(await answersOn(db, creative)).filter((one) => one.status === "new").map((one) => one.id),
+		[other?.id],
+	);
+});
+
+test("versions take turns in the order that was answered for, and in no other that has the ad", async () => {
+	const { db, creative, order, flight, orderValues, flightValues } = await booked();
+	const second = await add(db, "orders", orderValues);
+	const theirs = await add(db, "flights", { ...flightValues, order_id: String(second) });
+	const put = db.prepare(
+		"INSERT INTO ad_answers (creative_id, order_id, at, status, ad, note, reply, version) VALUES (?, ?, 1, 'new', ?, '', '', ?) RETURNING id",
+	);
+	const ids: number[] = [];
+	for (const version of [1, 2])
+		ids.push((await put.bind(creative, order, JSON.stringify({ desc: `Words ${version}` }), version).first<{ id: number }>())?.id as number);
+	await answerChange(db, ids[0], { use: ids, keep: false }, "", ACTOR, NOW);
+	const { flights } = await everything(db);
+	const more = (id: number) => flights.find((one) => one.id === id)?.more;
+	assert.match(more(flight) ?? "", /^\d+:1$/);
+	assert.equal(more(theirs), "");
 });

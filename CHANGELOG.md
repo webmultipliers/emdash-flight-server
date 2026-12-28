@@ -23,13 +23,17 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 - If an AI app works on your server, open **Plugins** and turn **Agent access** off and on again once this version runs: it has two new tools, `set_aside` and `counting_rules`. Ads, the admin and the API go on without it.
 - **[A new page, What counts](docs/costs.md#choose-what-counts), under Server.** It has whose views count, whom to block (addresses, networks, countries and browsers), networks that always count, limits by the day and the hour, how soon a click counts, and what becomes of flagged views. One set is for every website, and each can have its own. No limit is set until you set one.
 - **Views from hosting companies don’t count any more**, such as Amazon and Google Cloud, where most programs that pretend to be readers run. Nor do browsers that say a program runs them. Both still see ads, and **Reports** says how many were left out. So your numbers can be a little lower than before, and a few readers with a VPN aren’t counted. The new page lets either of them count again.
-- **Every view counts, however many came before it.** Until now an ad stopped counting at 20,000 views a day in a placement, unless you raised that on the site’s screen. That field is gone. Tracked links, ads in emails, answers to polls and the results of your own ads have no such limit any more either.
+- **A reader’s view counts, however many came before it.** Until now an ad stopped counting at 20,000 views a day in a placement, unless you raised that on the site’s screen. That field is gone. Tracked links, ads in emails, answers to polls and the results of your own ads have no such limit any more either.
 - **[What doesn’t look like your readers is flagged](docs/costs.md#telling-readers-from-programs).** Once an hour the server compares each placement with its own last two weeks: which networks its readers came from, how soon their views were counted, and whether the ad was seen and clicked. Views are flagged only when one network, or the hosting companies together, brought far more than its part **and** they went another way than your readers’ do.
 - **A flood from everywhere at once is told too**: far more views than ever, which all do the same thing. Readers of a popular article each do something else, so they aren’t flagged.
-- **Nothing leaves the counts by itself.** You get one email, and **Reports** lists each hour under **Flagged views**, with where they came from, how many came and how many are usual. **Take out** takes them out of the counts and your sponsors’ results. **They’re readers** keeps them, and the placement knows such readers from then on. What a sponsor sees says how many were left out.
+- **Flagged views count until you decide**, unless you choose otherwise on the new page. You get one email, and **Reports** lists each hour under **Flagged views**, with where they came from, how many came and how many are usual. **Take out** takes them out of the counts and your sponsors’ results. **They’re readers** keeps them, and the placement knows such readers from then on. What a sponsor sees says how many were left out.
 - A new placement is compared with the busiest one of the same website until it has a week behind it.
 - **Reports** no longer says that a placement’s numbers are too low on a busy day. How often it was asked for an ad is counted past 100,000 a day too, to about half a percent.
 - **Going back:** an older version stops counting at the daily limit again, and doesn’t list what was flagged.
+
+## 0.103.4
+
+- **Pressing days that are kept for a sponsor to renew**, on the calendar under **Availability**, opens the order they belong to. It did nothing before.
 
 ## 0.103.3
 

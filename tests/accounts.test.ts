@@ -13,6 +13,7 @@ import {
 	linkSponsor,
 	renameAccount,
 	setAccount,
+	shownTo,
 	tidyAccounts,
 	unlinkSponsor,
 } from "../src/flight/accounts.ts";
@@ -20,7 +21,7 @@ import { linksOf, setLink } from "../src/flight/links.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
 import { passFor, theirsBy } from "../src/flight/shelf.ts";
 import { sessionOf } from "../src/flight/signin.ts";
-import { forget, remove } from "../src/flight/store.ts";
+import { forget, remove, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, r2, setUp } from "./helpers.ts";
 import { env as bindings } from "./platform.ts";
 
@@ -618,4 +619,43 @@ test("the admin makes an account, its link once, and says when a passkey is for 
 	await press("account-delete", id);
 	assert.deepEqual(await accountsOf(db, now()), []);
 	assert.equal((await press("account-off", id)).toast?.type, "error");
+});
+
+test("an account's bookings come in pages, and it says whether there are earlier ones", async () => {
+	const { db, member, sponsored } = await server();
+	const { sponsor, order } = await sponsored("Contoso");
+	const { id } = await member(sponsor);
+	const values = (await db.prepare("SELECT starts, ends FROM orders WHERE id = ?").bind(order).first<{ starts: string; ends: string }>()) as object;
+	const all = [order];
+	for (let at = 0; at < 2; at++) all.unshift(await add(db, "orders", { sponsor_id: sponsor, kind: "paid", status: "authorized", ...values }));
+	assert.deepEqual(await shownTo(db, id, 0, 2), { orders: all.slice(0, 2), more: true });
+	assert.deepEqual(await shownTo(db, id, all[1], 2), { orders: all.slice(2), more: false });
+	assert.deepEqual(await shownTo(db, id, 0, 3), { orders: all, more: false });
+});
+
+test("an account needs a name, and nothing is written about one that is gone", async () => {
+	const { db, sqlite, sponsor } = await server();
+	await assert.rejects(addAccount(db, { name: 7, sponsor, role: "order" }, ACTOR, now()), /Give it a name/);
+	const logged = () => sqlite.prepare("SELECT COUNT(*) AS n FROM changes").get()?.n;
+	const before = logged();
+	await assert.rejects(unlinkSponsor(db, 99, sponsor, ACTOR, now()), /gone/);
+	assert.equal(logged(), before);
+});
+
+test("a device that has a passkey says so when one more is made, and not when a link replaces it", async () => {
+	const { db, member, sponsor } = await server();
+	const { id, key, device } = await member(sponsor);
+	const listed = (some: object) => ((some as { excludeCredentials?: { id: string }[] }).excludeCredentials ?? []).map((one) => one.id);
+	assert.deepEqual(listed(await key({ what: "new", link: await invite(db, id, ACTOR, now()) })), []);
+	assert.deepEqual(listed(await key({ what: "add" })), [device.id.toString("base64url")]);
+});
+
+test("an account needs a name, a sponsor who is there and something they may do", async () => {
+	const { db, sponsor } = await server();
+	const make = (values: Values) => addAccount(db, { name: "Ana", sponsor, role: "order", ...values }, ACTOR, now());
+	await assert.rejects(make({ name: " " }), /Give it a name/);
+	await assert.rejects(make({ sponsor: "" }), /Choose a sponsor/);
+	await assert.rejects(make({ role: "owner" }), /Choose what they can do/);
+	await assert.rejects(make({ sponsor: 999 }), /That sponsor is gone/);
+	assert.equal((await accountsOf(db, now())).length, 0);
 });

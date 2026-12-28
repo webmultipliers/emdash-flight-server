@@ -191,3 +191,21 @@ test("the chosen offer becomes a draft, and the others that were ticked are turn
 	await bookRequest(db, tailspin.id, null, "", ACTOR, NOW, "", undefined, [woodgrove?.id as number]);
 	assert.equal((await requests()).find((one) => one.sponsored === "Woodgrove")?.status, "new");
 });
+
+test("two offers meet when they share a single day, the last of one and the first of the other", async () => {
+	const { send, requests } = await shop();
+	// Seven days each: February 1 to 7, then from the 7th, and from the 8th.
+	await send("Contoso", "400", { starts: "2027-02-01" });
+	await send("Fabrikam", "400", { starts: "2027-02-07" });
+	await send("Tailspin", "400", { starts: "2027-02-08" });
+	const all = await requests();
+	const meeting = (name: string) => {
+		const one = all.find((each) => each.sponsored === name);
+		assert.ok(one);
+		return rivalsOf(one, all)
+			.filter((each) => each.meets)
+			.map((each) => each.offer.sponsored)
+			.sort();
+	};
+	assert.deepEqual([meeting("Contoso"), meeting("Fabrikam"), meeting("Tailspin")], [["Fabrikam"], ["Contoso", "Tailspin"], ["Fabrikam"]]);
+});

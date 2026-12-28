@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 
-import { type Agreement, askFor, papersOf, standsAt, stopAsking } from "../src/flight/agreements.ts";
+import { type Agreement, type Ask, askFor, dealOf, papersOf, standsAt, stopAsking, writeWords } from "../src/flight/agreements.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
-import { forget, remove, type Values } from "../src/flight/store.ts";
+import { forget, type Order, remove, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
@@ -170,4 +170,26 @@ test("the order's screen says where it stands, and shows all of an accepted one"
 	assert.ok(accepted.includes("Accepted as the order is now") && accepted.includes("Jo Doe") && accepted.includes("2 Low Street"));
 	await change({ amount: "10" });
 	assert.match(await draw(), /changed after its sponsor accepted it/);
+});
+
+test("the words of an agreement name the publisher's terms only where there are some", async () => {
+	const { db, site, order } = await desk();
+	const said = async (terms: string) => {
+		await add(db, "sites", { terms }, site);
+		const all = await everything(db);
+		return JSON.stringify(writeWords(all.orders.find((one) => one.id === order) as Order, all, all.sites[0], { ...PARTIES } as Ask, 0));
+	};
+	assert.match(await said("Be kind."), /on the terms written here/);
+	assert.doesNotMatch(await said(""), /on the terms written here/);
+});
+
+test("what was accepted stays accepted: a deal is written as it always was", async () => {
+	const { db, flight } = await setUp();
+	const deal = async () => {
+		const all = await everything(db);
+		return dealOf(all.orders[0], all);
+	};
+	assert.equal(await deal(), '[[1,"paid","2027-01-01","2027-01-31",125050,"USD",0,0,"",0],[[1,0,"2027-01-01","",0,"","","","",""]],[]]');
+	await add(db, "flights", { languages: ["en"], data: "less" }, flight);
+	assert.equal(await deal(), '[[1,"paid","2027-01-01","2027-01-31",125050,"USD",0,0,"",0],[[1,0,"2027-01-01","",0,"","","","","",2,"en",4,"less"]],[]]');
 });

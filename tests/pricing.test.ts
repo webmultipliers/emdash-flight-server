@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { askingPrice, type Priced, quote, readRises, readSeasons, sayQuote, sayRules, suggested, writeRises, writeSeasons } from "../src/flight/pricing.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
+import { proposalsFrom, propose } from "../src/flight/proposals.ts";
 import type { Lately, Values } from "../src/flight/store.ts";
 import { addDays } from "../src/flight/time.ts";
 import { run } from "../src/flight/tools.ts";
@@ -235,4 +236,13 @@ test("two sponsors who ask for other days are quoted other prices, by what is bo
 	assert.deepEqual(JSON.parse(kept.agreed).steps, some.slice(1), "the step that applied is kept");
 	const page = await (await ask("/shop/sponsor")).text();
 	assert.ok(!page.includes("Northwind"), "never by whom");
+
+	const offer = { sponsor: "Contoso", ends: "2027-01-24", note: "", price: "" };
+	for (const [starts, says] of [
+		["2027-01-12", "$325.71"],
+		["2027-01-20", "$300.00"],
+	]) {
+		await propose(db, "packages", pack, { ...offer, starts }, ACTOR, NOW);
+		assert.equal((await proposalsFrom(db, "packages", pack))[0].price, says, "a proposal asks what the page does");
+	}
 });

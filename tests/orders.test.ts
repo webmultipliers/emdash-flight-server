@@ -169,3 +169,26 @@ test("a sponsor pays by the operator's link, from the order's page only, until i
 	assert.equal((await read("order")).includes("pay.example"), false);
 	await assert.rejects(setPaused(db, order, true, ACTOR, NOW));
 });
+
+test("a payment is refused for an order that is gone or isn't paid, and without a sum, a day or a plain reference", async () => {
+	const { db, order } = await setUp();
+	const pay = (values: Partial<Parameters<typeof recordPayment>[2]>, id = order) =>
+		recordPayment(db, id, { amount: "100", day: "2027-01-05", ...values }, ACTOR, NOW);
+	await assert.rejects(pay({}, 999), /That order is gone/);
+	for (const amount of ["", "0", "much"]) await assert.rejects(pay({ amount }), /Write the amount as a number/);
+	await assert.rejects(pay({ day: "2027-02-30" }), /Choose the day/);
+	for (const reference of ["https://bank.example/1", "www.bank.example"]) await assert.rejects(pay({ reference }), /not a link/);
+	await add(db, "orders", { kind: "comp" }, order);
+	await assert.rejects(pay({}), /Only a paid order/);
+	assert.equal((await payments(db, order)).length, 0);
+});
+
+test("a renewal needs its order and a sponsor who isn't archived", async () => {
+	const { db, sqlite, order, sponsor } = await setUp();
+	await assert.rejects(renew(db, 999, { starts: "2027-02-01" }, ACTOR, NOW), /That order is gone/);
+	const other = await add(db, "sponsors", { name: "Another" });
+	sqlite.prepare("UPDATE sponsors SET archived = 1 WHERE id = ?").run(other);
+	await renew(db, order, { starts: "2027-02-01" }, ACTOR, NOW);
+	sqlite.prepare("UPDATE sponsors SET archived = 1 WHERE id = ?").run(sponsor);
+	await assert.rejects(renew(db, order, { starts: "2027-03-01" }, ACTOR, NOW), /Its sponsor is archived/);
+});

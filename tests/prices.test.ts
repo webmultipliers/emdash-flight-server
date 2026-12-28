@@ -450,3 +450,14 @@ test("a flight that a break divided is one line on its sponsor's page", async ()
 		["$100.00", "$400.00", "$500.00"],
 	);
 });
+
+test("a flight that ends within a month is due to whoever had a share on its own days", async () => {
+	const { db, placement, due, set, post, flight } = await deal(["500", "0"]);
+	await add(db, "flights", { starts: "2027-01-01", ends: "2027-01-15" }, flight);
+	await set({ [`flight-${flight}`]: "500", [`mention-${post}`]: "0" });
+	await closeMonths(db, NOW);
+	const give = (name: string, starts: string) => setShare(db, { of: `placement:${placement}`, name, percent: "50", starts }, "2027-01", ACTOR, NOW);
+	await give("Ana", "2027-01-16");
+	await give("Ben", "2027-01-11");
+	assert.deepEqual(await due("2027-02-05"), [["2027-01", "2027-01", 8333]], "half of what 5 of its 15 days cost, and nothing for who came later");
+});

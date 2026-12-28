@@ -642,6 +642,9 @@ test("a value every object has isn't one of the choices", async () => {
 		),
 		/kind of order/,
 	);
+	const booking = { sponsored: "X", desc: "X", ctatext: "X", url: "https://x.example/", kind: "paid", starts: "2027-01-01", placements: [placement] };
+	// An HTML ad is made and checked on its own screen first.
+	for (const format of ["constructor", "html"]) await assert.rejects(book(db, { ...booking, format }, ACTOR, NOW), /Choose a text ad, an image ad or a banner/);
 	assert.equal((await everything(db)).version, version);
 });
 

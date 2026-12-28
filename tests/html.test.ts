@@ -302,3 +302,13 @@ test("only who can change an ad uploads its files", async () => {
 	);
 	assert.match(await (await send(ADMINISTRATOR, bytes("no"))).text(), /isn’t a zip/);
 });
+
+test("a file nobody knows is deleted once it is old, and never while it can still be on its way", async () => {
+	const { db } = await setUp();
+	const { bucket, files } = storage();
+	await bucket.put(`ads/${"a".repeat(32)}/ad.js`, bytes("x"));
+	await tidyCode(db, bucket, NOW + 3600);
+	assert.equal(files.size, 1);
+	await tidyCode(db, bucket, NOW + 3 * 86400);
+	assert.equal(files.size, 0);
+});

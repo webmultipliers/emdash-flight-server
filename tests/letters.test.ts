@@ -9,6 +9,7 @@ import { say } from "../src/flight/approvals.ts";
 import { recordPayment } from "../src/flight/billing.ts";
 import { rememberServer } from "../src/flight/address.ts";
 import { correspond, letterDue, reportDays, sendLetter, sendLetters, skipLetter } from "../src/flight/letters.ts";
+import { setLink } from "../src/flight/links.ts";
 import { readEvent, takeReturned } from "../src/flight/returned.ts";
 import { ask, bookRequest, declineRequest, deleteRequest } from "../src/flight/requests.ts";
 import { type Kind, type Letter, MOST_PEOPLE, recipients } from "../src/flight/sending.ts";
@@ -200,12 +201,15 @@ test("payments are asked for a week before and once after, and not when they are
 		list()[0].text,
 		/^Hello,\n\n\$1,250\.50 for your ad on Shop \(January 12, 2027 to January 31, 2027\) is due on January 20, 2027\. The reference is INV-7\./,
 	);
+	assert.match(list()[0].text, /You can pay from your private page:\nhttps:\/\/ads\.example\/order\//);
+	await setLink(db, order, "order", false, ACTOR, NOW + 4 * DAY);
 	await change({}, NOW + 11 * DAY);
 	assert.deepEqual(
 		list().map((one) => one.kind),
 		["late"],
 		"one that was never sent makes way",
 	);
+	assert.doesNotMatch(list()[0].text, /You can pay/, "its page is turned off");
 	await recordPayment(db, order, { amount: "1250.50", day: "2027-01-21", reference: "", back: false }, ACTOR, NOW + 11 * DAY);
 	await correspond(db, NOW + 11 * DAY);
 	assert.deepEqual(list(), []);

@@ -137,7 +137,16 @@ test("one screen says what is free in a month, who has a day, and what ends befo
 		{ name: "May", from: 31, to: 61 },
 		{ name: "June", from: 62, to: 91 },
 	]);
-	assert.equal(lanes.find((one) => one.key.startsWith("mentions"))?.free, "One is planned");
+	const planned = lanes.find((one) => one.key.startsWith("mentions"));
+	assert.equal(planned?.free, "One is planned");
+	assert.equal(planned?.cells[19]?.sold, 0, "one of a draft isn't sold yet");
+	// An order that is paused says so on its bar, and no other does.
+	const waits = await everything(db);
+	const bars = (status: string) => {
+		const its = { ...waits, orders: waits.orders.map((one) => (one.id === order ? { ...one, status } : one)) };
+		return calendar(its as typeof waits, bookedIn(its as typeof waits, NOW), { from: "2027-01-01" }, NOW).lanes[0].bars.map((one) => one.paused);
+	};
+	assert.deepEqual([bars("authorized"), bars("paused")], [[undefined], [true]]);
 
 	// Its first month starts today, and what is over is neither free nor sold.
 	const january = at({}).lanes[0];

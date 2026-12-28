@@ -19,6 +19,8 @@ export function stripe() {
 		denied: [] as string[],
 		down: false,
 		unknown: false,
+		/** The fault it answers with, or 0. */
+		busy: 0,
 		small: false,
 		/** What happens here while it answers, by the path that was asked. */
 		meanwhile: null as ((path: string) => Promise<unknown> | undefined) | null,
@@ -39,6 +41,7 @@ export function stripe() {
 			await it.meanwhile?.(path);
 			if (it.down) throw new TypeError("fetch failed");
 			if (it.unknown) return wrong(401);
+			if (it.busy) return wrong(it.busy);
 			if (it.denied.some((one) => path.startsWith(one))) return wrong(403);
 			if (path === "checkout/sessions") {
 				if (it.small) return wrong(400, "amount_too_small");

@@ -414,3 +414,30 @@ test("a form that is only tried says the same as one that is saved", async () =>
 	const values = { name: "X", days: 7, placements: [String(placement), String(news.placement)], voice: 0, amount: "", currency: "" };
 	assert.ok(await wouldSave(db, "packages", null, values, ACTOR, NOW));
 });
+
+test("a proposal for several websites says what the placements of all of them did", async () => {
+	const { db, sqlite, sell, placement, news, blog, kept } = await network();
+	const put = sqlite.prepare("INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES (?, ?, 1, ?, 1, ?, ?, 0)");
+	const asked = sqlite.prepare("INSERT INTO requests (day, placement_id, requests) VALUES (?, ?, ?)");
+	for (let one = 20; one <= 31; one++)
+		for (const [spot, site, served] of [
+			[placement, 1, 1000],
+			[news.placement, news.site, 200],
+			[blog.placement, blog.site, 30],
+			[kept, 1, 400000],
+		]) {
+			put.run(`2026-12-${one}`, spot, site, served, served / 2);
+			asked.run(`2026-12-${one}`, spot, served);
+		}
+	const pack = await sell({ network: "text" });
+	const offer = { sponsor: "Contoso", starts: "2027-02-01", ends: "2027-01-24", note: "", price: "", past: true };
+	const said = async (pack: number) => {
+		await propose(db, "packages", pack, offer, ACTOR, NOW);
+		const [one] = await proposalsFrom(db, "packages", pack);
+		return (await proposalPage(new Request(`${SERVER}/proposal/x`), db, String(one.key), async () => false, NOW)).text();
+	};
+	// 12 days of 1,230 views. What is no part of the network isn't in it.
+	assert.match(await said(pack), /asked for an ad 14,760, served 14,760, seen 7,380/);
+	const one = await sell({ site_id: String(news.site), name: "News only", placements: [String(news.placement)] });
+	assert.match(await said(one), /asked for an ad 2,400, served 2,400, seen 1,200/);
+});

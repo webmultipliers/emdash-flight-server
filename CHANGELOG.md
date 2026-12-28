@@ -4,7 +4,8 @@ What each version changes for someone who runs a server, the newest first. Where
 
 | Released (UTC) | Versions |
 | --- | --- |
-| December 27, 2026 | 0.101.1 and later |
+| December 28, 2026 | 0.103.0 and later |
+| December 27, 2026 | 0.101.1 to 0.102.2 |
 | December 26, 2026 | 0.99.9 to 0.101.0 |
 | December 25, 2026 | 0.59.0 to 0.99.8 |
 | December 24, 2026 | 0.29.0 to 0.58.0 |

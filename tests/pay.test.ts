@@ -705,3 +705,43 @@ test("in a sandbox everything works and is called a test", async () => {
 	assert.equal((await paid()).length, 0, "a test that was removed stays gone");
 	await save(db, "orders", order, { amount: "10" }, ACTOR, NOW);
 });
+
+test("money in another currency than the order's isn't counted on it, and the operator hears of it", async () => {
+	const { service, press, look, paid, its, alerts } = await paying();
+	await press();
+	service.pays({ currency: "eur" });
+	await look();
+	assert.deepEqual([(await paid()).length, (await its()).received], [0, 0]);
+	assert.equal(alerts().length, 1);
+	assert.match(alerts()[0], /in USD now, so the payment isn’t counted on it/);
+});
+
+test("a fault of Stripe's own passes, and is no reason to doubt the order", async () => {
+	for (const busy of [429, 500, 503]) {
+		const { service, press, db, order } = await paying();
+		service.busy = busy;
+		assert.equal((await press()).status, 503);
+		assert.notEqual((await attemptsOf(db, order))[0].status, "failed", `${busy}: only what Stripe refuses for good has failed`);
+		service.busy = 0;
+		assert.equal((await press()).status, 200);
+	}
+});
+
+test("a part of the price says that a draft goes live only where it does", async () => {
+	const terms = { status: "draft", prepaid: true, deposit: true, parts: "2027-01-15 250.50\n2027-02-15 1000" };
+	/** The first part is paid after the operator changed the order. */
+	const said = async (more: Values) => {
+		const its = await paying(terms);
+		await its.press();
+		await add(its.db, "orders", more, its.order);
+		its.service.pays();
+		await its.look();
+		assert.match(its.alerts().at(-1) ?? "", /\$1,000\.00 is still owed/);
+		return [/enough for it to go live/.test(its.alerts().at(-1) ?? ""), (await its.its()).status];
+	};
+	assert.deepEqual(await said({}), [true, "authorized"]);
+	assert.deepEqual(await said({ status: "authorized" }), [false, "authorized"], "it runs already");
+	assert.deepEqual(await said({ prepaid: false }), [false, "draft"], "the operator authorizes it");
+	assert.deepEqual(await said({ deposit: false }), [false, "draft"], "all of it comes first");
+	assert.deepEqual(await said({ held_until: "2027-01-09" }), [false, "draft"], "its days are free again");
+});

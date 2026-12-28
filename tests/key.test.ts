@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { count } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
-import { dropOldKeys, keyOf, prove, replaceKey } from "../src/flight/key.ts";
+import { dropOldKeys, keyOf, lastingKey, prove, replaceKey, serverId } from "../src/flight/key.ts";
 import { preview, previewToken } from "../src/flight/preview.ts";
 import { issue, LIFE } from "../src/flight/tokens.ts";
 import { d1, NOW, setUp } from "./helpers.ts";
@@ -111,4 +111,35 @@ test("tokens nobody can prove cost one look for a whole request, and a few in a 
 	const before = asked.times;
 	assert.equal(await prove(db, "not a token"), null);
 	assert.equal(asked.times, before);
+});
+
+test("another started Worker may sign with the old key for a few minutes more, and that still counts", async () => {
+	const { db, seen, served } = await showing();
+	const old = await keyOf(db);
+	await replaceKey(db, NOW, true);
+	const made = (issued: number) => issue({ site: 1, placement: 1, flight: 1, creative: 1, issued }, old);
+	await seen(await made(NOW + 280), 285);
+	assert.equal(served(), 1);
+	await seen(await made(NOW + 700), 705);
+	assert.equal(served(), 1);
+});
+
+test("a started Worker finds a replaced key by itself after a while, also where nothing was signed with it", async (t) => {
+	t.mock.timers.enable({ apis: ["Date"], now: NOW * 1000 });
+	const { db, sqlite } = await showing();
+	const other = d1(sqlite);
+	const old = await keyOf(other);
+	await replaceKey(db, NOW, true);
+	assert.equal(await keyOf(other), old);
+	t.mock.timers.tick(301_000);
+	assert.notEqual(await keyOf(other), old);
+	assert.equal(await keyOf(other), await keyOf(db));
+});
+
+test("what a server is called, and which ad a reader of an email gets, outlive a replaced key", async () => {
+	const { db } = await showing();
+	const before = [await serverId(db), await lastingKey(db)];
+	assert.match(before[0], /^[0-9a-f]{16}$/);
+	await replaceKey(db, NOW, false);
+	assert.deepEqual([await serverId(db), await lastingKey(db)], before);
 });

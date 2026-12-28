@@ -75,7 +75,9 @@ These hold everywhere:
 
 ## Checks
 
-`pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs them and the build on every pull request, with `pnpm cover` for the tests: it fails when they reach less of the code than the floor in `package.json`, the proof as a job of its own with an empty database. A wrong count or a late pause fails it, and a slow decision doesn't.
+`pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs them and the build on every pull request, with `pnpm cover` for the tests: it fails when they reach less of the code than the floor in `package.json`. The proof is a job of its own with an empty database. A wrong count or a late pause fails it, and a slow decision doesn't.
+
+Four tests are lists that a new thing has to join, and fail until it does: `tests/reached.test.ts` when no test loads a file of `src/`, `tests/middleware.test.ts` when an address of the admin isn't in `DOORS` with who may open it, `tests/pressed.test.ts` when a button of the admin does nothing, and `tests/screens.test.ts` when a screen can't be drawn. A test draws and presses a part of the admin with `tests/screen.ts`; what comes after a press is awaited there with `shown()` or `until()`, because it comes later on a busy computer.
 
 ## Skills
 

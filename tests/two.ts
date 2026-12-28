@@ -43,7 +43,7 @@ export async function two() {
 		INSERT INTO waitlist (site_id, package_id, starts, ends, email, at, freed) VALUES (${site}, ${packaged}, '${day(3)}', '${day(9)}', 'wait@secret.example', 1, 1);
 		INSERT INTO proposals (site_id, package_id, key, sponsor, price, ends, words, at) VALUES (${site}, ${packaged}, 'SECRET key', 'SECRET prospect', '$1', '${day(9)}', '{}', 1);
 		INSERT INTO agreement_asks (order_id, site_id, publisher, sponsor, at) VALUES (${order}, ${site}, 'SECRET publisher', 'SECRET business', 1);
-		INSERT INTO agreements (order_id, words, hash, deal, name, at) VALUES (${order}, '{}', 'SECRET hash', '', 'SECRET signer', 1);
+		INSERT INTO agreements (order_id, words, hash, deal, name, at) VALUES (${order}, '{"number":"1","site":"","publisher":"","sponsor":"","lines":[],"price":"","terms":"","says":[]}', 'SECRET hash', '', 'SECRET signer', 1);
 		INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('l', 'live', ${order}, ${site}, 1, 'boss@secret.example', 'SECRET subject', 'SECRET', 'draft', 0);
 		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) VALUES ('${day(-1)}', ${placement}, ${flight}, ${site}, ${creative}, 777777), ('${day(-1)}', ${records.placement}, ${records.flight}, ${records.site}, ${records.creative}, 5);
 		INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('${day(-1)}', ${site}, ${flight}, 'bot', 777777);

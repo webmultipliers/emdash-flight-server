@@ -12,10 +12,12 @@ import {
 	paidFor,
 	partsWith,
 	quoting,
+	sayPrice,
 	sendPicture,
 	takeBack,
 	type Wish,
 	type Weighed,
+	waitingOn,
 } from "../src/flight/amend.ts";
 import { payments, recordPayment, tieToChanges } from "../src/flight/billing.ts";
 import { journalOf } from "../src/flight/books.ts";
@@ -596,4 +598,72 @@ test("an AI app reads what waits with its order, and answers it", async () => {
 	const done = await call("answer_order_change", { order_id: order, change_id: (await asked()).id, answer: "use" });
 	assert.equal(done.result, "The order is changed.");
 	assert.equal((await its()).amount, 125050 + 84711);
+});
+
+test("what a change does to the price is said for more, for less, for nothing and for what isn't known", () => {
+	const said = (price: number | null) => sayPrice({ price, currency: "USD" });
+	assert.deepEqual([said(null), said(0), said(1), said(-1050)], ["To be agreed", "Nothing", "$0.01 more", "$10.50 back, as credit"]);
+});
+
+test("another banner has the size of the one it takes the place of, or twice that", async () => {
+	const { db, sqlite, order, placement, creative, back, asked } = await changing();
+	await add(db, "placements", { formats: ["text", "banner"], sizes: ["300x250"] }, placement);
+	await add(db, "creatives", { format: "banner", img: "01JQ0000000000000000000001.png", alt: "A wide one", img_width: "728", img_height: "90" }, creative);
+	const { bucket } = storage();
+	const path = new URL(back).pathname;
+	const send = async (width: number, height: number) => {
+		const png = new Uint8Array(200).fill(7);
+		png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+		new DataView(png.buffer).setUint32(16, width);
+		new DataView(png.buffer).setUint32(20, height);
+		const body = new FormData();
+		for (const [name, value] of Object.entries({ do: "picture", ad: String(creative) })) body.set(name, value);
+		body.set("picture", new File([png], "new.png", { type: "image/png" }));
+		const request = new Request(`${SERVER}${path}`, { method: "POST", headers: { Origin: SERVER }, body });
+		return orderPage(request, db, "order", path.split("/")[2], async () => false, NOW, stripe().send, bucket);
+	};
+	// It was made for another placement, so the sizes of this one aren't its own.
+	const refused = await send(300, 250);
+	assert.equal(refused.status, 422);
+	assert.match(await refused.text(), /300 × 250\. It needs to be 728 × 90/);
+	assert.equal(await asked(), undefined);
+	assert.equal((await send(1456, 180)).status, 303);
+	assert.equal((await asked()).order_id, order);
+	// One that has a size of its placement can take any of them.
+	sqlite.prepare("UPDATE creatives SET img_width = 600, img_height = 500 WHERE id = ?").run(creative);
+	assert.match(await (await send(728, 90)).text(), /728 × 90\. It needs to be 300 × 250/);
+	assert.equal((await send(300, 250)).status, 303);
+});
+
+test("the operator is told which change that waits is in the way of another booking", async () => {
+	const said = async (theirs: number, wish: Wish) => {
+		const { db, order, other, ask } = await changing({ voice_most: 40 });
+		if (theirs > 0) await other(theirs);
+		assert.equal((await ask(wish)).did, "waits");
+		return (await waitingOn(db, order, NOW)).map((one) => one.crowded);
+	};
+	assert.deepEqual([await said(50, share(60)), await said(30, share(60)), await said(0, share(60))], [[true], [false], [false]]);
+});
+
+test("a booking without a last day, or with a goal, has no break its sponsor can ask for", async () => {
+	const goal = await changing();
+	await add(goal.db, "flights", { ...goal.flightValues, voice: 10, goal: 5000 });
+	assert.match(String(await goal.quote(pause("2027-01-15", 5))), /until it was shown a number of times/, "one of its two flights has a goal");
+	const open = await changing({}, { ends: "" });
+	assert.match(String(await open.quote(pause("2027-01-15", 5))), /no last day/);
+	const off = await changing({}, {}, { enabled: false });
+	assert.equal(typeof (await off.quote(pause("2027-01-15", 5))), "string");
+});
+
+test("the page says in which direction a share needs no answer", async () => {
+	const said = async (pack: Values) => {
+		const { db, back } = await changing(pack);
+		const path = new URL(back).pathname;
+		const page = await orderPage(new Request(`${back}?change=1`), db, "order", path.split("/")[2], async () => false, NOW, stripe().send);
+		return /((?:From|Down|Up)[^<]*? needs no answer|Shop answers this\.)/.exec(await page.text())?.[1];
+	};
+	assert.deepEqual(
+		[await said({ voice_most: 0 }), await said({ voice_least: 0 }), await said({ voice_least: 0, voice_most: 0 })],
+		["Down to 20% needs no answer", "Up to 60% needs no answer", "Shop answers this."],
+	);
 });

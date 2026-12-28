@@ -1,12 +1,15 @@
 /** What the admin is given before EmDash answers: Flight first, a sponsor's file, and what an app may ask for. */
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { saveBooks } from "../src/flight/books.ts";
 import { ADMINISTRATOR } from "../src/flight/alerts.ts";
-import { add, setUp } from "./helpers.ts";
+import { add, d1, setUp, storage } from "./helpers.ts";
 import { env } from "./platform.ts";
+import { two } from "./two.ts";
 
 const { onRequest } = await import("../src/middleware.ts");
 
@@ -170,4 +173,172 @@ test("a page that takes a file runs its own script and nothing else", async () =
 		names.add(once);
 	}
 	assert.equal(names.size, 3, "another word each time");
+});
+
+/** Every address of Flight's own under the admin, with what it answers to an administrator, to someone who sells for every site and to someone without a job. */
+const DOORS: [path: string, methods: string[], administrator: number, seller: number][] = [
+	["flight-backup.zip", ["GET"], 200, 403],
+	["flight-restore", ["GET", "POST"], 200, 403],
+	["flight-import", ["GET", "POST"], 200, 403],
+	["flight-import-example.csv", ["GET"], 200, 403],
+	["flight-revive", ["GET"], 200, 403],
+	["flight-revive.sql", ["GET"], 200, 403],
+	["flight-books.csv?file=journal&month=2026-01&currency=USD", ["GET"], 200, 403],
+	["flight-templates", ["GET", "POST"], 200, 403],
+	["flight-templates?id=1", ["GET"], 200, 200],
+	["flight-report.csv?sponsor=1&from=2027-01-01&to=2027-01-31", ["GET"], 200, 200],
+	["flight-html?creative=1", ["GET", "POST"], 200, 200],
+	["flight-versions?creative=1", ["GET"], 200, 200],
+];
+
+test("who can open each address of the admin that isn't a screen", async () => {
+	const its = await two();
+	const { db, creative } = its;
+	Object.assign(env, { FLIGHT_DB: db, DB: db, MEDIA: storage().bucket });
+	await add(db, "creatives", { format: "html", alt: "Hosting" }, creative);
+	await saveBooks(db, { program: "xero", received: "1", balances: "2", income: "3", credits: "4", tax: "x" });
+	await its.ada.press("template-keep", { view: "packages", id: its.theirs.packages });
+	await its.job("sell", "all");
+	const people = { ada: { id: "ada", role: 50 }, sam: { id: "sam", role: 20 }, kim: { id: "kim", role: 10 } };
+	for (const [name, methods, administrator, seller] of DOORS) {
+		const path = `/_emdash/admin/${name}`;
+		for (const method of methods) {
+			const posted = method === "POST";
+			const status = async (who: keyof typeof people) => {
+				const user = { ...people[who], email: `${who}@example.com`, data: { adminLayout: {} } };
+				return (posted ? await send(path, "no such file", user) : await visit(path, user)).status;
+			};
+			// Whoever may send a file hears what is wrong with this one.
+			const may = (is: number) => (posted && is === 200 ? 422 : is);
+			assert.deepEqual([await status("ada"), await status("sam"), await status("kim")], [may(administrator), may(seller), 403], `${method} ${name}`);
+			assert.equal(
+				await (await visit(path, undefined, method)).text(),
+				await (await EMDASH()).text(),
+				`${method} ${name}: whoever isn't signed in is EmDash's to refuse`,
+			);
+		}
+	}
+	// One that is added to the code belongs in the list above.
+	const known = new Set(DOORS.map(([name]) => name.split("?")[0]));
+	const files = readdirSync(new URL("../src", import.meta.url), { recursive: true, encoding: "utf8" }).filter((one) => /\.tsx?$/.test(one));
+	const named = files.flatMap((one) =>
+		[...readFileSync(new URL(`../src/${one}`, import.meta.url), "utf8").matchAll(/(?:_emdash\/admin|\$\{ADMIN\})\/(flight-[\w.-]*\w)/g)].map(
+			([, name]) => name,
+		),
+	);
+	assert.deepEqual(
+		[...new Set(named)].filter((one) => !known.has(one)),
+		[],
+	);
+});
+
+/** Send a file from the server's own page. */
+const send = (path: string, body: Uint8Array | string, user: object) => {
+	const url = new URL(path, "https://ads.example");
+	const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
+	const headers = { Origin: url.origin, "X-EmDash-Request": "1", "Content-Length": String(bytes.length) };
+	const request = new Request(url, { method: "POST", headers, body: bytes as Uint8Array<ArrayBuffer> });
+	return (onRequest as unknown as Handler)({ request, url, locals: { emdash: { db: {} }, user }, redirect: () => new Response() }, EMDASH);
+};
+const ADA = { ...person(ADMINISTRATOR), id: "ada", email: "ada@example.com" };
+const quiet = async <T>(does: () => Promise<T>): Promise<T> => {
+	const real = console.error;
+	console.error = () => {};
+	try {
+		return await does();
+	} finally {
+		console.error = real;
+	}
+};
+
+test("the backup that is downloaded makes an empty server the same, and no other", async () => {
+	const old = await setUp();
+	const shelf = storage();
+	Object.assign(env, { FLIGHT_DB: old.db, DB: shelf.library, MEDIA: shelf.bucket });
+	const sent = await visit("/_emdash/admin/flight-backup.zip", ADA);
+	assert.match(sent.headers.get("Content-Disposition") ?? "", /^attachment; filename="flight-backup-\d{4}-\d\d-\d\d\.zip"$/);
+	assert.equal(sent.headers.get("Cache-Control"), "no-store");
+	const file = new Uint8Array(await sent.arrayBuffer());
+
+	const path = "/_emdash/admin/flight-restore";
+	assert.match(await (await visit(path, ADA)).text(), /has records already/);
+	assert.equal((await send(path, file, ADA)).status, 422, "never over records that are there");
+	const sqlite = new DatabaseSync(":memory:");
+	const db = d1(sqlite);
+	Object.assign(env, { FLIGHT_DB: db, DB: storage().library, MEDIA: storage().bucket });
+	assert.match(await (await visit(path, ADA)).text(), /This server becomes the one in the file/);
+	assert.equal((await send(path, "no zip", ADA)).status, 422);
+	const done = await send(path, file, ADA);
+	assert.equal(done.status, 200);
+	assert.match(((await done.json()) as { message: string }).message, /^Restored: \d+ records and counts, and 0 pictures\.$/);
+	const names = (one: DatabaseSync) => one.prepare("SELECT name FROM sponsors UNION SELECT name FROM orders ORDER BY 1").all();
+	assert.deepEqual(names(sqlite), names(old.sqlite));
+
+	Object.assign(env, { FLIGHT_DB: {} });
+	const failed = await quiet(() => send(path, file, ADA).catch(() => new Response(null, { status: 500 })));
+	assert.equal(failed.status, 500);
+});
+
+test("the file for Revive says what doesn't go along, and has the sponsors in it", async () => {
+	const { db } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db, DB: storage().library });
+	const html = await (await visit("/_emdash/admin/flight-revive", ADA)).text();
+	assert.match(html, /flight-revive\.sql" download/);
+	assert.match(html, /What doesn’t go along/);
+	assert.doesNotMatch(html, /<form/);
+	const file = await visit("/_emdash/admin/flight-revive.sql", ADA);
+	assert.match(file.headers.get("Content-Disposition") ?? "", /filename="revive-.*\.sql"/);
+	assert.match(await file.text(), /INSERT INTO[\s\S]*Northwind/);
+});
+
+test("templates go out as a file and come back on another server, where nothing is used yet", async () => {
+	const its = await two();
+	Object.assign(env, { FLIGHT_DB: its.db, DB: its.db });
+	await its.ada.press("template-keep", { view: "packages", id: its.theirs.packages });
+	const path = "/_emdash/admin/flight-templates";
+	const file = await (await visit(`${path}?id=1`, ADA)).text();
+	assert.match(file, /SECRET package/);
+	assert.equal((await visit(`${path}?id=99`, ADA)).status, 404);
+
+	const { db } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db });
+	assert.equal((await send(path, "{}", ADA)).status, 422);
+	assert.equal((await send(path, file, ADA)).status, 200);
+	assert.deepEqual(
+		(await db.prepare("SELECT waits FROM templates").all()).results.map((one) => one.waits),
+		[1],
+	);
+});
+
+test("an ad's versions stand beside it only on a website of ours, for who can answer them", async () => {
+	const { db, creative, order } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db, DB: db });
+	const path = `/_emdash/admin/flight-versions?creative=${creative}`;
+	const ad = JSON.stringify({ sponsored: "New words" });
+	await db
+		.prepare("INSERT INTO ad_answers (creative_id, order_id, at, status, ad, note, reply) VALUES (?, ?, 1, 'new', ?, '', '')")
+		.bind(creative, order, ad)
+		.run();
+	const shown = await visit(path, ADA);
+	assert.match(shown.headers.get("Content-Security-Policy") ?? "", /frame-src https: http:;/);
+	const html = await shown.text();
+	assert.equal([...html.matchAll(/<iframe[^>]*src="https:\/\/shop\.example\/[^"]*flight-preview=/g)].length, 2);
+	const away = await visit(`${path}&page=${encodeURIComponent("https://elsewhere.example/")}`, ADA);
+	assert.match(away.headers.get("Content-Security-Policy") ?? "", /frame-src 'self';/);
+	const refused = await away.text();
+	assert.match(refused, /full address of a page on one of your sites/);
+	assert.doesNotMatch(refused, /flight-preview=/);
+	for (const id of ["99", "0", "x"]) assert.equal((await visit(`/_emdash/admin/flight-versions?creative=${id}`, ADA)).status, 404);
+	await db.prepare("INSERT INTO staff (person, job, sites) VALUES ('one', 'read', '')").run();
+	assert.equal((await visit(path, person(20))).status, 403);
+});
+
+test("the example to fill in is a spreadsheet, and the admin opens when a menu can't be kept", async () => {
+	const { db } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db });
+	const sent = await visit("/_emdash/admin/flight-import-example.csv", ADA);
+	assert.equal(sent.headers.get("Content-Disposition"), 'attachment; filename="bookings.csv"');
+	assert.ok((await sent.text()).split("\n").length > 1);
+	const without = await quiet(() => visit("/_emdash/admin", { id: "one", role: ADMINISTRATOR }));
+	assert.equal(without.headers.get("Location"), "/_emdash/admin/plugins/flight/overview");
 });

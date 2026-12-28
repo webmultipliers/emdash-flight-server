@@ -61,6 +61,11 @@ test("a price is spread over its days, and a closed month stays as it was", asyn
 			["2027-01", 62000],
 		]);
 	const lines = await earnedLines(db, "2027-01", "2027-06", at("2027-06-10"));
+	assert.deepEqual(
+		(await earnedLines(db, "2027-02", "2027-03", at("2027-06-10"))).map((one) => [one.month, one.of, one.amount]),
+		lines.filter((one) => one.month === "2027-02" || one.month === "2027-03").map((one) => [one.month, one.of, one.amount]),
+		"from a month to a month, both included",
+	);
 	assert.equal(
 		lines.reduce((sum, one) => sum + one.amount, 0),
 		90000,

@@ -33,6 +33,7 @@ test("the companies of an ad are typed, and found in its code", () => {
 	const typed = readCompanies("Partner.example 755, fonts.example none");
 	assert.deepEqual(typed, { companies: "partner.example 755,fonts.example none", bad: null });
 	assert.equal(readCompanies("partner 755").bad, "partner 755");
+	assert.equal(readCompanies("partner.example 755 756").bad, "partner.example 755 756");
 	assert.equal(needed(["ads.partner.example", "fonts.example"], typed.companies), "755");
 	assert.equal(needed(["ads.partner.example", "other.example"], typed.companies), "755,?".split(",").sort().join());
 	assert.equal(needed([], "hidden.example 9"), "9", "one that only a script loads can be named");

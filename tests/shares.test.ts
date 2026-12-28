@@ -127,6 +127,8 @@ test("nobody gives away more than all of it, on any day, or twice at once", asyn
 	for (const percent of ["", "-1", "101", "1.234", "x"]) await assert.rejects(give({ percent }), /percent/);
 	await assert.rejects(give({ of: "placement:999" }), /Choose/);
 	await assert.rejects(give({ name: "Zoe", percent: "0" }), /no share/);
+	await give({ name: "Cy", percent: "0", starts: "2027-04-01" });
+	await assert.rejects(give({ percent: "20", starts: "2026-12-31" }), /months before are closed/);
 	await assert.rejects(remove(db, "placements", placement, ACTOR, NOW), /in use/);
 });
 
@@ -144,4 +146,16 @@ test("an order booked from a package knows it, and so does its renewal", async (
 	sqlite.prepare("UPDATE orders SET package_id = 3 WHERE id = ?").run(order);
 	const { id } = await renew(db, order, { starts: "2027-06-01" }, ACTOR, NOW);
 	assert.equal(sqlite.prepare("SELECT package_id FROM orders WHERE id = ?").get(id)?.package_id, 3);
+});
+
+test("a flight that ends within a month counts for its own days, and a share from after it has no part", () => {
+	const flights = [
+		{ placement: 7, amount: 1000, starts: "2027-04-01", ends: "2027-04-10" },
+		{ placement: 8, amount: 3000, starts: "2027-04-11", ends: "2027-04-30" },
+	];
+	const parts = [share(1, 50, { starts: "2027-04-06" }), share(2, 10, { record_id: 8, starts: "2027-04-01" })];
+	assert.deepEqual(amounts([line(4000, { flights })], parts, order({ placements: [7, 8] })), [
+		[1, 250],
+		[2, 300],
+	]);
 });

@@ -331,7 +331,11 @@ test("a question is read or refused", () => {
 	);
 	for (const bad of [
 		null,
+		undefined,
+		"shop",
 		{ v: 1, site: "shop", placements: [] },
+		{ v: 1, site: "shop", placements: [null] },
+		{ v: 1, site: "shop", placements: ["a"] },
 		{ v: 1, site: "The Shop", placements: [{ id: "a" }] },
 		{ v: 1, site: "shop", placements: Array(21).fill({ id: "a" }) },
 	])

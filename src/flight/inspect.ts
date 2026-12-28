@@ -7,9 +7,11 @@
 import { adsOf, split } from "./ads.ts";
 import { readSaid, UNKNOWN } from "./consent.ts";
 import { countryOf } from "./countries.ts";
-import { booked } from "./decide.ts";
+import { booked, mailable } from "./decide.ts";
 import { formatOf } from "./formats.ts";
 import { explain, inTurn, type Reason, stepsOf, THANKS, THANKS_ID, thanks } from "./engine.ts";
+import { leadsTo, visitOf } from "./mail.ts";
+import { isEmail } from "./positions.ts";
 import { thanked } from "./named.ts";
 import { DEVICES, keysAt, parts, readKeys, SOURCES } from "./pages.ts";
 import { readLanguages } from "./languages.ts";
@@ -17,7 +19,7 @@ import { type Records, standing } from "./store.ts";
 import { dayIn, weekHourIn } from "./time.ts";
 
 /** Why the whole placement stays empty, whatever is booked: it or its site is off, or the site waits for a yes. */
-export type Shut = "site-off" | "placement-off" | "waits";
+export type Shut = "site-off" | "email-off" | "placement-off" | "waits";
 
 export interface Tested {
 	placement: number;
@@ -65,7 +67,7 @@ export interface Tested {
 
 /** Test what a form asked for, or a phone on the first placement's front page. Null when there is no placement. */
 export async function inspect(db: D1Database, all: Records, values: Record<string, unknown>, now: number): Promise<Tested | null> {
-	const placement = all.placements.find((one) => one.id === Number(values.placement)) ?? all.placements[0];
+	const placement = all.placements.find((one) => one.id === Number(values.placement)) ?? all.placements.find((one) => !isEmail(one.position));
 	const site = all.sites.find((one) => one.id === placement?.site_id);
 	if (!placement || !site) return null;
 	const text = (name: string, or: string) => (typeof values[name] === "string" && values[name] !== "" ? (values[name] as string).trim() : or);
@@ -159,6 +161,65 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 					reason,
 					state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "",
 					ads: flight ? split(inTurn(flight, visit)).map(({ creative, part }) => ({ creative, part })) : [],
+				};
+			})
+			.sort((a, b) => b.chance - a.chance),
+	};
+}
+
+/** What a placement in an email gives its readers at this moment. */
+export interface Mailed {
+	placement: number;
+	/** Why nothing shows at all, or nothing. */
+	shut?: Shut;
+	/** The part of the readers who get nothing. */
+	nothing: number;
+	flights: {
+		id: number;
+		/** The part of the readers who get one of its ads, from 0 to 1. */
+		chance: number;
+		reason: Reason | Shut | null;
+		state: string;
+		/** Its ads that readers get, the part of all readers each has, and where a click on it goes. */
+		ads: { creative: number; part: number; to: string }[];
+	}[];
+}
+
+/** The same for an email: who gets which picture now, why the others stay out, and where a click leads. Null when no email has a placement. */
+export async function inspectMail(db: D1Database, all: Records, values: Record<string, unknown>, now: number): Promise<Mailed | null> {
+	const its = all.placements.filter((one) => isEmail(one.position));
+	const placement = its.find((one) => one.id === Number(values.placement)) ?? its[0];
+	const email = all.sites.find((one) => one.id === placement?.site_id);
+	if (!placement || !email) return null;
+	const shut: Shut | undefined = !email.enabled ? "email-off" : !placement.enabled ? "placement-off" : undefined;
+	const found = shut ? null : await mailable(db, email.key, placement.key, now, new Map());
+	const visit = found && visitOf(found, now);
+	const { reasons, chances } =
+		found && visit ? explain(found.flights, found.today, visit, [], stepsOf(found.placement)) : { reasons: new Map(), chances: new Map<number, number>() };
+	return {
+		placement: placement.id,
+		...(shut && { shut }),
+		nothing: Math.max(0, 1 - [...chances.values()].reduce((sum, one) => sum + one, 0)),
+		flights: all.flights
+			.filter((one) => one.placement_id === placement.id)
+			.map((one) => {
+				const reason: Reason | Shut | null = shut ?? reasons.get(one.id) ?? null;
+				const { state, problems } = standing(one, all, now);
+				const flight = found?.flights.find((each) => each.id === one.id);
+				const chance = chances.get(one.id) ?? 0;
+				return {
+					id: one.id,
+					chance,
+					reason,
+					state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "",
+					ads:
+						found && visit && flight && chance > 0
+							? split(inTurn(flight, visit)).map(({ creative, part }) => ({
+									creative,
+									part: chance * part,
+									to: leadsTo(found, { flight: one.id, creative }, now) ?? "",
+								}))
+							: [],
 				};
 			})
 			.sort((a, b) => b.chance - a.chance),

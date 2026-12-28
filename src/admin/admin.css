@@ -106,6 +106,10 @@
 .flight-screen > [data-block="fields"] > div > div > div {
 	text-align: start;
 }
+/* An ad in an email, no wider than emails are. */
+.flight-screen > [data-mail] {
+	max-width: 37.5rem;
+}
 .flight-screen > [data-block="fields"] .truncate {
 	white-space: normal;
 	overflow-wrap: anywhere;

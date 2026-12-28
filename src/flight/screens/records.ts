@@ -31,7 +31,7 @@ import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts"
 import { fromUnits, KINDS, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { disputesOf, renewsOn } from "../billing.ts";
-import { homeOf, offerProblems, type Site, stoppedWord, sellerOf, websOf } from "../sites.ts";
+import { homeOf, offerProblems, type Site, stoppedWord, websOf } from "../sites.ts";
 import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
 import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
@@ -121,7 +121,7 @@ import {
 import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable, prospectTable } from "./tables.ts";
 import { pitching } from "./prospects.ts";
 import { isEmail, isMarked, placeOf, whereTo } from "../positions.ts";
-import { NOT_YET, SERVICES, tagOf } from "../mail.ts";
+import { IN_EMAIL, mailSetup, SETUP, unfinished } from "./mailing.ts";
 import { scriptTag, slotTag } from "../snippet.ts";
 
 /** The most days that are listed openly below their chart. */
@@ -1285,33 +1285,6 @@ function stopped(server: string): Block[] {
 		: [];
 }
 
-/** The tab with the code of a placement in an email. */
-const IN_EMAIL = "In your email";
-
-/** What goes in the email: the tag for each newsletter service, and what to know before a send. */
-function mailPanel(one: Placement, all: Records, server: string): { label: string; blocks: Block[] } {
-	const site = all.sites.find((each) => each.id === one.site_id);
-	const home = homeOf(sellerOf(site, all.sites), server);
-	return {
-		label: IN_EMAIL,
-		blocks: [
-			{
-				type: "context",
-				text: "Paste this where the ad goes in your email. It is a picture in a link: this server chooses the ad when the email is opened, and each reader keeps theirs. Write “Sponsored” over it yourself.",
-			},
-			...SERVICES.flatMap(({ name, email, reader, says }): Block[] => [
-				{ type: "section", text: `${name}. ${says}` },
-				{ type: "code", language: "jsonc", code: tagOf(home, site?.key ?? "", one, email, reader) },
-			]),
-			{ type: "context", text: NOT_YET },
-			{
-				type: "context",
-				text: "Every load of the picture is counted, and a load is not a person: Apple Mail loads pictures before anyone opens the email, and Gmail loads them again. Where a reader’s mail program blocks pictures, nothing is counted until they click.",
-			},
-		],
-	};
-}
-
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
 export function implementation(site: Records["sites"][number], all: Records, server: string, developers = true): Block[] {
 	const slots = all.placements.filter((one) => one.site_id === site.id && isMarked(one)).map(slotTag);
@@ -1988,7 +1961,12 @@ function tabbed(
 						],
 					},
 					...(isEmail(one.position)
-						? [mailPanel(one, all, server)]
+						? [
+								{
+									label: IN_EMAIL,
+									blocks: mailSetup([one], all.sites.find((each) => each.id === one.site_id) as Site, all, server, details.arrived ?? [], true),
+								},
+							]
 						: [
 								{
 									label: "Spot",
@@ -2085,16 +2063,8 @@ function tabbed(
 						blocks: [heading("Placements", add), placementTable(its, all, details.lately ?? new Map())],
 					},
 					{
-						label: "Setup",
-						blocks:
-							its.length === 0
-								? [{ type: "section", text: "Add a placement first. Its code is here then, to paste in your email.", accessory: add } as Block]
-								: its.length === 1
-									? mailPanel(its[0], all, server).blocks
-									: [
-											{ type: "section", text: "Each placement has a code of its own:" } as Block,
-											{ type: "actions", elements: its.map((each) => go(each.name, { view: "placements", id: each.id, tab: IN_EMAIL })) } as Block,
-										],
+						label: SETUP,
+						blocks: [...mailSetup(its, one, all, server, details.arrived ?? [])],
 					},
 					{
 						label: "Results",
@@ -2115,6 +2085,8 @@ function tabbed(
 					...(one.sold_with === 0 ? [{ label: "For sponsors", blocks: selling(one, all, server, today) }] : []),
 					{ label: "Settings", blocks: [form] },
 				],
+				// Until its picture was loaded, that is what is left to do.
+				...(unfinished(its, details.arrived ?? []) && { first: SETUP }),
 			};
 		}
 		case "packages": {

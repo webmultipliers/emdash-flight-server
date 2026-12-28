@@ -137,7 +137,7 @@ On the Overview, open **Book it all in one form**. Write the ad, tick its placem
 
 ### If it doesn't show
 
-Open the flight: it says what it does and what is in its way. **Testing**, **Ads** says for one page why each flight wins or loses. [When a slot stays empty](implementation.md#when-a-slot-stays-empty) has the reasons that are on the website.
+Open the flight: it says what it does and what is in its way. **Testing**, **Ads** says for one page, or one email, why each flight wins or loses. [When a slot stays empty](implementation.md#when-a-slot-stays-empty) has the reasons that are on the website.
 
 ## Lists
 

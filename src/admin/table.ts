@@ -116,6 +116,7 @@ const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
 		"As sold (estimate)",
 		"More than sold",
 		"Done",
+		"Works",
 		"Answered",
 	],
 	error: ["Not running", "Overdue", "Not sent", "Came back", "Hold ended", "Failed", "No answer"],
@@ -135,6 +136,7 @@ const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
 		"Needs a link",
 		"Sent back",
 		"Not allowed",
+		"Check its code",
 	],
 	info: ["Held", "Invited", "Offered", "Draft", "Order draft", "In line", "Planned", "Scheduled", "Done for today", "Waits for its hours"],
 };

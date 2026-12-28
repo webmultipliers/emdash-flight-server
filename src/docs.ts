@@ -37,6 +37,7 @@ const NAMES: Record<string, string> = {
 	"own-domain": "Your own domain",
 	consent: "Consent",
 	privacy: "Privacy",
+	traffic: "Traffic quality",
 	costs: "Costs and limits",
 	scaling: "How Flight scales",
 	backup: "Backups",

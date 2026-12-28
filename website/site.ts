@@ -76,6 +76,7 @@ const SEARCHED: Record<string, string> = {
 	selling: "Set up sponsorship packages, prices and a media kit",
 	start: "Sell your first ad on your own website",
 	tour: "One sponsorship in eleven screens",
+	traffic: "Keep bots and fake views out of your ad numbers",
 	updating: "Update your ad server, or go back a version",
 	wordpress: "Show sponsors’ ads on WordPress",
 };
@@ -205,7 +206,7 @@ export function tiers(): Tiers {
 /** The guides by what someone came to do. One that no group names is in the last. */
 const GROUPS: [string, string[]][] = [
 	["Start", ["start", "tour", "readme", "network", "compare", "never", "costs"]],
-	["Sell", ["selling", "bookings", "payments", "accounting", "emails"]],
+	["Sell", ["selling", "bookings", "traffic", "payments", "accounting", "emails"]],
 	["Put ads on your website", ["ads", "wordpress", "ghost-and-emdash", "implementation", "client", "email-ads"]],
 	["Look after your readers", ["consent", "privacy"]],
 	["Connect other programs", ["importing", "connections", "api", "ai"]],

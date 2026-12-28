@@ -6,12 +6,14 @@ import { test } from "node:test";
 
 import { AS_FILES } from "../scripts/smaller.mjs";
 
+import { exampleOf } from "../src/flight/formats.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { write } from "../src/flight/mail.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
+import { saveRules } from "../src/flight/rules.ts";
 import type { Values } from "../src/flight/store.ts";
 import { metered } from "../src/flight/usage.ts";
-import { add, setUp } from "./helpers.ts";
+import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 import "./platform.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
@@ -41,7 +43,8 @@ async function server() {
 	const ask = (path: string, init?: RequestInit) => handleFlight(new Request(SERVER + path, init), env);
 	const post = (path: string, body: unknown, origin = "https://shop.example") =>
 		ask(path, { method: "POST", headers: { Origin: origin }, body: typeof body === "string" ? body : JSON.stringify(body) }) as Promise<Response>;
-	return { ...records, ask, post, most, limit: () => (most.reader = 0) };
+	const send = (request: Request) => handleFlight(request, env) as Promise<Response>;
+	return { ...records, ask, send, post, most, limit: () => (most.reader = 0) };
 }
 
 test("other addresses are left to EmDash", async () => {
@@ -250,4 +253,60 @@ test("a link in an email that is only looked at isn't a click", async () => {
 	// What waits to be written belongs to the database as the router reads it.
 	await write(metered(db, "ads"));
 	assert.deepEqual({ ...sqlite.prepare("SELECT SUM(clicks) AS clicks, SUM(automatic) AS automatic FROM email_totals").get() }, { clicks: 1, automatic: 2 });
+});
+
+test("what a page tells is counted, by who it came from: a reader, a hosting company, or someone the operator blocked", async (t) => {
+	t.mock.timers.enable({ apis: ["Date"], now: NOW * 1000 });
+	const { send, db, sqlite, placement, creative } = await server();
+	const blocks = { addresses: "192.0.2.7", agents: "ExampleMonitor", countries: "NL", networks: "64500" };
+	await saveRules(db, 0, blocks, ACTOR, NOW);
+	const READER = { address: "198.51.100.4", agent: "Mozilla/5.0 Firefox/140", country: "US", network: 7922 };
+	const from = async (path: string, sender: object, body: object) => {
+		const { address, agent, country, network } = { ...READER, ...sender };
+		const headers = { Origin: "https://shop.example", "CF-Connecting-IP": address, "User-Agent": agent };
+		const request = new Request(SERVER + path, { method: "POST", headers, body: JSON.stringify({ v: 1, ...body }) });
+		Object.defineProperty(request, "cf", { value: { asn: network, country } });
+		return (await send(request)).json() as Promise<Record<string, never>>;
+	};
+	const decided = async () => (await from("/v1/decide", {}, { site: "shop", placements: [{ id: "top" }] })).placements[0] as { token: string };
+	const counted = () => ({ ...sqlite.prepare("SELECT served, seen, clicks FROM totals").get() });
+	const refused = () =>
+		Object.fromEntries(
+			(sqlite.prepare("SELECT reason, refused FROM refused").all() as { reason: string; refused: number }[]).map((one) => [one.reason, one.refused]),
+		);
+
+	const { token } = await decided();
+	t.mock.timers.tick(3000);
+	const told = { token, events: ["served", "seen"] };
+	const others = [{ address: "192.0.2.7" }, { agent: "ExampleMonitor/2" }, { country: "NL" }, { network: 64500 }];
+	for (const sender of others) assert.deepEqual(await from("/v1/count", sender, told), { ok: true });
+	assert.deepEqual([counted(), refused()], [{}, { blocked: 4 }]);
+	await from("/v1/count", { network: 16509 }, told);
+	assert.deepEqual([counted(), refused()], [{}, { blocked: 4, hosting: 1 }]);
+	await from("/v1/count", {}, told);
+	assert.deepEqual(
+		[counted(), refused()],
+		[
+			{ served: 1, seen: 1, clicks: 0 },
+			{ blocked: 4, hosting: 1 },
+		],
+	);
+
+	// An answer to a poll goes by the same rules, and whoever isn't counted still sees how others answered.
+	await add(db, "placements", { formats: ["poll"] }, placement);
+	await add(db, "creatives", { ...exampleOf("poll"), answers: "Yes\nNo" }, creative);
+	const poll = await decided();
+	t.mock.timers.tick(3000);
+	const answer = { token: poll.token, events: ["served", "seen"], act: "answer:1" };
+	for (const sender of [...others, { network: 16509 }]) assert.equal((await from("/v1/answer", sender, answer)).of, 0);
+	assert.equal((await from("/v1/answer", {}, answer)).of, 1);
+});
+
+test("whoever the operator shows no ads is told that nothing is there", async () => {
+	const { post, db } = await server();
+	await saveRules(db, 0, { automated: "none" }, ACTOR, NOW);
+	const body = { v: 1, site: "shop", placements: [{ id: "top" }, { id: "top" }] };
+	const answer = (await (await post("/v1/decide", { ...body, automated: true })).json()) as Record<string, unknown>;
+	assert.deepEqual([answer.ok, answer.count, answer.placements], [true, true, [{ keep: false }, { keep: false }]]);
+	assert.ok(Number(answer.again) > 0, "it may ask again later");
 });

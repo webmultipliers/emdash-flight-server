@@ -254,6 +254,24 @@ test("readers who hid its sponsor are a reason it got less, on the days they did
 	assert.deepEqual(why(await look(other)), [], "the other one got more, and nobody hid it");
 });
 
+test("views that were left out are a reason it got less, on the days they were: over a limit, or unlike readers", async () => {
+	const { day, look, flight, other, sqlite, site } = await auditing(50, 50);
+	for (const one of DAYS) day(one, 1000, { [flight]: 200, [other]: 500 });
+	assert.deepEqual(why(await look()), [["unknown", 9]]);
+	const out = sqlite.prepare("INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES (?, ?, ?, ?, ?)");
+	out.run(written(2), site, flight, "ceiling", 300);
+	out.run(written(3), site, flight, "over-hour", 300);
+	out.run(written(4), site, flight, "unlike", 300);
+	// What was put back, what isn't its own, and what is left out of everyone's counts anyway are no reason.
+	out.run(written(5), site, flight, "unlike", 0);
+	out.run(written(6), site, other, "ceiling", 300);
+	out.run(written(7), site, flight, "repeat", 300);
+	assert.deepEqual(why(await look()).toSorted(), [
+		["ceiling", 2],
+		["unlike", 1],
+	]);
+});
+
 test("drafts, house ads and other people's sites aren't audited", async () => {
 	const { db, site, order, flight, theirs, other } = await auditing();
 	assert.equal((await audit(db, { sponsor: 0, from: written(1), to: written(31) }, NOW)).all.length, 2);

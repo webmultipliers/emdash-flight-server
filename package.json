@@ -2,7 +2,7 @@
   "name": "emdash-flight-server",
   "private": true,
   "description": "Flight, an ad server for any website, built with EmDash and Cloudflare.",
-  "version": "0.104.0",
+  "version": "0.104.1",
   "license": "MIT",
   "repository": "github:webmultipliers/emdash-flight-server",
   "type": "module",

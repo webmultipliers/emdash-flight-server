@@ -414,3 +414,30 @@ test("topics that were ticked join a site's list, and keep what is on it", async
 	const refused = await submit(`tags:sites:${ids.site}`, { page: "https://elsewhere.example/" });
 	assert.match(JSON.stringify(refused.blocks), /The page couldn’t be read/);
 });
+
+test("a website's own rules are saved on its page, where a mistake keeps what was typed", async () => {
+	const { submit, press, site, db, sqlite } = await admin();
+	await add(db, "sites", { name: "Blog", key: "blog", domains: "blog.example", time_zone: "UTC" });
+	const kept = () =>
+		sqlite
+			.prepare("SELECT site_id FROM traffic_rules ORDER BY site_id")
+			.all()
+			.map((one) => one.site_id);
+	assert.equal(heading(await submit("traffic:0", { hosting: "count" })), "Traffic quality");
+	assert.equal(heading(await submit(`traffic:${site}`, { hosting: "none" })), "Traffic quality on Shop");
+	assert.deepEqual(kept(), [0, site]);
+	const wrong = await submit(`traffic:${site}`, { addresses: "nowhere" });
+	assert.deepEqual([heading(wrong), wrong.toast?.type], ["Traffic quality on Shop", "error"]);
+	assert.match(JSON.stringify(wrong), /"initial_value":"nowhere"/);
+	const all = await submit("traffic:0", { addresses: "nowhere" });
+	assert.deepEqual([heading(all), all.toast?.type], ["Traffic quality", "error"]);
+	await press("traffic-drop", site);
+	assert.deepEqual(kept(), [0]);
+	// One that can't be done says why, on the page it was pressed on.
+	const again = await press("traffic-drop", "gone");
+	assert.deepEqual([heading(again), again.toast?.type], ["Traffic quality", "error"]);
+	for (const action of ["take-out", "are-readers"]) {
+		const gone = await press(action, { id: 999, placement: 1 });
+		assert.deepEqual([heading(gone), gone.toast?.type], ["Reports", "error"], action);
+	}
+});

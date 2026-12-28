@@ -27,6 +27,7 @@ interface Asked {
 	placements: { id: string; keys: string[]; sizes: string[] }[];
 	hidden?: string[];
 	visit?: object;
+	automated?: boolean;
 }
 
 /** A page's own side of a test: its address, its markup, what runs before the script, and more of the site's settings. */
@@ -1107,4 +1108,20 @@ test("a page's words and tags are read once for all its slots, and again when th
 		"what the page says now is read",
 	);
 	close();
+});
+
+test("a browser that a program runs says so with each question and each count, and no other does", async () => {
+	for (const runs of [true, false]) {
+		const bodies: { automated?: boolean }[] = [];
+		const { asked, window, close } = await page(TEXT, IN_VIEW, {
+			before: `window.sent = []; Object.defineProperty(navigator, "webdriver", { value: ${runs} });
+				const plain = window.fetch; window.fetch = (url, init) => { window.sent.push(init.body); return plain(url, init); };`,
+		});
+		window.dispatchEvent(new window.Event("pagehide"));
+		bodies.push(...(window as unknown as { sent: string[] }).sent.map((one) => JSON.parse(one)));
+		assert.equal(asked.length, 1);
+		assert.ok(bodies.length > 1, "the question, and what was counted");
+		for (const body of bodies) assert.equal(body.automated, runs || undefined);
+		close();
+	}
 });

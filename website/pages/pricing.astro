@@ -1,0 +1,68 @@
+---
+import { FIRST, MOST_ADS, plans, told } from "../cost.ts";
+import Page from "../Page.astro";
+import { BASE, NAME, tiers } from "../site.ts";
+
+const steps = tiers();
+const first = told(steps, FIRST.views, FIRST.density);
+---
+
+<Page title={`What it costs to run your own ad server: ${NAME}`} description="Type in your pageviews and see what your own ad server costs a month. Most small websites pay nothing, and bigger ones start at $5." path="pricing" live>
+	<noscript><style is:inline set:html=".calculator { display: none !important; }" /></noscript>
+	<section class="band pricing" aria-labelledby="pricing">
+		<h1 id="pricing">What will it cost you?</h1>
+		<p class="lead">Flight is free. You pay only Cloudflare, which runs it for you, and most small websites pay nothing.</p>
+		<div class="calculator">
+			<div class="asks">
+				<p>
+					<label for="views">Pageviews a month</label>
+					<input id="views" type="text" inputmode="numeric" autocomplete="off" value={FIRST.views.toLocaleString("en-US")} aria-describedby="views-help views-wrong" />
+					<span class="small" id="views-help">How many pages your readers open in a month, on all your websites together.</span>
+					<span class="wrong" id="views-wrong" hidden>Type a number, such as 250,000.</span>
+				</p>
+				<p>
+					<label for="density">Ads on each page</label>
+					<input id="density" type="number" inputmode="decimal" min="1" max={MOST_ADS} step="any" autocomplete="off" value={FIRST.density} aria-describedby="density-help density-wrong" />
+					<span class="small" id="density-help">How many ads a reader sees on one page.</span>
+					<span class="wrong" id="density-wrong" hidden>Type a number from 1 to {MOST_ADS}.</span>
+				</p>
+			</div>
+			<div class="answer">
+				<p class="price"><strong id="price">{first.price}</strong> a month</p>
+				<p class="summary" id="summary" role="status">{first.summary}</p>
+				<dl>
+					<div><dt>Ads a month</dt><dd id="ads">{first.ads}</dd></div>
+					<div><dt>Your plan</dt><dd id="name">{first.name}</dd></div>
+					<div><dt>Room to grow</dt><dd id="room">{first.room}</dd></div>
+				</dl>
+			</div>
+		</div>
+		<script is:inline type="application/json" id="tiers" set:html={JSON.stringify(steps)} />
+	</section>
+
+	<section class="band plans" aria-labelledby="plans-title">
+		<h2 id="plans-title">What each plan holds</h2>
+		<table id="plans">
+			<thead><tr><th scope="col">Cloudflare plan</th><th scope="col">Ads a month</th><th scope="col">You pay a month</th></tr></thead>
+			<tbody>
+				{plans(steps).map(({ name, holds, price }, at) => <tr aria-current={at === first.plan ? "true" : undefined}><th scope="row">{name}</th><td>{holds}</td><td>{price}</td></tr>)}
+			</tbody>
+		</table>
+		<p>The free plan counts by the day: about {steps.day.toLocaleString("en-US")} ads, and then no more until midnight UTC. <a href={`${BASE}docs/costs`}>How the costs work</a></p>
+		<p class="small">These numbers are based on Flight’s published Cloudflare usage estimates. Actual costs can vary with ad type, email ads, and traffic patterns.</p>
+	</section>
+
+	<section class="band own" aria-labelledby="own">
+		<h2 id="own">Start on the free plan</h2>
+		<div>
+			<p>Move to the $5 plan when your readers need it. Flight takes no cut of what sponsors pay you.</p>
+			<p class="actions">
+				<a class="main" href={`${BASE}docs/start`}>Install your own</a>
+				<a href={`${BASE}tour`}>See one booking first</a>
+			</p>
+		</div>
+	</section>
+</Page>
+<script>
+	import "../pricing.ts";
+</script>

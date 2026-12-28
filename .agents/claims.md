@@ -32,7 +32,7 @@ Someone reads these again at the times below, and whenever a release changes wha
 | Where | When | What to open |
 | --- | --- | --- |
 | `docs/compare.md` | Every three months, and before the project is announced anywhere | Each program's own pages, which the lines link to |
-| `docs/costs.md`, and the prices in `README.md` | Every three months | Cloudflare's prices for Workers, D1 and R2. Measure again only after a change to what one ad reads or writes |
+| `docs/costs.md`, which the calculator follows, and the prices in `README.md` | Every three months | Cloudflare's prices for Workers, D1 and R2. Measure again only after a change to what one ad reads or writes |
 | `docs/ai.md`, the table of apps | Every three months | Each app's own page about MCP servers |
 | `docs/consent.md` and `docs/email-ads.md` | Every six months | The guides of the consent tools and of the email services |
 | `docs/ghost-and-emdash.md`, `docs/wordpress.md` and `docs/own-domain.md` | When a new major version of one comes out | A fresh installation of it |

@@ -169,17 +169,18 @@ async function fill({ get, db, sqlite }) {
 	}
 	// Two weeks of readers in one placement, and then a program there, which is taken out of the counts.
 	const hour = Math.floor(NOW / 3600) - 3;
-	const { judgeCrowds } = await get("src/flight/judged.ts");
-	const usual = sqlite.prepare("INSERT INTO crowds (placement_id, hour, crowd) VALUES (?, ?, ?)");
+	const { judgeCrowds, say } = await get("src/flight/judged.ts");
+	const usual = sqlite.prepare("INSERT INTO crowds (placement_id, hour, came, crowd) VALUES (?, ?, ?, ?)");
 	for (let ago = 1; ago <= 336; ago++)
-		usual.run(top, hour - ago, JSON.stringify([701, 702, 703].map((network) => [network, 4, 5 + (ago % 4), 3, 4 + (ago % 3)])));
+		usual.run(top, hour - ago, 27 + 3 * ((ago % 4) + (ago % 3)), JSON.stringify([701, 702, 703].map((network) => [network, 4, 5 + (ago % 4), 3, 4 + (ago % 3)])));
 	await visits(decide, db, 100, hour * 3600 + 60, async (answer) => {
 		const { token } = answer.placements[0];
 		if (token) await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, hour * 3600 + 65, false, 16509);
 	});
 	await judgeCrowds(db, (hour + 2) * 3600);
 	if (sqlite.prepare("SELECT COUNT(*) AS n FROM set_aside").get().n !== 1)
-		throw new Error("Nothing was set aside, so nothing says what an older version makes of it.");
+		throw new Error("Nothing was flagged, so nothing says what an older version makes of it.");
+	await say(db, sqlite.prepare("SELECT id FROM set_aside").get().id, "out", actor, NOW);
 	await closeMonths(db, NOW);
 	await sumUp(db, NOW);
 	return { mail, orders: sqlite.prepare("SELECT COUNT(*) AS n FROM orders").get().n };

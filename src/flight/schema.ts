@@ -1167,6 +1167,9 @@ export const MIGRATIONS: string[][] = [
 		"CREATE TABLE IF NOT EXISTS traffic_rules (site_id INTEGER PRIMARY KEY, rules TEXT NOT NULL)",
 		"CREATE INDEX IF NOT EXISTS set_aside_hour ON set_aside (hour)",
 	],
+	// 0.107.0: an email with placements of its own is kept beside the sites, because everything that names a site names one the same way.
+	// `sold_with` is the site whose terms, invoices and page for sponsors it shares, or 0 for one that has its own.
+	["ALTER TABLE sites ADD COLUMN channel TEXT NOT NULL DEFAULT 'web'", "ALTER TABLE sites ADD COLUMN sold_with INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

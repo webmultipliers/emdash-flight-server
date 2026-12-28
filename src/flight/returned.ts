@@ -69,7 +69,7 @@ export async function takeReturned(db: D1Database, bodies: unknown[], now: numbe
 				db,
 				{
 					subject: "An email to a sponsor came back",
-					text: `${why}\n\nIt is under Emails in the admin, with the address it went to. Cloudflare may send nothing more to that address, so ask the sponsor for another one and send it again from there.`,
+					text: `${why}\n\nIt is in the Outbox in the admin, with the address it went to. Cloudflare may send nothing more to that address, so ask the sponsor for another one and send it again from there.`,
 				},
 				now,
 			),

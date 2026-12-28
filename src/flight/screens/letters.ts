@@ -47,7 +47,7 @@ export function letters(id: Place["id"], all: Records, { emails, templates }: De
 	if (!one) {
 		const [on, silent] = [all.sites.filter((site) => site.letters), all.sites.filter((site) => site.letters && !site.reply_to)];
 		return [
-			{ type: "header", text: "Emails" },
+			{ type: "header", text: "Outbox" },
 			{
 				type: "context",
 				text:

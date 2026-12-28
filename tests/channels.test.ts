@@ -17,7 +17,7 @@ import { showOrder } from "../src/flight/sponsor.ts";
 import { type Flight, lately, type Order, type Placement } from "../src/flight/store.ts";
 import { addDays } from "../src/flight/time.ts";
 import { watch } from "../src/flight/watch.ts";
-import { add, always, d1, everything, NOW, setUp } from "./helpers.ts";
+import { add, always, d1, everything, NOW, setUp, emailOf } from "./helpers.ts";
 
 const { mediaKit } = await import("../src/flight/kit.ts");
 
@@ -29,7 +29,7 @@ const NOTHING = { served: 0, seen: 0, clicks: 0 };
 async function both() {
 	const made = await setUp();
 	const { db, sqlite, site, sponsor, order, flight, placement, creative } = made;
-	const mail = await add(db, "placements", { site_id: String(site), name: "Weekly email", key: "weekly", position: "email", sizes: ["600x100"] });
+	const mail = await add(db, "placements", { site_id: String(await emailOf(db, site)), name: "Weekly email", key: "weekly", sizes: ["600x100"] });
 	const banner = await add(db, "creatives", {
 		sponsor_id: String(sponsor),
 		format: "banner",
@@ -322,7 +322,7 @@ test("days between two emails raise no alarm, and an email that stopped does, on
 	assert.deepEqual(about(await told(db, later(5))), [], "five days after a weekly email");
 	assert.deepEqual(about(await told(db, later(13))), []);
 	const [quiet, ...more] = about(await told(db, later(14)));
-	assert.match(quiet, /^No email loads the ad in Weekly email of Shop any more\n[\s\S]*more than 7 days/);
+	assert.match(quiet, /^No email loads the ad in Weekly email of Weekly any more\n[\s\S]*more than 7 days/);
 	assert.deepEqual(more, []);
 	assert.deepEqual(about(await told(db, later(15))), []);
 	asked(mail, "2027-01-26", 100);
@@ -336,7 +336,7 @@ test("a send is no rush, and a booking that ends without one email is told", asy
 	await add(db, "flights", { ends: "2027-01-14" }, mailed);
 	assert.deepEqual(await told(db, later(1)), [], "days are left for an email to go out");
 	const [never, ...more] = await told(db, later(3));
-	assert.match(never, /^Northwind’s ad wasn’t in any email yet\n[\s\S]*Weekly email on Shop/);
+	assert.match(never, /^Northwind’s ad wasn’t in any email yet\n[\s\S]*Weekly email on Weekly/);
 	assert.deepEqual(more, []);
 	asked(mail, "2027-01-13", 90000);
 	const [fixed, ...rest] = await told(db, later(3) + 3600);

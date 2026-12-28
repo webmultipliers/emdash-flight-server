@@ -10,9 +10,10 @@ import { ADMINISTRATOR } from "./alerts.ts";
 import { type Listed, load, naming } from "./load.ts";
 import { withoutLinks } from "./links.ts";
 import { ready } from "./schema.ts";
-import { beyond, isShared, listOf } from "./scope.ts";
+import { beyond, isShared } from "./scope.ts";
 import type { View } from "./screens.ts";
 import { said } from "./screens/shared.ts";
+import { sellers } from "./sites.ts";
 import { type Actor, Problem, type Values } from "./store.ts";
 
 /** Each job includes the ones before it. */
@@ -97,7 +98,7 @@ const CHANGES: Partial<Record<Listed, Job>> = {
 /** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
 const OPEN: View[] = [
 	...(["overview", "requests", "deals", "letters", "templates", "availability", "test", "trial", "reports", "finances", "activity"] as const),
-	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
+	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites", "emails"] as const),
 ];
 
 /** Whether a job is enough for a change to one kind of record. */
@@ -250,9 +251,11 @@ export async function whoIs(db: D1Database, user: { id: string; role: number } |
 	return { job: found.job, sites: await limitedTo(db, found.sites.split(",").map(Number)) };
 }
 
-/** The sites someone is limited to. Where there is no other one, everything is theirs, also what isn't used yet. */
+/** The sites someone is limited to, with the emails that are sold with them. Where there is no other one, everything is theirs, also what isn't used yet. */
 export async function limitedTo(db: D1Database, sites: number[]): Promise<number[] | undefined> {
-	return (await db.prepare(`SELECT 1 FROM sites WHERE id NOT IN ${listOf(sites)}`).first()) ? sites : undefined;
+	const { results } = await db.prepare("SELECT id, sold_with FROM sites").all<{ id: number; sold_with: number }>();
+	const theirs = results.filter((one) => sites.includes(one.id) || sites.includes(one.sold_with));
+	return theirs.length < results.length ? [...sites, ...theirs.map((one) => one.id).filter((id) => !sites.includes(id))] : undefined;
 }
 
 const NOT_YOURS = "Your job here doesn’t include that. Ask an administrator.";
@@ -427,7 +430,7 @@ export async function setJob(db: D1Database, users: D1Database, id: string, valu
 	const someone = (await people(db, users)).find((one) => one.id === id);
 	if (!someone) throw new Problem("That person is gone.");
 	if (someone.administrator) throw new Problem("An administrator can do everything. Change their role under Users first.");
-	const { sites } = await load(db, { now });
+	const sites = sellers((await load(db, { now })).sites);
 	const asked = (Array.isArray(values.sites) ? values.sites : []).map(Number);
 	// With a single site the form doesn't ask.
 	const chosen = sites.length === 1 ? sites : sites.filter((one) => asked.includes(one.id));

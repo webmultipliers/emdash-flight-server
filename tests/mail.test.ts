@@ -24,7 +24,7 @@ import { type MailDid, mailDid, sayMail } from "../src/flight/report.ts";
 import { showOrder } from "../src/flight/sponsor.ts";
 import { ready } from "../src/flight/schema.ts";
 import { standing } from "../src/flight/store.ts";
-import { add, everything, NOW, r2, setUp } from "./helpers.ts";
+import { add, everything, NOW, r2, setUp, emailOf } from "./helpers.ts";
 
 const READER: Sender = { bot: false, ahead: false, hosted: false, flood: false, only: false };
 const PNG = (letter: string) => `${letter.repeat(26)}.png`;
@@ -35,7 +35,7 @@ async function sending() {
 	const made = await setUp();
 	const { db, sqlite, site, sponsor, order } = made;
 	const { bucket } = r2();
-	const news = await add(db, "placements", { site_id: String(site), name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	const news = await add(db, "placements", { site_id: String(await emailOf(db, site)), name: "Newsletter", key: "news", sizes: ["600x100"] });
 	const banner = async (owner: number, letter: string, url: string) => {
 		await bucket.put(PNG(letter), new TextEncoder().encode(`picture ${letter}`));
 		return add(db, "creatives", { sponsor_id: String(owner), format: "banner", img: PNG(letter), img_width: 1200, img_height: 200, alt: "An ad", url });
@@ -154,9 +154,11 @@ test("a placement in an email takes banners of one size, and can't become one of
 	const all = await everything(db);
 	const made = all.placements.find((one) => one.id === news);
 	assert.deepEqual([made?.formats, made?.sizes, made?.selector, made?.position], ["banner", "600x100", "", "email"]);
-	await assert.rejects(add(db, "placements", { site_id: String(site), name: "Two", position: "email", sizes: ["600x100", "728x90"] }), /one size/);
-	await assert.rejects(add(db, "placements", { site_id: String(site), name: "None", position: "email" }), /at least one size/);
+	const email = String(made?.site_id);
+	await assert.rejects(add(db, "placements", { site_id: email, name: "Two", sizes: ["600x100", "728x90"] }), /one size/);
+	await assert.rejects(add(db, "placements", { site_id: email, name: "None" }), /at least one size/);
 	await assert.rejects(add(db, "placements", { position: "email", sizes: ["600x100"] }, placement), /Add a new one/);
+	await assert.rejects(add(db, "placements", { site_id: String(site), name: "On a page", position: "email", sizes: ["600x100"] }), /Add the email first/);
 	await assert.rejects(add(db, "placements", { position: "afterend", selector: "main" }, news), /stays one/);
 	// What needs a page isn't shown where nothing is sold.
 	await add(db, "placements", { fill_1: "thanks", fill_2: "network", fill_3: "house" }, news);
@@ -190,8 +192,8 @@ test("each reader gets one ad, the same every time, and their click goes to it",
 	assert.deepEqual([total("served"), total("clicks"), total("seen"), rows("emails"), rows("email_marks")], [600, 300, 0, 1, 0]);
 	assert.deepEqual([total("requests", "requests"), total("filled", "requests")], [600, 600]);
 	assert.deepEqual([total("loads", "email_totals"), total("clicks", "email_totals")], [600, 300]);
-	// A link gets the site's tags, and keeps what it had.
-	assert.match((await clicks(readers(1)[0])) ?? "", /utm_source=shop&utm_medium=sponsorship&utm_campaign=order-\d+&utm_content=news$/);
+	// A link gets the email's tags, and keeps what it had.
+	assert.match((await clicks(readers(1)[0])) ?? "", /utm_source=weekly1&utm_medium=sponsorship&utm_campaign=order-\d+&utm_content=news$/);
 });
 
 test("a click finds its ad though no picture was ever loaded", async () => {

@@ -206,8 +206,10 @@ async function upload(red) {
 	assert.ok(response.ok, "The picture wasn't taken.");
 	return data.item.storageKey;
 }
-await submit("save:placements:new", { site_id: siteId, key: "letter", name: "letter", position: "email", sizes: ["600x100"] });
-const letter = (await list("/placements")).find((one) => one.site === site && one.open.label.endsWith(" letter")).open.value.id;
+await submit("save:emails:new", { name: `Email ${run}`, key: `email-${run}`, sold_with: siteId });
+const emailId = (await list("/emails")).find((one) => one.open.label === `Email ${run}`).open.value.id;
+await submit("save:placements:new", { site_id: emailId, key: "letter", name: "letter", sizes: ["600x100"] });
+const letter = (await list("/placements")).find((one) => one.site === `Email ${run}` && one.open.label.endsWith(" letter")).open.value.id;
 const ADS = { first: 40, second: 120, own: 200 };
 for (const [name, red] of Object.entries(ADS))
 	await submit("book", {

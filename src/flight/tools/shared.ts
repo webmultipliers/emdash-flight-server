@@ -126,6 +126,7 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		goals: "what the site's own ads can lead to, one on a line: a name for the page's code, then what to call it, such as signup Sign-ups",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
+	emails: { name: "" },
 	placements: {
 		site_id: "only when it is made",
 		name: "",
@@ -335,7 +336,8 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 	},
 };
 
-export const TABLES = Object.keys(FIELDS) as [Table, ...Table[]];
+/** The kinds a tool can name. An email isn't one yet. */
+export const TABLES = Object.keys(FIELDS).filter((one) => one !== "emails") as [Table, ...Table[]];
 export const FIELD_LIST = TABLES.map(
 	(table) =>
 		`${table}: ${Object.entries(FIELDS[table])

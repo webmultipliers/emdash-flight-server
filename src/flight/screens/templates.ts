@@ -11,6 +11,7 @@ import { LETTERS, type WORDED } from "../sending.ts";
 import type { Records } from "../store.ts";
 import { type Filled, FROM, KINDS, STARTS, type Template } from "../templates.ts";
 import { fields } from "./forms.ts";
+import { websOf } from "../sites.ts";
 import { go, heading, open, opens, said, table } from "./shared.ts";
 
 /** Where the middleware gives out and takes a file of them. */
@@ -180,7 +181,9 @@ function template(one: Template, all: Records, given: Record<string, string>, se
 		];
 	const use: ActionElement[] =
 		one.kind === "terms"
-			? all.sites.slice(0, MOST).map((site) => go(`Use on ${site.name}`, { view: "sites", id: site.id, tab: "Settings", given: { template: String(one.id) } }))
+			? websOf(all.sites)
+					.slice(0, MOST)
+					.map((site) => go(`Use on ${site.name}`, { view: "sites", id: site.id, tab: "Settings", given: { template: String(one.id) } }))
 			: one.kind === "email"
 				? []
 				: [
@@ -210,7 +213,7 @@ function template(one: Template, all: Records, given: Record<string, string>, se
 			? [
 					{
 						type: "context",
-						text: `For the email “${LETTERS[one.values.for as (typeof WORDED)[number]]}”. Open one that waits for you under Emails, and start from this.`,
+						text: `For the email “${LETTERS[one.values.for as (typeof WORDED)[number]]}”. Open one that waits for you in the Outbox, and start from this.`,
 					} as Block,
 				]
 			: []),

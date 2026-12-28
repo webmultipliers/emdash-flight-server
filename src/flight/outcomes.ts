@@ -15,7 +15,7 @@ import { goalsOf } from "./goals.ts";
 import { newKey } from "./links.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE, listOf } from "./scope.ts";
-import { allows, type SiteRow, toSite } from "./sites.ts";
+import { allows, SELLER, type SiteRow, toSite } from "./sites.ts";
 import { type Actor, must, Problem } from "./store.ts";
 import { BY_AD } from "./sums.ts";
 import { counts, REFUSED_EXACT, steps } from "./tally.ts";
@@ -133,7 +133,7 @@ export async function reach(db: D1Database, body: unknown, origin: string | null
 	await ready(db);
 	const row = await db
 		.prepare(
-			`SELECT s.*, f.creative_id, f.turns, f.more FROM flights f JOIN orders o ON o.id = f.order_id JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = p.site_id
+			`SELECT s.*, f.creative_id, f.turns, f.more FROM flights f JOIN orders o ON o.id = f.order_id JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = ${SELLER("p.site_id")}
 			WHERE f.id = ?1 AND s.key = ?2 AND o.kind = 'house'`,
 		)
 		.bind(flight, key)
@@ -202,7 +202,7 @@ export async function outcomes(
 			.prepare(
 				`SELECT ${day("r")} AS day, f.order_id, r.creative_id, n.name AS sponsor, COALESCE(NULLIF(c.title, ''), NULLIF(c.desc, ''), c.alt) AS about, r.goal, s.goals, SUM(r.times) AS times,
 					(SELECT COALESCE(SUM(t.clicks), 0) FROM ${BY_AD} t WHERE t.flight_id IN (SELECT id FROM flights WHERE order_id = f.order_id) AND t.creative_id = r.creative_id AND ${on("t.flight_id")} AND t.day ${days("r")}) AS clicks
-				FROM reached r JOIN flights f ON f.id = r.flight_id JOIN orders o ON o.id = f.order_id JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = p.site_id
+				FROM reached r JOIN flights f ON f.id = r.flight_id JOIN orders o ON o.id = f.order_id JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = ${SELLER("p.site_id")}
 				JOIN creatives c ON c.id = r.creative_id JOIN sponsors n ON n.id = o.sponsor_id
 				WHERE r.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR f.order_id = ?3) AND (?4 = 0 OR r.creative_id = ?4) AND (?5 = 0 OR o.sponsor_id = ?5) AND ${on("f.id")}
 				GROUP BY 1, f.order_id, r.creative_id, r.goal, s.id ORDER BY 1 DESC, r.creative_id DESC, times DESC LIMIT ${limit}`,

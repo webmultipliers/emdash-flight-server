@@ -6,6 +6,7 @@
  */
 
 import { ADS_OF } from "./ads.ts";
+import { SELLER } from "./sites.ts";
 import type { Listed } from "./load.ts";
 
 /** The records that can be used on more than one site. */
@@ -34,6 +35,7 @@ export function within(table: Listed, sites: number[]): string {
 	const list = listOf(sites);
 	switch (table) {
 		case "sites":
+		case "emails":
 			return `SELECT id FROM sites WHERE id IN ${list}`;
 		case "packages":
 			// One for the network is for every site.
@@ -74,8 +76,9 @@ export function beyond(table: Shared, sites: number[]): string {
 	}
 }
 
-/** In SQL: the site an order is on, by its first flight, or its first mention. */
-export const FOR_SITE = (column: string) => `(SELECT ${column} FROM sites WHERE id = COALESCE(
+/** In SQL: the site an order is kept with, by its first flight, or its first mention, as siteOf() says (store.ts). */
+export const FOR_SITE = (column: string) =>
+	`(SELECT ${column} FROM sites WHERE id = ${SELLER(`COALESCE(
 	(SELECT p.site_id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE f.order_id = o.id ORDER BY f.id LIMIT 1),
 	(SELECT m.site_id FROM mentions m WHERE m.order_id = o.id ORDER BY m.id LIMIT 1)
-))`;
+)`)})`;

@@ -17,7 +17,7 @@ import { stopPage } from "../src/flight/sponsor.ts";
 import { weWrote } from "../src/flight/talk.ts";
 import { csv, report } from "../src/flight/report.ts";
 import { contactsOf, forget, lately, type Order, sayLately, type Values } from "../src/flight/store.ts";
-import { everything, ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
+import { everything, ACTOR, add, d1, NOW, setUp, emailOf } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const DAY = 86400;
@@ -353,7 +353,7 @@ test("results go out by themselves on a Monday morning, and the sponsor can stop
 
 test("results of an ad in an email say what was loaded and clicked, and never that nobody saw it", async () => {
 	const { db, sqlite, site, order, sponsor } = await office(null);
-	const news = await add(db, "placements", { site_id: String(site), name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	const news = await add(db, "placements", { site_id: String(await emailOf(db, site)), name: "Newsletter", key: "news", sizes: ["600x100"] });
 	await add(db, "orders", { reports: "weekly" }, order);
 	sqlite.exec(`UPDATE flights SET placement_id = ${news}`);
 	const count = sqlite.prepare("INSERT INTO totals (day, site_id, placement_id, creative_id, flight_id, served, seen, clicks) VALUES (?, 1, ?, 1, 1, ?, ?, ?)");

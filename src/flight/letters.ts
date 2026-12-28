@@ -648,7 +648,7 @@ export async function sendLetters(db: D1Database, mailer: Mailer, now: number): 
 	await ready(db);
 	const failed = (id: number, why: string, subject = "An email to a sponsor couldn’t be sent") => [
 		db.prepare("UPDATE letters SET status = 'failed', error = ? WHERE id = ? AND status = 'waiting'").bind(why, id),
-		alerting(db, { subject, text: `${why}\n\nIt is under Emails in the admin, where you can change it and try again.` }, now),
+		alerting(db, { subject, text: `${why}\n\nIt is in the Outbox in the admin, where you can change it and try again.` }, now),
 	];
 	const { results: old } = await db
 		.prepare("SELECT id, error FROM letters WHERE status = 'waiting' AND (at < ?1 OR (error = ?2 AND next <= ?3)) LIMIT 50")

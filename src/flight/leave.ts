@@ -11,7 +11,7 @@ import { listed, type Remark } from "./imports/source.ts";
 import { fromUnits } from "./orders.ts";
 import { AIMS } from "./pages.ts";
 import { isEmail } from "./positions.ts";
-import { type SiteRow, toSite } from "./sites.ts";
+import { type SiteRow, toSite, websOf } from "./sites.ts";
 import { contactsOf, type Creative, type Flight, type Order, type Placement, type Records, type Sponsor } from "./store.ts";
 import { addDays, dayIn, startOf } from "./time.ts";
 
@@ -76,7 +76,7 @@ export function forRevive(all: Leaving, server: string, now: number): Left {
 		return id;
 	};
 
-	for (const site of all.sites) {
+	for (const site of websOf(all.sites)) {
 		const name = fit(site.name, 255, `“${site.name}”`);
 		tables.affiliates.push({
 			...{ affiliateid: site.id, agencyid: 1, name, email: "", website: `https://${site.domains[0] ?? ""}`, updated },

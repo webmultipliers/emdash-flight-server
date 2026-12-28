@@ -1,11 +1,23 @@
-/** Sites: who is asking, and whether their domain may. */
+/**
+ * Sites: who is asking, and whether their domain may.
+ *
+ * An email with placements is one of them, on its own channel, because all that
+ * is sold there is sold and counted the same way. Mostly it is sold with a
+ * website, whose terms, invoices and page for sponsors it shares.
+ */
 
+import type { ChannelKey } from "./channels.ts";
 import type { Page } from "./pages.ts";
 
 export interface Site {
 	id: number;
+	/** Whether it is a website or an email. */
+	channel: ChannelKey;
+	/** The website an email is sold with, or 0 for one that is sold on its own, and for a website. */
+	sold_with: number;
 	key: string;
 	name: string;
+	/** A website's own. Of an email, where a click goes when nothing is sold, or none. */
 	domains: string[];
 	time_zone: string;
 	label: string;
@@ -112,6 +124,30 @@ export function toSite(row: SiteRow): Site {
 		pages: JSON.parse(row.pages) as Page[],
 	};
 }
+
+/** The websites, without the emails. */
+export const websOf = <T extends Pick<Site, "channel">>(sites: T[]): T[] => sites.filter((one) => one.channel === "web");
+export const isAnEmail = (site: Pick<Site, "channel">): boolean => site.channel === "email";
+
+/** The ones that sell: every website, and each email that isn't sold with one. They have the terms, the invoices and a page for sponsors. */
+export const sellers = <T extends Pick<Site, "sold_with">>(sites: T[]): T[] => sites.filter((one) => one.sold_with === 0);
+
+/** Who sells what is on a site: itself, or the website an email is sold with. */
+export const sellerOf = <T extends Pick<Site, "id" | "sold_with">>(site: T | undefined, sites: T[]): T | undefined =>
+	site && site.sold_with > 0 ? (sites.find((one) => one.id === site.sold_with) ?? site) : site;
+
+/** The same as a part of each placement, for what goes by who sells it (reach.ts). */
+export function homed<T extends { site_id: number }>(placements: T[], sites: Pick<Site, "id" | "sold_with">[]): (T & { home?: number })[] {
+	const homes = new Map(sites.filter((one) => one.sold_with > 0).map((one) => [one.id, one.sold_with]));
+	return homes.size === 0 ? placements : placements.map((one) => (homes.has(one.site_id) ? { ...one, home: homes.get(one.site_id) } : one));
+}
+export const homeId = (one: { site_id: number; home?: number }): number => one.home ?? one.site_id;
+
+/** In SQL: the IDs of all that a site sells: itself, and the emails that are sold with it. */
+export const SOLD_BY = (id: string): string => `(SELECT own.id FROM sites own WHERE own.id = ${id} OR own.sold_with = ${id})`;
+
+/** In SQL: the ID of who sells what is on the site with that ID. */
+export const SELLER = (id: string): string => `(SELECT CASE own.sold_with WHEN 0 THEN own.id ELSE own.sold_with END FROM sites own WHERE own.id = ${id})`;
 
 /**
  * How an address starts when common ad blocker lists stop everything like it.

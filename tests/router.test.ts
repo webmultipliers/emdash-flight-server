@@ -13,7 +13,7 @@ import type { FlightEnv } from "../src/flight/router.ts";
 import { saveRules } from "../src/flight/rules.ts";
 import type { Values } from "../src/flight/store.ts";
 import { metered } from "../src/flight/usage.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, NOW, setUp, emailOf } from "./helpers.ts";
 import "./platform.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
@@ -239,7 +239,7 @@ test("a link in an email that is only looked at isn't a click", async () => {
 	const { ask, db, sqlite, site, sponsor, order, orderValues, flightValues } = await server();
 	const day = (from: number) => new Date(Date.now() + from * 86400000).toISOString().slice(0, 10);
 	await add(db, "orders", { ...orderValues, starts: day(-5), ends: day(20) }, order);
-	const news = await add(db, "placements", { site_id: String(site), name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	const news = await add(db, "placements", { site_id: String(await emailOf(db, site)), name: "Newsletter", key: "news", sizes: ["600x100"] });
 	const banner = { sponsor_id: String(sponsor), format: "banner", img: KEY, img_width: 600, img_height: 100, alt: "An ad", url: "https://northwind.example/a" };
 	const creative = await add(db, "creatives", banner);
 	await add(db, "flights", { ...flightValues, creative_id: String(creative), placement_id: String(news), starts: day(-5), ends: "" });

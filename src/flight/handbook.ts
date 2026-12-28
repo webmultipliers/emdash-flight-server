@@ -7,7 +7,7 @@
  * What someone with a job sees here is what staff.ts lets them see there.
  */
 
-import { homeOf } from "./sites.ts";
+import { homeOf, websOf, sellers } from "./sites.ts";
 import { scriptTag, slotTag } from "./snippet.ts";
 import { adsOf as turnsOf } from "./ads.ts";
 import { isFilling, stepsOf, THANKS, voiceOf } from "./engine.ts";
@@ -187,8 +187,8 @@ async function home(it: Now): Promise<string> {
 	const open = deals(all, todayIn(all, it.now)).filter((one) => one.waits);
 	const newer = person.job ? undefined : await newerVersion(db);
 	const kits = all.sites.filter((one) => one.enabled && one.selling);
-	const silent = all.sites.filter((one) => one.enabled && asked(one, it) === 0);
-	const is = `<p class="lead">This is the ad server for ${all.sites.length === 0 ? "no website yet" : esc(list(all.sites.slice(0, 5).map((one) => one.name))) + (all.sites.length > 5 ? ` and ${all.sites.length - 5} more` : "")}. ${
+	const silent = websOf(all.sites).filter((one) => one.enabled && asked(one, it) === 0);
+	const is = `<p class="lead">This is the ad server for ${all.sites.length === 0 ? "no website and no email yet" : esc(list(all.sites.slice(0, 5).map((one) => one.name))) + (all.sites.length > 5 ? ` and ${all.sites.length - 5} more` : "")}. ${
 		live.length === 0
 			? "No ad is live."
 			: `${count(live.length, "flight is", "flights are").replace(/^./, (first) => first.toUpperCase())} live, for ${list(who.slice(0, 5).map(toSponsor))}${who.length > 5 ? ` and ${who.length - 5} more` : ""}.`
@@ -197,10 +197,12 @@ async function home(it: Now): Promise<string> {
 	const state: [boolean, string, string][] = [
 		[
 			all.sites.length > 0,
-			all.sites.length > 0 ? `Websites: ${all.sites.length}, with ${count(all.placements.length, "placement")}` : "No website yet",
+			all.sites.length > 0
+				? `Websites: ${websOf(all.sites).length}${all.emails.length > 0 ? `, emails: ${all.emails.length}` : ""}, with ${count(all.placements.length, "placement")}`
+				: "No website yet",
 			to("sites", "Sites"),
 		],
-		...(all.sites.length > 0
+		...(websOf(all.sites).length > 0
 			? ([
 					[
 						silent.length === 0,
@@ -275,9 +277,10 @@ const named = (site: Site, all: Records): string =>
 
 function websites(it: Now): string {
 	const { all, server, did, stood } = it;
-	if (all.sites.length === 0)
+	const webs = websOf(all.sites);
+	if (webs.length === 0)
 		return `<p>Add the first website that will show ads. It can be made with anything: all it needs is one script.</p>${open("sites", "Add a website")}`;
-	return all.sites
+	return webs
 		.map((site) => {
 			const its = all.placements.filter((one) => one.site_id === site.id);
 			const slots = its.filter((one) => one.enabled && isMarked(one));
@@ -472,7 +475,7 @@ function selling({ all, server, person, now }: Now): string {
 	const free = toOffer(all, todayIn(all, now)).length;
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	return `<p>Sponsors can see what you offer and ask for it by themselves. This server’s own address is the media kit: whoever opens it without signing in sees your packages, what your placements did lately, and can try an ad in place. <a href="/media-kit">See it as a visitor</a></p>
-		${all.sites
+		${sellers(all.sites)
 			.map((site) => {
 				const its = soldOn(all, site.id);
 				const on = site.enabled && site.selling;

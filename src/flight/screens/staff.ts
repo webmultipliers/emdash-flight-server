@@ -5,6 +5,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 import type { Someone } from "../staff.ts";
 import { JOBS } from "../staff.ts";
 import type { Records } from "../store.ts";
+import { sellers } from "../sites.ts";
 import { options } from "./shared.ts";
 
 export interface Staff {
@@ -44,13 +45,13 @@ export function staff(all: Records, { people, log }: Staff, server: string): Blo
 						block_id: `staff-${id}-${all.version}`,
 						fields: [
 							{ type: "select", action_id: "job", label: "What they can do", options: options({ "": "Nothing", ...JOBS }), initial_value: job ?? "" },
-							...(all.sites.length > 1
+							...(sellers(all.sites).length > 1
 								? [
 										{
 											type: "checkbox" as const,
 											action_id: "sites",
-											label: "On these sites",
-											options: all.sites.map((one) => ({ value: String(one.id), label: one.name })),
+											label: "On these sites: an email that is sold with one comes with it",
+											options: sellers(all.sites).map((one) => ({ value: String(one.id), label: one.name })),
 											initial_value: (sites ?? []).map(String),
 										},
 										{

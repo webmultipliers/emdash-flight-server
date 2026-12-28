@@ -82,7 +82,7 @@ A site emails its sponsors only once you turn on **Emails to sponsors** on the s
 - **What they get about their booking**: their request was accepted or declined, a [change to their booking](bookings.md#changes-while-an-ad-runs) was made or answered, and they can renew before anyone else gets the days after theirs.
 - **About their ad**: it waits for a yes, you wrote something under it or answered a change they asked for, something is still missing three days before [the day it is needed](bookings.md#what-an-ad-still-needs), and it is live.
 - **About money**: a payment is due within a week, or late, on [the days you choose](payments.md#follow-up-on-late-payments), and an [invoice](accounting.md#invoices) you wrote.
-- **Who sends it**: you, after reading each one under **Sales**, **Emails**, or the server by itself, half an hour after writing it.
+- **Who sends it**: you, after reading each one under **Sales**, **Outbox**, or the server by itself, half an hour after writing it.
 - **Who gets each one**: the first contact of the sponsor, until you say who looks after what. See [the right person](#send-each-email-to-the-right-person).
 - **Their results** are chosen on each order: every week, every month or once at the end. They go by themselves, also when the rest is off, and the weekly and monthly ones have a link that stops them. The site still needs an address for answers.
 - **Who they are from**: "Flight", unless you add a build variable `EMAIL_NAME` with a name of your own.
@@ -107,9 +107,9 @@ An email that can't be sent is tried again, and then the administrators are told
 
 ## Hear about an email that comes back
 
-A mail server can take minutes or days to say that an address doesn't exist. Cloudflare can pass that on to your server through a queue, a waiting line for messages. Then the **Emails** screen shows such an email as **Came back** with the reason, also when somebody marked it as spam, and the administrators get one email about it. You can send it again from there, to another address.
+A mail server can take minutes or days to say that an address doesn't exist. Cloudflare can pass that on to your server through a queue, a waiting line for messages. Then the **Outbox** shows such an email as **Came back** with the reason, also when somebody marked it as spam, and the administrators get one email about it. You can send it again from there, to another address.
 
-It is only for emails to sponsors that Cloudflare sends, so not for EmDash's SMTP settings or another mail service. Without it everything else works, but the server doesn't notice: the next email to that address is refused, and the Emails screen says why.
+It is only for emails to sponsors that Cloudflare sends, so not for EmDash's SMTP settings or another mail service. Without it everything else works, but the server doesn't notice: the next email to that address is refused, and the Outbox says why.
 
 1. In Cloudflare, open **Queues** and create a queue. Name it, for example, `ad-server-emails`.
 2. Open the queue, choose **Subscriptions**, **Subscribe to events**, and Email Sending as the source with the domain your emails come from. Choose the events `message.bounced` and `message.complained`.
@@ -121,5 +121,5 @@ To try it, send an email to an address on your own domain that doesn't exist. It
 ## What next
 
 - [Running a booking](bookings.md) has the steps these emails are about.
-- [Ads in your emails](email-ads.md) is something else: selling ads in a newsletter you send yourself.
+- [Ads in your emails](email-ads.md) is something else: selling places for ads in the emails you send.
 - [Privacy](privacy.md#your-sponsors) says how long an email is kept here.

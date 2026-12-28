@@ -22,7 +22,7 @@ import type { FlightEnv } from "../src/flight/router.ts";
 import { passFor, theirsBy } from "../src/flight/shelf.ts";
 import { sessionOf } from "../src/flight/signin.ts";
 import { forget, remove, type Values } from "../src/flight/store.ts";
-import { ACTOR, add, r2, setUp } from "./helpers.ts";
+import { ACTOR, add, r2, setUp, emailOf } from "./helpers.ts";
 import { env as bindings } from "./platform.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
@@ -188,7 +188,7 @@ test("an account says what an ad did in emails apart, and never that nobody saw 
 	const { db, sqlite, member, sponsored } = await server();
 	const { sponsor, order } = await sponsored("Aster");
 	const { see } = await member(sponsor);
-	const news = await add(db, "placements", { site_id: "1", name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	const news = await add(db, "placements", { site_id: String(await emailOf(db, 1)), name: "Newsletter", key: "news", sizes: ["600x100"] });
 	sqlite.exec(`UPDATE flights SET placement_id = ${news} WHERE order_id = ${order}`);
 	sqlite.exec(`INSERT INTO totals (day, site_id, placement_id, creative_id, flight_id, served, seen, clicks)
 		SELECT starts, 1, placement_id, creative_id, id, 40, 0, 2 FROM flights WHERE order_id = ${order}`);

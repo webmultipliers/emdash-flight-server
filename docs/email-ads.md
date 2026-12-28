@@ -1,25 +1,34 @@
 # Ads in your emails
 
-You can sell a place in your newsletter as you sell one on your website. You paste one tag into your email template once. Each time a reader opens an email, Flight decides which sponsor's picture it shows, by the same bookings and days as on your website.
+You can sell a place in an email you send, such as a newsletter, a weekly digest or an announcement, as you sell one on your website. You don't need a website for it. You paste one tag into your email template once. Each time a reader opens an email, Flight decides which sponsor's picture it shows, by what you booked and for which days.
 
 It is always a picture with a link, because that is the only thing an email still asks for when it is opened. It works with Mailchimp, Buttondown, beehiiv and Ghost, and [not yet with Kit or Substack](#the-ones-that-dont-work-yet).
 
 ## Set it up
 
-1. In the admin, open **Placements** and add one: that is a place for an ad. Under where it goes, choose **In an email**, and give it the one size of picture it takes, such as 600 × 200.
-2. Add the ad, called a creative, of the kind **Banner**, with a picture of that size or twice as large, and [book it](admin.md#book-an-ad-yourself) into this placement like into any other. Only banners show in an email. The kind called **Image ad** has words beside its picture, and doesn't. Keep the file under about 200 KB.
-3. Open the placement. Under **In your email** is the tag for your service. Paste it where the ad should be, and send yourself a test.
+1. In the admin, open **Inventory**, **Emails** and add your email. Choose the website it is [sold with](#with-your-website-or-on-its-own), or nothing.
+2. On its screen, add a placement: that is a place for an ad in it. Give it the one size of picture it takes, such as 600 × 200. An email can have several.
+3. Add the ad, called a creative, of the kind **Banner**, with a picture of that size or twice as large, and [book it](admin.md#book-an-ad-yourself) into this placement like into any other. Only banners show in an email. The kind called **Image ad** has words beside its picture, and doesn't. Keep the file under about 200 KB.
+4. On the email's screen, open **Setup**. It has the tag of each placement for your service. Paste it where the ad should be, and send yourself a test.
 
 The tag is a link around a picture:
 
 ```html
-<a href="https://sponsors.example.com/v1/e/my-site/letter/go?e=EMAIL&r=READER" rel="sponsored noopener">
-  <img src="https://sponsors.example.com/v1/e/my-site/letter/img?e=EMAIL&r=READER" width="600" height="200"
+<a href="https://sponsors.example.com/v1/e/weekly-digest/first-story/go?e=EMAIL&r=READER" rel="sponsored noopener">
+  <img src="https://sponsors.example.com/v1/e/weekly-digest/first-story/img?e=EMAIL&r=READER" width="600" height="200"
     alt="Advertisement" style="display:block;border:0;width:100%;max-width:600px;height:auto">
 </a>
 ```
 
 `EMAIL` and `READER` are where your service writes a code for the email and one for the subscriber, each time it sends. With them, a reader who clicks arrives at the ad they saw, and readers are split between your sponsors by the share each was sold.
+
+## With your website or on its own
+
+An email that is **sold with** a website shares what that website has for its sponsors: its page for them, its terms, invoices, discount codes, language and time zone. One package and one order can have both. Whoever works on the website works on its emails too.
+
+One that is **sold on its own** has all of that itself, under **For sponsors** and **Settings**, and its own media kit. You can change which it is at any time.
+
+A placement never moves between a website and an email. In the links of its ads, `utm_source` is the email's own key, so your sponsor can tell its clicks from the website's.
 
 ## Your service
 
@@ -42,7 +51,7 @@ Each service has its own way to write those two codes.
 - **The ad that is due when they open it.** An email opened three weeks later shows what runs then. A booking that ended doesn't show any more.
 - **The same ad each time, while it runs.** A reader's ad follows from the two codes, not from a cookie or anything kept about them. Opening the email again, on another device too, shows the same ad.
 - **The link fits the picture.** The link and the picture are worked out the same way. When an ad stops while an email is still being opened, the readers who had it get another one, and the server remembers for 30 days which one each of them saw last, so that a click still fits.
-- **A link that keeps working.** A click on an ad whose booking is merely over still opens that sponsor's page. A click on one you took away, or whose order you paused, opens the ad that shows now, or your own website when there is none.
+- **A link that keeps working.** A click on an ad whose booking is merely over still opens that sponsor's page. A click on one you took away, or whose order you paused, opens the ad that shows now, or when there is none the website the email is sold with. The email's own **Settings** can name another.
 - **The picture as it is.** An email says nothing about dark mode. Pictures with a see-through edge look right on both.
 - **Nothing, when nothing is sold.** The picture is then see-through and one pixel high, so the email closes up. Book a house ad to show your own instead.
 

@@ -38,7 +38,7 @@ Everything between a first word and a paid booking.
 - **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Accounts**: one [sign-in](bookings.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
-- **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
+- **Outbox**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
 - **Templates**: what the next package, ad, terms or email can [start from](#templates).
 
 ### Delivery
@@ -61,10 +61,11 @@ Try something without a reader seeing it. Nothing here is counted or changed.
 
 ### Inventory
 
-What you have to sell: your websites, the places on them, and what they cost.
+What you have to sell: your websites, your emails, the places in both, and what they cost.
 
 - **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
-- **Placements**: where ads can go, which kinds each takes, [what shows when nobody bought it](selling.md#when-nobody-bought-a-place), how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
+- **Emails**: [the emails you send](email-ads.md), each sold with one of your websites or on its own. An email's screen has its placements, the code for each, and what they did.
+- **Placements**: where ads can go, on a website or in an email, which kinds each takes, [what shows when nobody bought it](selling.md#when-nobody-bought-a-place), how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
 - **Availability**: a calendar of what is sold, on hold and free in each placement, by month or quarter, and what ends before then. [How to read it](selling.md#what-is-free).
 - **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once, and be [on several websites or the entire network](network.md#sell-a-package-for-several-websites).
 - **Discounts**: [words that take something off a price](selling.md#give-someone-a-discount-code), for a partner or a season.
@@ -85,7 +86,7 @@ Your money, for the days and the sponsor you choose, for you and your bookkeeper
 
 ### A record's screen
 
-A website, a placement, a package, a sponsor, an order, a flight and a creative open in tabs. The first has what you most often come for: an order's flights and what its ad still needs, a flight's results, or how an ad reads and a change its sponsor asked for. A placement without a spot opens where you choose one, and an ad that can't run yet opens on its form.
+A website, an email, a placement, a package, a sponsor, an order, a flight and a creative open in tabs. The first has what you most often come for: an order's flights and what its ad still needs, a flight's results, or how an ad reads and a change its sponsor asked for. A placement without a spot opens where you choose one, and an ad that can't run yet opens on its form.
 
 - **Settings** has the form. The parts few people need are closed, and each says what is set in it. What you type stays while you look at another tab, and is saved when you press **Save**.
 - **Notes and changes** has [notes to colleagues](#who-did-what-and-notes-to-a-colleague), who changed what, and the buttons that archive or delete it.
@@ -180,7 +181,7 @@ Keep what worked, and start the next one from it. Press **Save as a template**:
 
 - **A package or an ad**: on its screen, under **Settings**. A new one then offers it under **Start from**, above the form.
 - **A site's terms**: under its **Settings**, once they are saved. Another site's Settings offer them.
-- **An email's words**: on the email, under **Emails**. The next email of that kind offers them. The sponsor's name, your website, the days and the link are kept as `{sponsor}`, `{website}`, `{days}`, `{last day}` and `{link}`, and become the ones of the new email. An email that still has one of these in it isn't sent. Emails about payments and results have no templates, because their numbers are never the same twice.
+- **An email's words**: on the email, under **Outbox**. The next email of that kind offers them. The sponsor's name, your website, the days and the link are kept as `{sponsor}`, `{website}`, `{days}`, `{last day}` and `{link}`, and become the ones of the new email. An email that still has one of these in it isn't sent. Emails about payments and results have no templates, because their numbers are never the same twice.
 
 A template only fills in a form. Read it, change it, and nothing exists until you save. It never holds the sponsor, the days an offer ends, your tags or your own fields. A package's placements are ticked where a site has ones with the same keys. An ad made from a zip file can't be a template, because its files belong to it.
 

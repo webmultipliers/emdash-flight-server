@@ -104,6 +104,10 @@ export async function neverHalf(sqlite: DatabaseSync, act: (db: D1Database) => P
 
 export const add = (db: D1Database, table: Table, values: Values, id: number | null = null) => save(db, table, id, values, ACTOR, NOW);
 
+/** An email that is sold with a website, or on its own, and what is put in it. */
+export const emailOf = (db: D1Database, site: number | string = "", values: Values = {}) =>
+	add(db, "emails", { name: "Weekly", key: `weekly${site}`, sold_with: String(site), time_zone: "America/New_York", ...values });
+
 /** A site, a placement, a sponsor, its creative and its order, and one flight. */
 export async function setUp() {
 	const sqlite = new DatabaseSync(":memory:");

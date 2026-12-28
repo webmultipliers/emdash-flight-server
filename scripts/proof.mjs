@@ -277,12 +277,12 @@ await new Promise((resolve) => setTimeout(resolve, 3000));
 const orders = await list("/orders");
 for (const name of Object.keys(ADS)) {
 	const its = orders.find((one) => one.open.label.includes(` ${name} ${run},`));
-	console.log(`Email, ${name}: ${number(its.served)} loads counted, ${number(its.clicks)} clicks counted`);
+	console.log(`Email, ${name}: ${number(its.loads)} loads counted, ${number(its.clicks)} clicks counted`);
 }
 const total = (what) => Object.keys(ADS).reduce((sum, name) => sum + number(orders.find((one) => one.open.label.includes(` ${name} ${run},`))[what]), 0);
 console.log(`Email: ${READERS} readers, ${changed} of ${READERS / 2} who opened it again got another ad after the pause`);
-assert.equal(total("served"), READERS + READERS / 2 + BLOCKED);
-assert.equal(number(orders.find((one) => one.open.label.includes(` first ${run},`)).served), loads.first);
+assert.equal(total("loads"), READERS + READERS / 2 + BLOCKED);
+assert.equal(number(orders.find((one) => one.open.label.includes(` first ${run},`)).loads), loads.first);
 assert.equal(number(orders.find((one) => one.open.label.includes(` first ${run},`)).clicks), 0);
 // A click from a hosting company's network is counted beside the clicks, as what checks links for a mail service comes from there. A machine in the cloud is in one.
 if (total("clicks") === 0) console.log("Email: no click was counted as a reader's, because this machine is in a hosting company's network.");

@@ -35,7 +35,7 @@ import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
 import { figuresOf } from "./figures.ts";
 import { outcomes, setTeller } from "./outcomes.ts";
-import { type AdDid, adsDid, csv, fromHosts, leftOut, money, inView, readAsked, report, splitOf } from "./report.ts";
+import { type AdDid, adsDid, csv, fromHosts, leftOut, MAIL_NOTE, money, inView, readAsked, report, splitOf } from "./report.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, packageOpenings, pagesOf } from "./requests.ts";
 import { POSTS } from "./pricing.ts";
 import { isWide, sayWide } from "./reach.ts";
@@ -397,7 +397,7 @@ const RECORDS: Record<string, Tool> = {
 				return { note: UNTRUSTED, name: `flight-${asked.sponsor}-${asked.from}-${asked.to}.csv`, text: csv(its.name, await report(db, asked, ours)) };
 			}
 			const all = await load({ ...desk, actor: { ...desk.actor, sites: ours } }, { now, during: asked });
-			const [{ rows, total, more, refused, hosted, path, links }, delivery, byMonth, pages] = await Promise.all([
+			const [{ rows, total, mail, more, refused, hosted, path, links }, delivery, byMonth, pages] = await Promise.all([
 				report(db, { ...asked, order, placement, creative }, ours),
 				audit(db, asked, now, ours),
 				earned(db, asked, now, ours),
@@ -407,6 +407,10 @@ const RECORDS: Record<string, Tool> = {
 				note: UNTRUSTED,
 				...asked,
 				total: { ...total, seconds_in_view: inView(total) || undefined },
+				in_emails:
+					mail.loads + mail.clicks + mail.automatic > 0
+						? { note: `${MAIL_NOTE} Never add these to total, which is of websites alone. In rows, served is loads where email is 1.`, ...mail }
+						: undefined,
 				rows: short ? undefined : rows.slice(0, 500),
 				more: short ? undefined : more || rows.length > 500,
 				...(asked.sponsor === 0 && {

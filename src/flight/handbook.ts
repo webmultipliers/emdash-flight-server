@@ -20,10 +20,11 @@ import { load } from "./load.ts";
 import { KINDS, owing, priceIn, STATUSES } from "./orders.ts";
 import { parts } from "./pages.ts";
 import type { View } from "./places.ts";
-import { leftOut, NOTE, sum } from "./report.ts";
+import { type ChannelKey, channelOf, channels } from "./channels.ts";
+import { leftOut, MAIL_NOTE, NOTE } from "./report.ts";
 import { soldOn } from "./reach.ts";
 import { packageProblems } from "./requests.ts";
-import { sells, where } from "./screens/shared.ts";
+import { sells, total, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
 import { adsOf, asking } from "./sponsor.ts";
 import { esc, page } from "./shell.ts";
@@ -407,11 +408,13 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
 	const its = stood.filter((one) => orders.some((order) => order.id === one.order_id));
 	const live = its.filter((one) => RUNNING.includes(one.state));
-	const did = sum(its);
+	const did = total(its, all);
 	const waits = deals(all, today).filter((one) => one.waits && one.order?.sponsor_id === sponsor.id);
 	const people = contactsOf(sponsor.contact);
 	const over = (order: Order) => ["completed", "cancelled"].includes(order.status) || (order.ends !== "" && order.ends < today.order(order.id));
 	const present = orders.filter((one) => !over(one));
+	const channel = channels(all.placements);
+	const isMailed = (one: Flight) => channel(one) === "email";
 	const booking = async (order: Order): Promise<string> => {
 		const flights = its.filter((one) => one.order_id === order.id);
 		const mentions = all.mentions.filter((one) => one.order_id === order.id);
@@ -426,13 +429,14 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 				flights.length > 0
 					? grid(
 							`Flights of order ${order.id}`,
-							["Placement", "Gets", "Where", "Now", "Served", "Seen", "Clicks"],
+							["Placement", "Gets", "Where", "Now", "Served", "Seen", ...(flights.some(isMailed) ? ["Loads"] : []), "Clicks"],
 							flights.map((one) => [
 								to("flights", all.placements.find((each) => each.id === one.placement_id)?.name ?? "A placement", one.id),
 								esc(sells(one)),
 								esc(where(one, all)),
 								esc([one.state, ...one.problems, ...one.notes].join(". ")),
-								...[one.served, one.seen, one.clicks].map(said),
+								...(isMailed(one) ? ["", "", said(one.served)] : [said(one.served), said(one.seen), ...(flights.some(isMailed) ? [""] : [])]),
+								said(one.clicks),
 							]),
 						)
 					: ""
@@ -455,7 +459,7 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 	const own = all.creatives.flatMap((one, at) => (one.sponsor_id === sponsor.id && !one.archived ? [{ one, html: drawn[at] }] : []));
 	return `<p class="lead">${sponsor.website ? `<a href="${esc(sponsor.website)}" rel="noreferrer">${esc(new URL(sponsor.website).host)}</a>. ` : ""}${
 		live.length > 0 ? `Live now, with ${count(live.length, "flight")}.` : "Nothing of theirs is live now."
-	} ${did.served > 0 ? `So far their ads were served ${said(did.served)} times, seen ${said(did.seen)} and clicked ${said(did.clicks)}.` : ""}</p>
+	} ${did.served > 0 ? `So far their ads were served ${said(did.served)} times, seen ${said(did.seen)} and clicked ${said(did.clicks)}.` : ""}${did.loads ? ` In emails, their pictures were loaded ${said(did.loads)} times and clicked ${said(did.mail_clicks ?? 0)}.` : ""}</p>
 		${waits.length > 0 ? `<h2>Waits for you</h2><ul>${waits.map(({ waits: what, order }) => `<li>${esc(what)} ${to("orders", "Open the order", order?.id)}</li>`).join("")}</ul>` : ""}
 		<h2>Booked</h2>${(await Promise.all(present.map(booking))).join("") || "<p>Nothing at the moment.</p>"}
 		${past.length > 0 ? `<details><summary>Earlier orders: ${past.length}</summary><ul>${past.map((one) => `<li>${to("orders", one.name || `Order #${one.id}`, one.id)}: ${esc(terms(one, today.order(one.id)))}</li>`).join("")}</ul></details>` : ""}
@@ -504,12 +508,16 @@ function selling({ all, server, person, now }: Now): string {
 }
 
 function counting({ all, did }: Now): string {
-	const rows = all.placements.flatMap((one) => {
-		const its = did.get(one.id);
-		return its ? [[esc(one.name), ...[its.requests, its.served, its.seen, its.clicks].map(said)]] : [];
-	});
+	const rowsOn = (channel: ChannelKey) =>
+		all.placements.flatMap((one) => {
+			const its = did.get(one.id);
+			if (!its || channelOf(one) !== channel) return [];
+			return [[esc(one.name), ...(channel === "email" ? [its.served, its.clicks] : [its.requests, its.served, its.seen, its.clicks]).map(said)]];
+		});
+	const [rows, mailed] = [rowsOn("web"), rowsOn("email")];
 	return `<p>${esc(NOTE)}</p>
-		<h2>Your last ${LATELY} days</h2>${rows.length > 0 ? grid(`The last ${LATELY} days`, ["Placement", "Asked for", "Served", "Seen", "Clicks"], rows) : "<p>Nothing was counted.</p>"}
+		<h2>Your last ${LATELY} days</h2>${rows.length > 0 ? grid(`The last ${LATELY} days`, ["Placement", "Asked for", "Served", "Seen", "Clicks"], rows) : mailed.length > 0 ? "" : "<p>Nothing was counted.</p>"}
+		${mailed.length > 0 ? `<h3>In emails</h3>${grid(`The last ${LATELY} days in emails`, ["Placement", "Loads", "Clicks"], mailed)}<p>${esc(MAIL_NOTE)}</p>` : ""}
 		<dl class="topics"><div><dt>Asked for</dt><dd>A page asked what the placement shows.</dd></div><div><dt>Served</dt><dd>An ad was drawn there, on a page someone could see.</dd></div>
 			<div><dt>Seen</dt><dd>At least half of it was in view for one second.</dd></div><div><dt>Clicks</dt><dd>Its link was used.</dd></div>
 			<div><dt>Time in view</dt><dd>How long an ad stayed in view on average once it was seen, up to 10 seconds each. Only for a site where you turned on <strong>Count how long ads stay in view</strong>.</dd></div></dl>

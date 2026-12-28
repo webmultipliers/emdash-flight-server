@@ -46,8 +46,8 @@ test("numbers are the same before and after days are added up, and each day is a
 	const before = await said();
 	assert.deepEqual([before.flight.served, before.flight.last_day, before.flight.last_served], [1000, TODAY, 100]);
 	assert.deepEqual(before.ads, [
-		{ creative_id: creative, served: 850, seen: 495, clicks: 10 },
-		{ creative_id: second, served: 150, seen: 5, clicks: 0 },
+		{ creative_id: creative, served: 850, seen: 495, clicks: 10, loads: 0, mail_clicks: 0 },
+		{ creative_id: second, served: 150, seen: 5, clicks: 0, loads: 0, mail_clicks: 0 },
 	]);
 	const until = () => sqlite.prepare("SELECT value FROM meta WHERE key = 'summed'").get()?.value;
 	for (const day of [0, 0, 1, 5]) {

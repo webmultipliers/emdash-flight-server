@@ -14,15 +14,20 @@ import { where } from "./screens/shared.ts";
 import { speak } from "./speaking.ts";
 import { esc, page, say } from "./shell.ts";
 import { type Order, type Records, sayOn, siteOf, spotIn } from "./store.ts";
+import { ON_EMAIL } from "./channels.ts";
+import { saidInEmails } from "./report.ts";
 import { TOTAL } from "./sums.ts";
 import { span } from "./time.ts";
 import { locale, t, told } from "./words.ts";
 
-/** What an order's ads counted in all. */
+/** What an order's ads counted in all, on websites and beside it in emails. */
 interface Reached {
 	served: number;
 	seen: number;
 	clicks: number;
+	/** How often its picture was loaded in emails, and how often it was clicked there. */
+	loads: number;
+	mail_clicks: number;
 }
 
 export interface NoticeLine {
@@ -79,7 +84,14 @@ export function noticeLines(order: Order, all: Records, did: Reached): NoticeLin
 		line(
 			"reached",
 			t`How often it was shown`,
-			t`${did.served.toLocaleString(locale())} times, seen ${did.seen.toLocaleString(locale())} times and clicked ${did.clicks.toLocaleString(locale())} times`,
+			[
+				did.served + did.clicks > 0 || did.loads === 0
+					? t`${did.served.toLocaleString(locale())} times, seen ${did.seen.toLocaleString(locale())} times and clicked ${did.clicks.toLocaleString(locale())} times`
+					: "",
+				did.loads > 0 ? saidInEmails({ served: did.loads, clicks: did.mail_clicks }) : "",
+			]
+				.filter(Boolean)
+				.join(". "),
 		),
 		line(
 			"report",
@@ -90,6 +102,9 @@ export function noticeLines(order: Order, all: Records, did: Reached): NoticeLin
 	].filter((one) => one.says !== "");
 }
 
+/** The flights of an order, up to which channel they are on. */
+const ITS = "IN (SELECT f.id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE f.order_id = orders.id";
+
 /** Answer with a notice, as a page or as JSON. There is one for as long as its order is marked and kept. */
 export async function noticePage(request: Request, db: D1Database, key: string, json: boolean, tooMany: () => Promise<boolean>): Promise<Response> {
 	try {
@@ -98,7 +113,8 @@ export async function noticePage(request: Request, db: D1Database, key: string, 
 		await ready(db);
 		const found = await db
 			.prepare(
-				`SELECT id, ${(["served", "seen", "clicks"] as const).map((one) => `${TOTAL(one, "IN (SELECT id FROM flights WHERE order_id = orders.id)")} AS ${one}`).join(", ")}
+				`SELECT id, ${(["served", "seen", "clicks"] as const).map((one) => `${TOTAL(one, `${ITS} AND NOT ${ON_EMAIL("p")})`)} AS ${one}`).join(", ")},
+					${TOTAL("served", `${ITS} AND ${ON_EMAIL("p")})`)} AS loads, ${TOTAL("clicks", `${ITS} AND ${ON_EMAIL("p")})`)} AS mail_clicks
 				FROM orders WHERE notice_key = ? AND notice_key <> '' AND political = 1 AND notice <> ''`,
 			)
 			.bind(key)

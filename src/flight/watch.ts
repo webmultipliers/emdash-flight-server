@@ -2,7 +2,7 @@
  * The checks of every hour: an ad that should run but doesn't, or lost a
  * picture or its page, a website that stopped asking for ads, a placement asked
  * for far more than usual or whose ads nobody sees any more, an order that ends
- * soon, and an ad that was needed by now and isn't there. Each is one email when
+ * soon, an email whose ad nothing loads any more, and an ad that was needed by now and isn't there. Each is one email when
  * it starts, and what can be put right is one more when it is.
  */
 
@@ -16,6 +16,8 @@ import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
 import { takeSight, type Unseen } from "./sight.ts";
+import { channelOf } from "./channels.ts";
+import { type Hush, hushed, type Loaded, LOOKS_BACK } from "./hush.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import { type Creative, type Flight, type Order, type Placement, type Records, type Mention, RUNNING, sayOn, siteOf, type Sponsor, standing } from "./store.ts";
 import { addDays, dayIn, written } from "./time.ts";
@@ -87,6 +89,30 @@ Nothing was paused. You get one more email when the ads are seen again.`,
 	};
 }
 
+/** What the operator is told about a placement whose picture no email loads any more. */
+const hush = (placement: Placement, site: Site, { last, longest }: Hush): Alert => ({
+	subject: `No email loads the ad in ${placement.name} of ${site.name} any more`,
+	text: `Its picture was last loaded on ${written(last)}. Before that, there were never more than ${longest} days from one email to the next.
+
+Maybe nothing was sent since. If something was, the picture’s tag may be gone from the email: send yourself one, and look whether the ad is in it. The tag is on the placement’s screen.
+
+You get one more email when it is loaded again.`,
+});
+
+/** How often the picture of each placement in an email was loaded each day, the latest first. Each is found by its key. */
+async function loadedOn(db: D1Database, all: Records, latest: string): Promise<Map<number, Loaded[]>> {
+	const ids = all.placements.filter((one) => channelOf(one) === "email").map((one) => one.id);
+	if (ids.length === 0) return new Map();
+	const { results } = await db
+		.prepare(
+			`WITH RECURSIVE days (day) AS (SELECT ?1 UNION ALL SELECT date(day, '+1 day') FROM days WHERE day < ?2)
+			SELECT r.placement_id AS id, r.day, r.requests AS loads FROM json_each(?3) p CROSS JOIN days d CROSS JOIN requests r ON r.day = d.day AND r.placement_id = p.value WHERE r.requests > 0 ORDER BY r.day DESC`,
+		)
+		.bind(addDays(latest, -LOOKS_BACK), addDays(latest, 1), JSON.stringify(ids))
+		.all<Loaded & { id: number }>();
+	return Map.groupBy(results, (one) => one.id);
+}
+
 /**
  * What is wrong now, by a key that stays the same while it is.
  *
@@ -108,13 +134,21 @@ async function problems(
 		.prepare("SELECT placement_id, MAX(day) AS day FROM requests WHERE day >= ? AND requests > 0 GROUP BY placement_id")
 		.bind(addDays(latest, -2))
 		.all<{ placement_id: number; day: string }>();
+	const loads = await loadedOn(db, all, latest);
 	const asked = new Map(results.map((one) => [one.placement_id, one.day]));
 	const sponsor = (order: Order | undefined) => all.sponsors.find((one) => one.id === order?.sponsor_id)?.name ?? "A sponsor";
 
 	// A placement or a site that is off isn't asked for, on purpose.
 	const silent = new Set<number>();
 	for (const site of all.sites.filter((one) => one.enabled)) {
-		const its = all.placements.filter((one) => one.site_id === site.id && one.enabled);
+		const enabled = all.placements.filter((one) => one.site_id === site.id && one.enabled);
+		// An email is sent now and then, so a night or a week without a load is no silence, and a send is no rush.
+		for (const one of enabled.filter((each) => channelOf(each) === "email")) {
+			const quiet = hushed(loads.get(one.id) ?? [], dayIn(now, site.time_zone));
+			if (quiet) found.set(`hush:${one.id}`, hush(one, site, quiet));
+			live.add(`hush:${one.id}`);
+		}
+		const its = enabled.filter((one) => channelOf(one) === "web");
 		const ids = its.map((one) => one.id);
 		const whole = `site:${site.id}`;
 		const still = (key: string, some: number[]) => !pulse.asked(some) && (before.has(key) || pulse.quiet(some) > 0);
@@ -190,6 +224,19 @@ async function problems(
 				text: `It should be showing in ${where}. ${reason}\n\nIt is flight #${flight.id}, of order #${order.id}. You get one more email when it runs again.`,
 			});
 		}
+		if (channelOf(placement) === "email") {
+			const key = `unloaded:${flight.id}`;
+			const loaded = (loads.get(placement.id) ?? []).some(({ day }) => day >= starts);
+			if (loaded) live.add(key);
+			const ends = [flight.ends, order.ends].filter(Boolean).sort()[0];
+			// While days are left, an email may still go out.
+			if (!loaded && state === "Live" && starts < today && ends && ends <= addDays(today, 1))
+				found.set(key, {
+					subject: `${sponsor(order)}’s ad wasn’t in any email yet`,
+					text: `It is booked in ${where} from ${written(starts)} to ${written(ends)}, and nothing has loaded a picture there on those days. Maybe nothing was sent, or the picture’s tag isn’t in the email.\n\nIt is flight #${flight.id}, of order #${order.id}. If the email goes out later, give the flight more days.`,
+				});
+			continue;
+		}
 		if (silent.has(placement.id)) continue;
 		const quiet = `placement:${placement.id}`;
 		const last = asked.get(placement.id) ?? "";
@@ -263,6 +310,8 @@ const OVER: Record<string, string> = {
 	flight: "This is over. The ad can show again.",
 	dead: "The page answers again, or the ad has another link, or someone said that its link works.",
 	seen: "Its ads are seen about as often as before.",
+	hush: "Its picture is loaded in emails again.",
+	unloaded: "Its picture was loaded in an email.",
 	gone: "Nothing of the ad is missing any more.",
 };
 

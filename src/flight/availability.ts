@@ -12,6 +12,7 @@
  * renewal would have, until their time to answer is over.
  */
 
+import { channelOf } from "./channels.ts";
 import { type Candidate, compete, explain, isFilling, voiceOf } from "./engine.ts";
 import { lapsed, renewsUntil, shared } from "./orders.ts";
 import { type Aims, DEVICES, isAddress, keysAt, type Limit, LIMITS_OF, parts, type Rules, rulesOf, type Visit, WEEK } from "./pages.ts";
@@ -330,7 +331,11 @@ export interface Rival extends Span {
 export function rivals(flight: number, all: Records, today: string): Rival[] {
 	const one = held(all, "").find((each) => each.flight === flight);
 	if (!one || voiceOf(one) === 0) return [];
-	const site = (placement: number) => all.placements.find((each) => each.id === placement)?.site_id;
+	const spot = (placement: number) => all.placements.find((each) => each.id === placement);
+	const site = (placement: number) => spot(placement)?.site_id;
+	// A page and an email are never beside each other, and what one placement of an email gives a reader doesn't change another yet.
+	const isPaged = (placement: number) => channelOf(spot(placement) ?? { position: "" }) === "web";
+	if (!isPaged(one.placement)) return [];
 	const owner = (sponsor: number) => ({ sponsor, whole: false, categories: parts(all.sponsors.find((each) => each.id === sponsor)?.categories ?? "") });
 	const its = owner(one.sponsor);
 	const orderOf = (id: number) => all.orders.find((each) => each.id === all.flights.find((other) => other.id === id)?.order_id);
@@ -344,6 +349,7 @@ export function rivals(flight: number, all: Records, today: string): Rival[] {
 		(other) =>
 			other.placement !== one.placement &&
 			voiceOf(other) > 0 &&
+			isPaged(other.placement) &&
 			site(other.placement) === site(one.placement) &&
 			other.sponsor !== one.sponsor &&
 			(compete(owner(other.sponsor), its) || whole(other)) &&

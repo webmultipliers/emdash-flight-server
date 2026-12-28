@@ -90,7 +90,7 @@ test("a flight is earned over its days, and a post on its day", async () => {
 	assert.deepEqual([cash.amount, cash.part], ["500.00 USD", "431.12 USD"]);
 	const its = all.orders.find((one) => one.id === order) as Order;
 	const come = rates(its, "2027-03-31", { ...all, flights: all.flights.map((one) => ({ ...one, served: 1000, seen: 500, clicks: 1 })) });
-	assert.deepEqual([come?.earned, come?.served, come?.day], [10000, 10000, 111], "the ad space only");
+	assert.deepEqual([come?.earned, come?.on.web?.served, come?.day], [10000, 10000, 111], "the ad space only");
 });
 
 test("a post outside its order's days is earned in its own month", async () => {

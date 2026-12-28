@@ -5,6 +5,7 @@
  * added together.
  */
 
+import { byChannel, type ChannelKey, channelOf, channels, type Counts, ON_EMAIL, usedOf } from "./channels.ts";
 import { BY_AD, DID } from "./sums.ts";
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
@@ -13,7 +14,7 @@ import { asideOf, earnedBy, isPaid, type Lines, pricedLines, sumOf } from "./pri
 import { type Aside, asides } from "./judged.ts";
 import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
-import type { Order } from "./store.ts";
+import type { Order, Placement } from "./store.ts";
 import { asRead, BY_DAY } from "./days.ts";
 import type { Page } from "./pages.ts";
 import { dayIn, isDay } from "./time.ts";
@@ -44,7 +45,7 @@ export interface Row {
 	/** The seconds its showings stayed in view once they were seen, and how many showings said so. Only on a site that counts it. */
 	seconds: number;
 	timed: number;
-	/** Whether the placement is in an email, where served is how often the picture was loaded, and nothing is seen. */
+	/** Whether the placement is in an email. There, served is how often the picture was loaded, and nothing is seen. */
 	email: boolean;
 }
 
@@ -61,15 +62,14 @@ export const TIME_NOTE =
 
 export interface Report extends Asked {
 	rows: Row[];
-	/** Every row together, also the ones that aren't in it. */
-	total: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed"> & {
-		/** How many of those served were loads in an email. */
-		loads: number;
-	};
+	/** Every row of a website together, also the ones that aren't in it. */
+	total: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">;
+	/** What emails did on the same days. It is never added to the rest. */
+	mail: MailDid;
 	/** Whether there was more than a report holds. */
 	more: boolean;
 	refused: { reason: string; refused: number }[];
-	/** How many of those served came from networks of hosting companies, as far as we know them. */
+	/** How many of those served on websites came from networks of hosting companies, as far as we know them. */
 	hosted: number;
 	/** Each placement from request to click. Requests belong to no sponsor. */
 	path: Path[];
@@ -82,6 +82,7 @@ export interface Report extends Asked {
 }
 
 export interface Path {
+	channel: ChannelKey;
 	site: string;
 	placement: string;
 	requests: number;
@@ -180,13 +181,19 @@ function wording(earlier: Earlier[]): (ad: Words & Pick<Counted, "creative_id" |
 	return (ad, day) => saying(asRead(kept.get(ad.creative_id)?.find((one) => dayIn(one.ended, ad.time_zone) > day)?.ad ?? ad, day));
 }
 
-export type AdDid = { creative_id: number } & Pick<Row, "served" | "seen" | "clicks">;
+/** What one ad did on websites, and in emails: how often it was loaded there and how often those were clicked. */
+export type AdDid = { creative_id: number; loads: number; mail_clicks: number } & Counts;
+
+const APART = `${(["served", "seen", "clicks"] as const).map((name) => `SUM(CASE WHEN f.mailed THEN 0 ELSE d.${name} END) AS ${name}`).join(", ")},
+	SUM(CASE WHEN f.mailed THEN d.served ELSE 0 END) AS loads, SUM(CASE WHEN f.mailed THEN d.clicks ELSE 0 END) AS mail_clicks`;
+/** Each flight, with whether it is in an email. */
+const FLIGHTS = `(SELECT f.id, ${ON_EMAIL("p")} AS mailed FROM flights f JOIN placements p ON p.id = f.placement_id)`;
 
 /** Ask what each ad of a flight or an order did, all days together. */
 export const adsDid = (db: D1Database, of: "flight" | "order", id: number): D1PreparedStatement =>
 	db
 		.prepare(
-			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${DID(of === "flight" ? "= ?1" : "IN (SELECT id FROM flights WHERE order_id = ?1)")} GROUP BY creative_id ORDER BY creative_id`,
+			`SELECT d.creative_id, ${APART} FROM ${DID(of === "flight" ? "= ?1" : "IN (SELECT id FROM flights WHERE order_id = ?1)")} d JOIN ${FLIGHTS} f ON f.id = d.flight_id GROUP BY d.creative_id ORDER BY d.creative_id`,
 		)
 		.bind(id);
 
@@ -195,8 +202,8 @@ export async function eachDid(db: D1Database, creatives: number[], sites?: numbe
 	if (creatives.length === 0) return new Map();
 	const { results } = await db
 		.prepare(
-			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${DID("IN (SELECT f.id FROM creatives c JOIN orders o ON o.sponsor_id = c.sponsor_id JOIN flights f ON f.order_id = o.id WHERE c.id IN (SELECT value FROM json_each(?1)))")}
-			WHERE creative_id IN (SELECT value FROM json_each(?1)) AND ${sites ? `site_id IN ${listOf(sites)}` : "1 = 1"} GROUP BY creative_id`,
+			`SELECT d.creative_id, ${APART} FROM ${DID("IN (SELECT f.id FROM creatives c JOIN orders o ON o.sponsor_id = c.sponsor_id JOIN flights f ON f.order_id = o.id WHERE c.id IN (SELECT value FROM json_each(?1)))")} d JOIN ${FLIGHTS} f ON f.id = d.flight_id
+			WHERE d.creative_id IN (SELECT value FROM json_each(?1)) AND ${sites ? `d.site_id IN ${listOf(sites)}` : "1 = 1"} GROUP BY d.creative_id`,
 		)
 		.bind(JSON.stringify(creatives))
 		.all<AdDid>();
@@ -206,14 +213,12 @@ export async function eachDid(db: D1Database, creatives: number[], sites?: numbe
 export async function report(db: D1Database, { sponsor, from, to, order = 0, placement: spot = 0, creative = 0 }: Asked, sites?: number[]): Promise<Report> {
 	await ready(db);
 	const of = (column: string) => (sites ? `${column} IN ${listOf(sites)}` : "1 = 1");
-	const [rows, refused, path, earlier, ran, hosts, names] = await db.batch([
+	const [rows, refused, path, earlier, ran, names, mailed] = await db.batch([
 		db
 			.prepare(
-				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, p.position = 'email' AS email, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc, ${BY_DAY.map((name) => `c.${name}`).join(", ")},
+				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, ${ON_EMAIL("p")} AS email, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc, ${BY_DAY.map((name) => `c.${name}`).join(", ")},
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks, SUM(t.seconds) AS seconds, SUM(t.timed) AS timed,
-					SUM(SUM(t.served)) OVER () AS all_served, SUM(SUM(t.seen)) OVER () AS all_seen, SUM(SUM(t.clicks)) OVER () AS all_clicks,
-					SUM(SUM(t.seconds)) OVER () AS all_seconds, SUM(SUM(t.timed)) OVER () AS all_timed,
-					SUM(SUM(CASE WHEN p.position = 'email' THEN t.served ELSE 0 END)) OVER () AS all_loads
+					${["served", "seen", "clicks", "seconds", "timed"].map((name) => `SUM(SUM(CASE WHEN ${ON_EMAIL("p")} THEN 0 ELSE t.${name} END)) OVER () AS all_${name}`).join(", ")}
 				FROM ${BY_AD} t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3) AND ${of("t.site_id")}
@@ -230,7 +235,7 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 			.bind(from, to, sponsor),
 		db
 			.prepare(
-				`SELECT p.id, s.name AS site, p.name AS placement, COALESCE(r.thanks, 0) AS thanks, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
+				`SELECT p.id, p.position, s.name AS site, p.name AS placement, COALESCE(r.thanks, 0) AS thanks, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
 				FROM placements p JOIN sites s ON s.id = p.site_id
 				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled, SUM(thanks) AS thanks FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
 				LEFT JOIN (SELECT placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) t ON t.placement_id = p.id
@@ -246,26 +251,30 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 		db
 			.prepare(
 				`SELECT t.placement_id, CASE WHEN f.tier IN ('affiliate', 'network') THEN f.tier WHEN o.kind = 'house' THEN o.kind WHEN o.kind = 'paid' THEN COALESCE(NULLIF(f.pays, ''), 'cash') WHEN o.trade <> '' OR o.trade_value IS NOT NULL THEN 'trade' ELSE 'free' END AS ran,
-					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
+					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks, SUM(CASE WHEN ?3 = 0 OR o.sponsor_id = ?3 THEN t.hosted ELSE 0 END) AS hosted
 				FROM totals t JOIN flights f ON f.id = t.flight_id JOIN orders o ON o.id = f.order_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND ${of("t.site_id")} GROUP BY 1, 2`,
 			)
-			.bind(from, to),
+			.bind(from, to, sponsor),
+		db.prepare(
+			"SELECT p.id, p.position, s.name AS site, p.name AS placement, s.pages FROM placements p JOIN sites s ON s.id = p.site_id ORDER BY s.name, p.name",
+		),
 		db
 			.prepare(
-				`SELECT COALESCE(SUM(hosted), 0) AS hosted FROM totals t
-				WHERE day BETWEEN ?1 AND ?2 AND (?3 = 0 OR flight_id IN (SELECT f.id FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ?3)) AND ${of("site_id")}`,
+				`SELECT ${MAILED} FROM email_totals WHERE day BETWEEN ?1 AND ?2 AND (?3 = 0 OR flight_id IN (SELECT f.id FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ?3))
+					AND (?4 = 0 OR flight_id IN (SELECT id FROM flights WHERE order_id = ?4)) AND (?5 = 0 OR placement_id = ?5) AND (?6 = 0 OR creative_id = ?6)
+					AND placement_id IN (SELECT id FROM placements WHERE ${of("site_id")})`,
 			)
-			.bind(from, to, sponsor),
-		db.prepare("SELECT p.id, s.name AS site, p.name AS placement, s.pages FROM placements p JOIN sites s ON s.id = p.site_id ORDER BY s.name, p.name"),
+			.bind(from, to, sponsor, order, spot, creative),
 	]);
 	const [parted, links, aside] = await Promise.all([
 		partsOn(db, { from, to }, { sites }),
 		tracked(db, { sponsor, sites }, from, to),
 		asides(db, from, to, sites),
 	]);
-	const listing = parted.size === 0 ? [] : (names.results as { id: number; site: string; placement: string; pages: string }[]);
-	const did = ran.results as (Pick<Row, "served" | "seen" | "clicks"> & { placement_id: number; ran: string })[];
+	const listing = names.results as { id: number; position: string; site: string; placement: string; pages: string }[];
+	const channel = channels(listing);
+	const did = ran.results as (Pick<Row, "served" | "seen" | "clicks"> & { placement_id: number; ran: string; hosted: number })[];
 	const said = wording(earlier.results as Earlier[]);
 	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, seconds, timed, email, ...ad }) => ({
 		day,
@@ -280,20 +289,22 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 		timed,
 		email: Boolean(email),
 	}));
-	const [whole] = rows.results as { all_served: number; all_seen: number; all_clicks: number; all_seconds: number; all_timed: number; all_loads: number }[];
+	const [whole] = rows.results as { all_served: number; all_seen: number; all_clicks: number; all_seconds: number; all_timed: number }[];
 	return {
 		sponsor,
 		from,
 		to,
 		total: {
 			...{ served: whole?.all_served ?? 0, seen: whole?.all_seen ?? 0, clicks: whole?.all_clicks ?? 0 },
-			...{ seconds: whole?.all_seconds ?? 0, timed: whole?.all_timed ?? 0, loads: whole?.all_loads ?? 0 },
+			...{ seconds: whole?.all_seconds ?? 0, timed: whole?.all_timed ?? 0 },
 		},
+		mail: (mailed.results as MailDid[])[0],
 		rows: all.slice(0, MOST_ROWS),
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
-		hosted: (hosts.results as { hosted: number }[])[0].hosted,
-		path: (path.results as (Omit<Path, "did"> & { id: number })[]).map(({ id, ...one }) => ({
+		hosted: did.reduce((so, one) => so + (channel(one) === "web" ? one.hosted : 0), 0),
+		path: (path.results as (Omit<Path, "did" | "channel"> & { id: number; position: string })[]).map(({ id, position, ...one }) => ({
+			channel: channelOf({ position }),
 			...one,
 			did: Object.fromEntries(did.filter((each) => each.placement_id === id).map(({ ran: kind, served, seen, clicks }) => [kind, { served, seen, clicks }])),
 		})),
@@ -312,7 +323,7 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 /** A share of a whole, such as 12.5%. */
 export const percent = (part: number, whole: number): string => (whole === 0 ? "" : `${Math.round((part / whole) * 1000) / 10}%`);
 
-export function sum(rows: Pick<Row, "served" | "seen" | "clicks">[]): { served: number; seen: number; clicks: number } {
+export function sum(rows: Counts[]): Counts {
 	return rows.reduce((so, one) => ({ served: so.served + one.served, seen: so.seen + one.seen, clicks: so.clicks + one.clicks }), {
 		served: 0,
 		seen: 0,
@@ -326,31 +337,47 @@ export function cell(value: string | number): string {
 	return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-/** The file for one sponsor. */
-export function csv(name: string, { from, to, rows, total, more, refused, hosted, links }: Report): string {
+/** The file for one sponsor. What emails did is a table of its own. */
+export function csv(name: string, { from, to, rows, total, mail, more, refused, hosted, links }: Report): string {
 	// Only a file with a timed showing in it has the column, so the others stay as they were.
 	const timed = total.timed > 0;
-	// What an email loads is never seen, so it is no part of what could have been.
-	const numbers = (one: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">, loads: number) => [
-		one.served,
-		loads > 0 && loads === one.served ? "" : one.seen,
-		percent(one.seen, one.served - loads),
-		one.clicks,
-		percent(one.clicks, one.served),
+	const numbers = (one: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">) => [
+		...[one.served, one.seen, percent(one.seen, one.served), one.clicks, percent(one.clicks, one.served)],
 		...(timed ? [inView(one)] : []),
 	];
+	const oldest = [...rows].reverse();
+	const [pages, emails] = [oldest.filter((one) => !one.email), oldest.filter((one) => one.email)];
+	const loaded = (one: { loads: number; clicks: number }) => [one.loads, one.clicks, percent(one.clicks, one.loads)];
+	const isMail = emails.length > 0 || mail.loads + mail.clicks + mail.automatic > 0;
+	const isWeb = pages.length > 0 || !isMail;
 	const lines: (string | number)[][] = [
 		["Sponsor", name],
 		["Dates", `${from} to ${to}`],
-		["How it is counted", timed ? `${NOTE} ${TIME_NOTE}` : NOTE],
-		...(total.loads > 0 ? [["In emails", `For a placement in an email, served is how often its picture was loaded. ${MAIL_NOTE}`]] : []),
-		["Left out", leftOut(refused)],
-		...(hosted > 0 ? [["From hosting companies", fromHosts(hosted, total.served)]] : []),
+		...(isWeb
+			? [
+					["How it is counted", timed ? `${NOTE} ${TIME_NOTE}` : NOTE],
+					["Left out", leftOut(refused)],
+				]
+			: []),
+		...(isWeb && hosted > 0 ? [["From hosting companies", fromHosts(hosted, total.served)]] : []),
 		...(more ? [["Note", `This file holds the latest ${MOST_ROWS} rows. Choose fewer days to get the rest. The total counts them all.`]] : []),
-		[],
-		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate", ...(timed ? ["Time in view"] : [])],
-		...[...rows].reverse().map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one, one.email ? one.served : 0)]),
-		["Total", "", "", "", ...numbers(total, total.loads)],
+		...(isWeb
+			? [
+					[],
+					["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate", ...(timed ? ["Time in view"] : [])],
+					...pages.map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one)]),
+					["Total", "", "", "", ...numbers(total)],
+				]
+			: []),
+		...(isMail
+			? [
+					[],
+					["In emails", MAIL_NOTE],
+					["Day", "From", "Placement", "Message", "Loads", "Clicks", "Click rate"],
+					...emails.map((one) => [one.day, one.site, one.placement, one.message, ...loaded({ loads: one.served, clicks: one.clicks })]),
+					["Total", "", "", "", ...loaded(mail)],
+				]
+			: []),
 		...(links.length > 0
 			? [
 					[],
@@ -451,14 +478,21 @@ export const trades = (all: Lines & { orders: Order[] }, { sponsor, from, to }: 
 		return asideOf(order, all).flatMap(({ pays, amount }) => (pays === "trade" ? [{ order, amount }] : []));
 	});
 
-/** What an order's flat price came to so far, in its currency's smallest unit. Null where there is nothing to divide by. */
+/** What an order's flat price came to so far on one channel, in its currency's smallest unit. Null where there is nothing to divide by. */
+export interface Rate {
+	/** For a thousand times served, or a thousand loads in an email. */
+	served: number | null;
+	seen: number | null;
+	click: number | null;
+}
 export interface Rates {
 	/** The price of the days that are over, today included. */
 	earned: number;
 	day: number;
-	served: number | null;
-	seen: number | null;
-	click: number | null;
+	/** What that comes to on each channel it is on. */
+	on: Partial<Record<ChannelKey, Rate>>;
+	/** Whether it is on several, with one price for everything. Then nobody can say what part of it is for which, and there is no rate. */
+	mixed: boolean;
 }
 
 /**
@@ -466,10 +500,10 @@ export interface Rates {
  * for a thousand seen, and for a click. Its price is spread evenly over its days,
  * so one that is still running isn't judged by days to come. Where its lines
  * have prices, only its flights' count, because only they are counted here.
- * A flight of a paid order that is traded or free has no part in it. Null
- * without a price or a last day, or before it starts.
+ * A flight of a paid order that is traded or free has no part in it. A web page
+ * and an email never share a rate. Null without a price or a last day, or before it starts.
  */
-export function rates(order: Order, today: string, all: Lines): Rates | null {
+export function rates(order: Order, today: string, all: Lines & { placements: Pick<Placement, "id" | "position">[] }): Rates | null {
 	const its = all.flights.filter((one) => one.order_id === order.id);
 	const bought = its.filter((one) => isPaid(order, one));
 	if (
@@ -486,10 +520,24 @@ export function rates(order: Order, today: string, all: Lines): Rates | null {
 	const flights = pricedLines(order, all)?.filter((one) => one.flight !== 0);
 	if (flights?.length === 0) return null;
 	const day = (flights ? sumOf(flights) : order.amount) / days(order.ends);
-	const earned = flights ? earnedBy(flights, { starts: order.starts, ends: last }) : day * days(last);
-	const counts = sum(bought);
-	const each = (count: number, by = 1) => (count > 0 ? Math.round((earned / count) * by) : null);
-	return { earned: Math.round(earned), day: Math.round(day), served: each(counts.served, 1000), seen: each(counts.seen, 1000), click: each(counts.clicks) };
+	const until = { starts: order.starts, ends: last };
+	const earned = flights ? earnedBy(flights, until) : day * days(last);
+	const channel = channels(all.placements);
+	const counts = byChannel(bought, channel);
+	const used = bought.length > 0 ? [...new Set(bought.map(channel))].sort().reverse() : usedOf(counts);
+	const mixed = used.length > 1 && !flights;
+	const rate = (key: ChannelKey): Rate => {
+		const part =
+			used.length > 1 && flights
+				? earnedBy(
+						flights.filter((one) => channel({ placement_id: one.placement }) === key),
+						until,
+					)
+				: earned;
+		const each = (count: number, by = 1) => (count > 0 ? Math.round((part / count) * by) : null);
+		return { served: each(counts[key].served, 1000), seen: each(counts[key].seen, 1000), click: each(counts[key].clicks) };
+	};
+	return { earned: Math.round(earned), day: Math.round(day), on: mixed ? {} : Object.fromEntries(used.map((key) => [key, rate(key)])), mixed };
 }
 
 /** What the pictures and links of ads in emails did (mail.ts). */
@@ -504,12 +552,13 @@ export interface MailDid {
 	automatic: number;
 }
 
+const MAILED = (["loads", "ahead", "unnamed", "clicks", "automatic"] as const).map((name) => `COALESCE(SUM(${name}), 0) AS ${name}`).join(", ");
+
 /** That, for an order, a flight or a placement. */
 export const mailDid = (db: D1Database, of: "order" | "flight" | "placement", id: number): D1PreparedStatement =>
 	db
 		.prepare(
-			`SELECT COALESCE(SUM(loads), 0) AS loads, COALESCE(SUM(ahead), 0) AS ahead, COALESCE(SUM(unnamed), 0) AS unnamed, COALESCE(SUM(clicks), 0) AS clicks,
-				COALESCE(SUM(automatic), 0) AS automatic FROM email_totals
+			`SELECT ${MAILED} FROM email_totals
 			WHERE ${of === "order" ? "flight_id IN (SELECT id FROM flights WHERE order_id = ?)" : of === "flight" ? "flight_id = ?" : "placement_id = ?"}`,
 		)
 		.bind(id);
@@ -520,7 +569,7 @@ export function sayMail(did: MailDid | undefined): string {
 	const many = (count: number) => count.toLocaleString("en-US");
 	return [
 		`In emails, its picture was loaded ${many(did.loads)} times and its link opened ${many(did.clicks)} times.`,
-		"A load is counted as served and never as seen: it is not a reader.",
+		"A load is not a reader, so nothing in an email counts as seen.",
 		did.ahead > 0 ? `About ${many(did.ahead)} loads came from a mail program that fetches pictures whether or not an email is read, such as Apple Mail.` : "",
 		did.unnamed > 0 ? `${many(did.unnamed)} came without a reader’s code, so those readers all got the same ad.` : "",
 		did.automatic > 0 ? `${many(did.automatic)} more clicks looked automatic, and aren’t among the clicks.` : "",

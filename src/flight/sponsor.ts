@@ -68,6 +68,7 @@ import { esc, page, paragraphs, say } from "./shell.ts";
 import { agreeToShow, namedOn, type Showcase, type Shown, showcaseAddress, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES, SALES_NOTE, type Teller, tellerAddress, tellerOf } from "./outcomes.ts";
 import { isEmail as inLetter } from "./positions.ts";
+import { type ChannelKey, channels, type Counts } from "./channels.ts";
 import { type AdDid, adsDid, inView, fromHosts, leftOut, type MailDid, mailDid, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
@@ -1306,7 +1307,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 		adsDid(db, "order", order.id),
 		mailDid(db, "order", order.id),
 	]);
-	const [[counted, left, each, mailed], acts] = await Promise.all([
+	const [[counted, left, each, letters], acts] = await Promise.all([
 		reading,
 		actsIn(
 			db,
@@ -1314,53 +1315,56 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			{ order: order.id },
 		),
 	]);
-	const ads = each.results as AdDid[];
 	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number; hosted: number })[];
-	const all = sum(rows);
-	// A picture that an email loads is served and never seen, so the part that was seen is of the website's showings alone.
-	const letters = new Set(booked.placements.filter((one) => inLetter(one.position)).map((one) => one.id));
-	const web = sum(rows.filter((one) => !letters.has(one.placement_id)));
-	const mail = mailed.results[0] as MailDid | undefined;
+	const mailed = channels(booked.placements);
+	const [paged, emailed] = (["web", "email"] as const).map((channel) => rows.filter((one) => mailed(one) === channel));
+	const mail = letters.results[0] as MailDid | undefined;
+	const isMail = emailed.length > 0 || (mail !== undefined && mail.loads + mail.clicks + mail.automatic > 0);
 	const many = (count: number) => count.toLocaleString(locale());
-	const inEmails =
-		mail && mail.loads + mail.clicks + mail.automatic > 0
-			? `<p>${t`In emails, its picture was loaded ${many(mail.loads)} times. A load is not a reader: some mail programs load pictures whether or not an email is read, so nothing in an email is counted as seen.`}${
-					mail.ahead > 0 ? t` About ${many(mail.ahead)} of the loads came from such a program.` : ""
-				}${mail.automatic > 0 ? t` ${many(mail.automatic)} more clicks looked automatic, and aren’t among the clicks.` : ""}</p>`
-			: "";
-	const stayed = inView({ seconds: rows.reduce((so, one) => so + one.seconds, 0), timed: rows.reduce((so, one) => so + one.timed, 0) });
-	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString(locale())}</td>`).join("");
-	const grid = (
-		what: string,
-		lines: [string, Omit<Day, "day">][],
-	) => `<div class="wide" tabindex="0" role="region" aria-label="${t`Results: ${what}`}"><table><thead><tr><th scope="col">${what}</th><th scope="col">${t`Served`}</th><th scope="col">${t`Seen`}</th><th scope="col">${t`Clicks`}</th></tr></thead>
+	const stayed = inView({ seconds: paged.reduce((so, one) => so + one.seconds, 0), timed: paged.reduce((so, one) => so + one.timed, 0) });
+	/** What one channel did: the whole of it, by website, placement and ad where there are several, and each day. */
+	const part = (channel: ChannelKey, some: typeof rows): string => {
+		const all = sum(some);
+		const columns = channel === "email" ? [t`Loads`, t`Clicks`] : [t`Served`, t`Seen`, t`Clicks`];
+		const cells = (one: Counts) =>
+			(channel === "email" ? [one.served, one.clicks] : [one.served, one.seen, one.clicks]).map((each) => `<td>${many(each)}</td>`).join("");
+		const grid = (what: string, lines: [string, Counts][]) =>
+			`<div class="wide" tabindex="0" role="region" aria-label="${channel === "email" ? t`Results in emails: ${what}` : t`Results: ${what}`}"><table><thead><tr>${[what, ...columns].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead>
 		<tbody>${lines.map(([name, one]) => `<tr><th scope="row">${esc(name)}</th>${cells(one)}</tr>`).join("")}</tbody></table></div>`;
-	const by = (key: "day" | "placement_id") =>
-		[...new Set(rows.map((one) => one[key]))].map((each) => [each, sum(rows.filter((one) => one[key] === each))] as const);
-	const spots = by("placement_id");
-	// An order on several websites is summed up by website first.
-	const siteIn = (id: number) => booked.placements.find((one) => one.id === id)?.site_id;
-	const websites = booked.sites
-		.map((site) => [site.name, rows.filter((one) => siteIn(one.placement_id) === site.id)] as const)
-		.filter(([, some]) => some.length > 0)
-		.map(([name, some]) => [name, sum(some)] as [string, Omit<Day, "day">]);
-	const daily = by("day").map(([day, one]) => [day as string, one] as [string, typeof one]);
-	const table = (what: string, lines: [string, Omit<Day, "day">][]) =>
-		grid(what, [[t`All days`, all], ...lines]).replace("<tbody><tr>", '<tbody><tr class="total">');
-	const days = table(
-		t`Day`,
-		daily.map(([day, one]) => [date(day), one]),
-	);
-	// Many days would fill pages of paper, so those hold weeks or months.
-	const short = daily.length > FEW_DAYS ? table(...grouped(daily)) : "";
-	return `${
-		rows.length === 0
-			? `<p>${t`Nothing has been counted yet.`}</p>`
-			: `${
-					web.served === 0 && inEmails
-						? `<p>${t`Clicked ${percent(all.clicks, all.served)} of the times its picture was loaded.`}</p>`
-						: `<p>${t`Seen ${percent(web.seen, web.served)} of the times it was served, and clicked ${percent(web.clicks, web.served)}.${stayed ? t` Once seen, it stayed in view for ${stayed.replace(/[^\d.]/g, "")} seconds on average, where each view counts up to 10 seconds.` : ""}`}</p>`
-				}${inEmails}
+		const by = (key: "day" | "placement_id") =>
+			[...new Set(some.map((one) => one[key]))].map((each) => [each, sum(some.filter((one) => one[key] === each))] as const);
+		const spots = by("placement_id");
+		// An order on several websites is summed up by website first.
+		const siteIn = (id: number) => booked.placements.find((one) => one.id === id)?.site_id;
+		const websites = booked.sites
+			.map((site) => [site.name, some.filter((one) => siteIn(one.placement_id) === site.id)] as const)
+			.filter(([, its]) => its.length > 0)
+			.map(([name, its]) => [name, sum(its)] as [string, Counts]);
+		const ads = (each.results as AdDid[])
+			.map((one): [number, Counts] => [
+				one.creative_id,
+				channel === "email" ? { served: one.loads, seen: 0, clicks: one.mail_clicks } : { served: one.served, seen: one.seen, clicks: one.clicks },
+			])
+			.filter(([, one]) => one.served + one.clicks > 0);
+		const daily = by("day").map(([day, one]) => [day as string, one] as [string, typeof one]);
+		const table = (what: string, lines: [string, Counts][]) => grid(what, [[t`All days`, all], ...lines]).replace("<tbody><tr>", '<tbody><tr class="total">');
+		const days = table(
+			t`Day`,
+			daily.map(([day, one]) => [date(day), one]),
+		);
+		// Many days would fill pages of paper, so those hold weeks or months.
+		const short = daily.length > FEW_DAYS ? table(...grouped(daily)) : "";
+		return `${
+			channel === "email"
+				? mail
+					? `<p>${t`In emails, its picture was loaded ${many(mail.loads)} times. A load is not a reader: some mail programs load pictures whether or not an email is read, so nothing in an email is counted as seen.`}${
+							mail.ahead > 0 ? t` About ${many(mail.ahead)} of the loads came from such a program.` : ""
+						}${mail.automatic > 0 ? t` ${many(mail.automatic)} more clicks looked automatic, and aren’t among the clicks.` : ""}</p>${
+							all.served > 0 ? `<p>${t`Clicked ${percent(all.clicks, all.served)} of the times its picture was loaded.`}</p>` : ""
+						}`
+					: ""
+				: `<p>${t`Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.${stayed ? t` Once seen, it stayed in view for ${stayed.replace(/[^\d.]/g, "")} seconds on average, where each view counts up to 10 seconds.` : ""}`}</p>`
+		}
 			${websites.length > 1 ? grid(t`Website`, websites) : ""}
 			${
 				spots.length > 1
@@ -1374,40 +1378,50 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 				ads.length > 1
 					? grid(
 							t`Ad`,
-							ads.map((one) => {
-								const ad = booked.creatives.find((creative) => creative.id === one.creative_id);
+							ads.map(([id, one]) => {
+								const ad = booked.creatives.find((creative) => creative.id === id);
 								return [(ad && saying(ad)) || t`An ad used before`, one];
 							}),
 						)
 					: ""
 			}
-			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1, booked.sites[0]?.time_zone ?? "UTC")).join("")}
-			${chartOf(daily)}
-			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
+			${chartOf(daily, channel)}
+			${some.length === 0 ? "" : short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`;
+	};
+	const named = (name: string) => (paged.length > 0 && isMail ? `<h3>${name}</h3>` : "");
+	return `${
+		rows.length === 0 && !isMail
+			? `<p>${t`Nothing has been counted yet.`}</p>`
+			: `${paged.length > 0 ? named(booked.sites.length > 1 ? t`On the websites` : t`On the website`) + part("web", paged) : ""}${isMail ? named(t`In emails`) + part("email", emailed) : ""}
+			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1, booked.sites[0]?.time_zone ?? "UTC")).join("")}`
 	}
-	${folded(
-		t`How this is counted`,
-		[
-			told(NOTE),
-			leftOut(left.results as { reason: string; refused: number }[]),
-			fromHosts(
-				rows.reduce((so, one) => so + one.hosted, 0),
-				all.served,
-			),
-		]
-			.filter(Boolean)
-			.join(" "),
-	)}`;
+	${
+		paged.length > 0 || !isMail
+			? folded(
+					t`How this is counted`,
+					[
+						told(NOTE),
+						leftOut(left.results as { reason: string; refused: number }[]),
+						fromHosts(
+							paged.reduce((so, one) => so + one.hosted, 0),
+							sum(paged).served,
+						),
+					]
+						.filter(Boolean)
+						.join(" "),
+				)
+			: ""
+	}`;
 }
 
 /** The most days a chart has room for. */
 const MOST_BARS = 366;
 
 /**
- * Each day as a bar: how often the ad was served, and in it how often it was seen. It says nothing the table
+ * Each day as a bar: how often the ad was served, and in it how often it was seen, which no email can say. It says nothing the table
  * under it doesn't, and a day without a count is there as a gap.
  */
-function chartOf(daily: [string, Omit<Day, "day">][]): string {
+function chartOf(daily: [string, Counts][], channel: ChannelKey): string {
 	const counted = new Map(daily);
 	const [first, last] = [...counted.keys()].sort().filter((_, at, all) => at === 0 || at === all.length - 1);
 	if (!last) return "";
@@ -1421,11 +1435,11 @@ function chartOf(daily: [string, Omit<Day, "day">][]): string {
 		return `<rect class="${name}" x="${(at * width + width * 0.1).toFixed(2)}" y="${(24 - high).toFixed(2)}" width="${(width * 0.8).toFixed(2)}" height="${high.toFixed(2)}"/>`;
 	};
 	const said = most.toLocaleString(locale());
-	return `<p class="hint">${t`Each day as a bar: how often your ad was served, and the dark part is how often it was seen. The most on one day was ${said}.`}</p>
-	<svg class="daily" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="${t`Your ad each day, served up to ${said} times. The numbers are in the table below.`}">${days
+	return `<p class="hint">${channel === "email" ? t`Each day as a bar: how often your ad’s picture was loaded. The most on one day was ${said}.` : t`Each day as a bar: how often your ad was served, and the dark part is how often it was seen. The most on one day was ${said}.`}</p>
+	<svg class="daily" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="${channel === "email" ? t`Your ad’s picture each day, loaded up to ${said} times. The numbers are in the table below.` : t`Your ad each day, served up to ${said} times. The numbers are in the table below.`}">${days
 		.map((day, at) => {
 			const one = counted.get(day);
-			return one ? bar("of", at, one.served) + bar("in", at, one.seen) : "";
+			return one ? bar("of", at, one.served) + (channel === "email" ? "" : bar("in", at, one.seen)) : "";
 		})
 		.join("")}</svg>
 	<p class="ends hint"><span>${date(first)}</span><span>${date(last)}</span></p>`;

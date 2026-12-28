@@ -85,7 +85,7 @@ export function flightTable(flights: Stood[], all: Records, empty: string, today
 				where: where(one, all),
 				tier: sells(one),
 				goal: one.goal || "",
-				...counts(one),
+				...counts(total([one], all)),
 			};
 		}),
 		empty,
@@ -121,14 +121,15 @@ export function orderTable(orders: Order[], all: Records, today: Today, list?: L
 				...(owed ? [] : due),
 				...more,
 				{ key: "come", label: "Per 1,000 served", format: "number" },
+				{ key: "come_mail", label: "Per 1,000 loads", format: "number" },
 			]),
 			...yours(orders),
 		],
 		orders.map((one) => {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
-			const sums = total(flights);
+			const sums = total(flights, all);
 			const day = today.order(one.id);
-			const come = rates(one, day, all);
+			const come = rates(one, day, all)?.on;
 			const { state, owed: units, due } = owing(one, day);
 			const { by, ...days } = timing(one.starts, one.ends, day);
 			const hold = one.status === "draft" && one.held_until !== "";
@@ -145,9 +146,18 @@ export function orderTable(orders: Order[], all: Records, today: Today, list?: L
 				owed: units > 0 ? priceIn(units, one.currency) : "",
 				due: due ? brief(due) : "",
 				...counts(sums),
-				come: come?.served ? priceIn(come.served, one.currency) : "",
+				come: come?.web?.served ? priceIn(come.web.served, one.currency) : "",
+				come_mail: come?.email?.served ? priceIn(come.email.served, one.currency) : "",
 				...yoursIn(one),
-				by: { ...by, amount: one.amount ?? 0, owed: units, due: due || "9", held: one.held_until, come: come?.served ?? 0 },
+				by: {
+					...by,
+					amount: one.amount ?? 0,
+					owed: units,
+					due: due || "9",
+					held: one.held_until,
+					come: come?.web?.served ?? 0,
+					come_mail: come?.email?.served ?? 0,
+				},
 			};
 		}),
 		"No orders yet.",
@@ -208,11 +218,13 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 			...extra([
 				{ key: "served", label: `Served, ${LATELY} days`, format: "number" },
 				{ key: "seen", label: `Seen, ${LATELY} days`, format: "number" },
+				{ key: "loads", label: `Loads, ${LATELY} days`, format: "number" },
 				{ key: "how", label: "Where it goes", long: true },
 				{ key: "key", label: "Key" },
 			]),
 		],
 		placements.map((one) => {
+			const its = did.get(one.id);
 			return {
 				open: open("placements", one.id, one.name),
 				site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
@@ -222,9 +234,8 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 					.map((format) => (formatOf(format).sized ? `${FORMATS[format]} ${parts(one.sizes).join(", ")}`.trim() : FORMATS[format]))
 					.join(", "),
 				state: one.enabled ? "On" : "Off",
-				requests: did.get(one.id)?.requests ?? "",
-				served: did.get(one.id)?.served ?? "",
-				seen: did.get(one.id)?.seen ?? "",
+				requests: its?.requests ?? "",
+				...(its?.email ? { loads: its.served } : { served: its?.served ?? "", seen: its?.seen ?? "" }),
 				flights: all.flights.filter((flight) => flight.placement_id === one.id).length,
 			};
 		}),

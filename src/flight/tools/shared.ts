@@ -4,6 +4,7 @@
  * tools.ts and beside this file.
  */
 
+import { channelOf } from "../channels.ts";
 import { isSeveral } from "../inside.ts";
 import { z } from "zod";
 import { compared, period } from "../past.ts";
@@ -411,7 +412,14 @@ export function told(table: Table, id: number, all: Records, now: number) {
 				paid_for_changes_not_made: order.apart !== 0 ? price(order.apart) : undefined,
 			},
 			effective_rates: come
-				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
+				? {
+						per_day: price(come.day),
+						...(come.on.web && { per_1000_served: price(come.on.web.served), per_1000_seen: price(come.on.web.seen), per_click: price(come.on.web.click) }),
+						...(come.on.email && { in_emails: { per_1000_loads: price(come.on.email.served), per_click: price(come.on.email.click) } }),
+						...(come.mixed && {
+							note: "It is on websites and in emails for one price, so what each costs can't be told. Give its flights prices of their own to see that.",
+						}),
+					}
 				: undefined,
 		};
 	}
@@ -432,6 +440,7 @@ export function told(table: Table, id: number, all: Records, now: number) {
 	const flight = record as Flight;
 	const { state, problems, notes } = standing(flight, all, now);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
+	const isMail = placement !== undefined && channelOf(placement) === "email";
 	const order = all.orders.find((one) => one.id === flight.order_id);
 	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
 	const doubled = clashes(id, all, day);
@@ -452,8 +461,9 @@ export function told(table: Table, id: number, all: Records, now: number) {
 		problems: [...problems, ...notes],
 		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
 		never_beside: never.length > 0 ? never : undefined,
-		served: flight.served,
-		seen: flight.seen,
+		served: isMail ? undefined : flight.served,
+		seen: isMail ? undefined : flight.seen,
+		loads: isMail ? flight.served : undefined,
 		clicks: flight.clicks,
 		fields,
 	};

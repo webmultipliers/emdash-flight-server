@@ -7,6 +7,7 @@ import { linksIn } from "../inside.ts";
 import type { Followed } from "../follow.ts";
 import { weakSpots } from "../spots.ts";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
+import { type ByChannel, byChannel, CHANNELS, type ChannelKey, channels, type Counts } from "../channels.ts";
 import { countryName } from "../countries.ts";
 import { languageName } from "../languages.ts";
 import { isWide, sayNames, sitesOn } from "../reach.ts";
@@ -19,7 +20,7 @@ import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
 import type { Creative, Flight, Mention, Order, Package, Placement, Records, Standing } from "../store.ts";
-import { brief, dayIn } from "../time.ts";
+import { addDays, brief, dayIn } from "../time.ts";
 import { asWords, t, told } from "../words.ts";
 
 /** The most letters of a record's name in a list. */
@@ -92,16 +93,40 @@ export const stats = (items: { label: string; value: string | number; descriptio
 	items: items.map((one) => ({ ...one, value: typeof one.value === "number" ? one.value.toLocaleString("en-US") : one.value })),
 });
 
-/** What was served and seen on each day, as a chart. One day alone says nothing there. */
-export function chart(days: { day: string; served: number; seen: number }[]): Block[] {
+/** The same with the days between them on which nothing was counted. Between two emails nothing happens, and a line across would say otherwise. */
+function everyDay(days: ({ day: string } & Counts)[]): ({ day: string } & Counts)[] {
+	const had = new Map(days.map((one) => [one.day, one]));
+	const [first, last] = [[...had.keys()].sort()[0], [...had.keys()].sort().at(-1) ?? ""];
+	const all: ({ day: string } & Counts)[] = [];
+	for (let day = first; day <= last; day = addDays(day, 1)) all.push(had.get(day) ?? { day, served: 0, seen: 0, clicks: 0 });
+	return all;
+}
+
+/** What an ad did on each day on one channel, as a chart. One day alone says nothing there. */
+export function chart(days: ({ day: string } & Counts)[], channel: ChannelKey = "web"): Block[] {
 	if (days.length < 2) return [];
-	const line = (name: string, value: "served" | "seen") => ({
+	const line = (name: string, value: keyof Counts) => ({
 		name,
-		data: days.map((one): [number, number] => [Date.parse(`${one.day}T00:00:00Z`), one[value]]).sort(([a], [b]) => a - b),
+		data: (CHANNELS[channel].sees ? days : everyDay(days))
+			.map((one): [number, number] => [Date.parse(`${one.day}T00:00:00Z`), one[value]])
+			.sort(([a], [b]) => a - b),
 	});
 	return [
-		{ type: "context", text: "Served and seen on each day. The upper line is served." },
-		{ type: "chart", config: { chart_type: "timeseries", height: 240, gradient: true, series: [line("Served", "served"), line("Seen", "seen")] } },
+		{
+			type: "context",
+			text: CHANNELS[channel].sees
+				? "Served and seen on each day. The upper line is served."
+				: "Loads and clicks in emails on each day. The upper line is loads.",
+		},
+		{
+			type: "chart",
+			config: {
+				chart_type: "timeseries",
+				height: 240,
+				gradient: true,
+				series: [line(CHANNELS[channel].delivered, "served"), CHANNELS[channel].sees ? line("Seen", "seen") : line("Clicks", "clicks")],
+			},
+		},
 	];
 }
 
@@ -194,9 +219,25 @@ export const NUMBERS: Column[] = [
 	{ key: "clicks", label: "Clicks", format: "number" },
 ];
 
-export function total(flights: Flight[]) {
-	const sum = (name: "served" | "seen" | "clicks") => flights.reduce((so, one) => so + one[name], 0);
-	return { served: sum("served"), seen: sum("seen"), clicks: sum("clicks") };
+/** What an ad did on websites, and beside it how often it was loaded and clicked in emails. */
+export type Did = Counts & { loads?: number; mail_clicks?: number };
+export const didOn = ({ web, email }: ByChannel): Did => ({ ...web, loads: email.served, mail_clicks: email.clicks });
+/** What some flights did together, each on its own channel. */
+export const total = (flights: Pick<Flight, "placement_id" | keyof Counts>[], all: Pick<Records, "placements">): Did =>
+	didOn(byChannel(flights, channels(all.placements)));
+/** The same as numbers side by side. Only the channels it is on have any. */
+export function didStats({ served, seen, clicks, loads = 0, mail_clicks = 0 }: Did, emails = loads + mail_clicks > 0): { label: string; value: number }[] {
+	const pages = served + clicks > 0 || !emails;
+	return [
+		...(pages
+			? [
+					{ label: "Served", value: served },
+					{ label: "Seen", value: seen },
+				]
+			: []),
+		...(emails ? [{ label: "Loads in emails", value: loads }] : []),
+		{ label: "Clicks", value: clicks + mail_clicks },
+	];
 }
 
 /** The same with the rates between them. */
@@ -210,10 +251,20 @@ export const RATED: Column[] = [
 /** Columns that a list has, and shows only to who asks for them. */
 export const extra = (columns: Column[]): Column[] => columns.map((one) => ({ ...one, off: true }));
 
-/** Those numbers in a row. */
-export const counts = ({ served, seen, clicks }: { served: number; seen: number; clicks: number }) => {
-	const rate = (part: number) => (served > 0 ? percent(part, served) : "");
-	return { served, seen, seen_rate: rate(seen), clicks, click_rate: rate(clicks) };
+const LOADS: Column = { key: "loads", label: CHANNELS.email.delivered, format: "number" };
+
+/** Those numbers in a row. What emails loaded has a column of its own, and a click rate is of one channel. */
+export const counts = ({ served, seen, clicks, loads = 0, mail_clicks = 0 }: Did) => {
+	const emails = loads + mail_clicks > 0;
+	const pages = served + clicks > 0;
+	const rate = (part: number, whole: number) => (whole > 0 ? percent(part, whole) : "");
+	return {
+		...(pages || !emails ? { served, seen } : { served: "", seen: "" }),
+		...(emails && { loads }),
+		seen_rate: rate(seen, served),
+		clicks: clicks + mail_clicks,
+		click_rate: pages && emails ? "" : emails ? rate(mail_clicks, loads) : rate(clicks, served),
+	};
 };
 
 /** Names in a row: Ada, Bo and Cy. */
@@ -333,6 +384,15 @@ export function looking(ad: Ad, html: string | null, sizes: string[], links?: Ma
 /** A list. Opening a record comes first, so it stays in reach on a phone. With a name, whoever looks can choose its columns. */
 export function table(columns: Column[], rows: Record<string, unknown>[], empty: string, name = "", list?: Listing): Block {
 	const says = ({ key }: Column) => rows.some((row) => row[key] !== undefined && row[key] !== null && row[key] !== "");
+	// Where something was loaded in an email, that stands beside what pages served.
+	if (columns.some((one) => one.key === "served") && !columns.some((one) => one.key === "loads") && says(LOADS))
+		return table(
+			columns.flatMap((one) => (one.key === "served" ? [one, { ...LOADS, ...(one.off && { off: one.off }) }] : [one])),
+			rows,
+			empty,
+			name,
+			list,
+		);
 	return {
 		type: "table",
 		page_action_id: "list",

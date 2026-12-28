@@ -285,7 +285,7 @@ export default {
 	"Ads seen each day": "Anuncios vistos cada día",
 	Day: "Día",
 	Seen: "Vistos",
-	"The first was on {0}. It is what happened, not a promise. {1}": "El primero fue el {0}. Es lo que ha pasado, no una promesa. {1}",
+	"The first was on {0}. It is what happened, not a promise.": "El primero fue el {0}. Es lo que ha pasado, no una promesa.",
 	"A post or an episode": "Un artículo o un episodio",
 	"Up to {0} characters": "Hasta {0} caracteres",
 	"Your business": "Tu empresa",
@@ -1265,4 +1265,13 @@ export default {
 	"The entire network, with the websites that are added while your ad runs. Today it is ":
 		"Toda la red, con los sitios web que se añadan mientras tu anuncio esté en marcha. Hoy es ",
 	"{0} on {1}, {2}": "{0} en {1}, {2}",
+	"In emails": "En correos",
+	"On the websites": "En los sitios web",
+	Loads: "Cargas",
+	"Results in emails: {0}": "Resultados en correos: {0}",
+	"Times an ad’s picture was loaded": "Veces que se cargó la imagen de un anuncio",
+	"Each day as a bar: how often your ad’s picture was loaded. The most on one day was {0}.":
+		"Cada día como una barra: cuántas veces se cargó la imagen de tu anuncio. El máximo en un día fue {0}.",
+	"Your ad’s picture each day, loaded up to {0} times. The numbers are in the table below.":
+		"La imagen de tu anuncio cada día, cargada hasta {0} veces. Los números están en la tabla de abajo.",
 } satisfies Words;

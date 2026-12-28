@@ -2,8 +2,9 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import { CHANNELS, type ChannelKey } from "../channels.ts";
 import { CLICKS_NOTE } from "../clicks.ts";
-import { inView, fromHosts, leftOut, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum } from "../report.ts";
+import { inView, fromHosts, leftOut, MAIL_NOTE, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum } from "../report.ts";
 import { type Aside, fromWhere } from "../judged.ts";
 import type { Records } from "../store.ts";
 import type { Audited } from "../audit.ts";
@@ -13,7 +14,7 @@ import { cameOf } from "./outcomes.ts";
 import type { Outcome } from "../outcomes.ts";
 import { about } from "../past.ts";
 import { ENOUGH, ONE_IN, sayPart } from "../traffic.ts";
-import { chart, counts, extra, RATED, stats, table } from "./shared.ts";
+import { chart, counts, type Did, extra, heading, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
 function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) => By) {
@@ -22,8 +23,13 @@ function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) 
 	return [...groups.values()].map((group) => ({ ...by(group[0]), ...sum(group) })).sort((a, b) => b.served - a.served);
 }
 
+/** What some rows of one channel did. */
+const didIn = (channel: ChannelKey, { served, seen, clicks }: { served: number; seen: number; clicks: number }): Did =>
+	channel === "email" ? { served: 0, seen: 0, clicks: 0, loads: served, mail_clicks: clicks } : { served, seen, clicks };
+
 /** What became of every time a placement was asked for an ad, and what sold ads and the site's own did, for every sponsor. */
-function unsold(path: Path[]): Block[] {
+function unsold(path: Path[], channel: ChannelKey): Block[] {
+	const isMail = channel === "email";
 	const split = path.map((one) => ({ one, its: splitOf(one), name: `${one.site}: ${one.placement}` }));
 	const any = (part: "affiliate" | "network" | "thanks") => split.some(({ its }) => its[part] > 0);
 	const parts = [
@@ -37,7 +43,7 @@ function unsold(path: Path[]): Block[] {
 	return [
 		{
 			type: "context",
-			text: "What became of every time a page asked for an ad, for every sponsor. Sold is what ran in sponsors’ orders, traded and given free too.",
+			text: `What became of every time ${isMail ? "an email" : "a page"} asked for an ad, for every sponsor. Sold is what ran in sponsors’ orders, traded and given free too.`,
 		},
 		table(
 			[
@@ -56,16 +62,18 @@ function unsold(path: Path[]): Block[] {
 				by: { requests: one.requests, lost: its.lost, ...Object.fromEntries(parts.map(({ key }) => [key, its[key]])) },
 			})),
 			"Nothing was asked for on these days.",
-			"asked",
+			isMail ? "asked-email" : "asked",
 		),
 		{
 			type: "context",
-			text: "A request is counted when the page asks, and an ad when it is drawn a moment later. A reader who leaves in between is in the first number only, so the parts can miss the whole by a little: Columns has that difference.",
+			text: isMail
+				? "An email asks when a mail app loads its picture. Apps that load pictures before anyone opens the email are in it."
+				: "A request is counted when the page asks, and an ad when it is drawn a moment later. A reader who leaves in between is in the first number only, so the parts can miss the whole by a little: Columns has that difference.",
 		},
 		{
 			type: "accordion",
 			label: "What sold ads and your own did",
-			block_id: "report-ran",
+			block_id: isMail ? "report-ran-email" : "report-ran",
 			default_open: false,
 			blocks: [
 				table(
@@ -73,7 +81,7 @@ function unsold(path: Path[]): Block[] {
 					split.flatMap(({ one, name }) =>
 						(Object.keys(RAN) as (keyof typeof RAN)[]).flatMap((kind) => {
 							const did = one.did[kind];
-							return did ? [{ placement: name, ran: RAN[kind], ...counts(did) }] : [];
+							return did ? [{ placement: name, ran: RAN[kind], ...counts(didIn(channel, did)) }] : [];
 						}),
 					),
 					"Nothing was counted on these days.",
@@ -210,38 +218,75 @@ export const choosing = (all: Records, { sponsor, from, to }: Pick<Report, "spon
 	submit: { label: "Show", action_id: action },
 });
 
-/** Results for some days, and a file for the sponsor. */
-export function reports(all: Records, shown: Report, delivery: { all: Audited[]; more: boolean } | undefined, server: string, came: Outcome[] = []): Block[] {
-	const { sponsor, from, to, rows, total: totals } = shown;
-	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
-	const byDay = grouped(rows, (row) => ({ day: row.day })).sort((a, b) => b.day.localeCompare(a.day));
+/** What was counted on one channel: its numbers, a chart, and each day. */
+function results(channel: ChannelKey, { rows, total, mail }: Report): Block[] {
+	const byDay = grouped(
+		rows.filter((row) => (channel === "email") === Boolean(row.email)),
+		(row) => ({ day: row.day }),
+	).sort((a, b) => b.day.localeCompare(a.day));
 	return [
-		{ type: "header", text: "Reports" },
-		choosing(all, shown, "report"),
-		stats([
-			{ label: "Served", value: totals.served },
-			{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served - totals.loads) },
-			{ label: "Clicks", value: totals.clicks, description: percent(totals.clicks, totals.served) },
-			...(totals.timed > 0 ? [{ label: "Time in view", value: inView(totals), description: "on average, once seen, up to 10 s each" }] : []),
-		]),
-		...chart(byDay),
+		stats(
+			channel === "email"
+				? [
+						{ label: CHANNELS.email.delivered, value: mail.loads, description: "of the ad’s picture" },
+						...(mail.ahead > 0 ? [{ label: "Loaded ahead", value: mail.ahead, description: "by mail apps, before anyone opened it" }] : []),
+						{ label: "Clicks", value: mail.clicks, description: percent(mail.clicks, mail.loads) },
+						...(mail.automatic > 0 ? [{ label: "Clicks by software", value: mail.automatic, description: "not in the clicks" }] : []),
+					]
+				: [
+						{ label: "Served", value: total.served },
+						{ label: "Seen", value: total.seen, description: percent(total.seen, total.served) },
+						{ label: "Clicks", value: total.clicks, description: percent(total.clicks, total.served) },
+						...(total.timed > 0 ? [{ label: "Time in view", value: inView(total), description: "on average, once seen, up to 10 s each" }] : []),
+					],
+		),
+		...chart(byDay, channel),
 		...(byDay.length > 0
 			? [
 					{
 						type: "accordion",
 						label: "Each day in numbers",
-						block_id: "report-days",
+						block_id: channel === "email" ? "report-days-email" : "report-days",
 						default_open: false,
 						blocks: [
 							table(
 								[{ key: "day", label: "Day" }, ...RATED],
-								byDay.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
+								byDay.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(didIn(channel, one)) })),
 								"",
 							),
 						],
 					} as Block,
 				]
 			: []),
+	];
+}
+
+/** Results for some days, and a file for the sponsor. */
+export function reports(all: Records, shown: Report, delivery: { all: Audited[]; more: boolean } | undefined, server: string, came: Outcome[] = []): Block[] {
+	const { sponsor, from, to, rows, mail } = shown;
+	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
+	// What was asked for is of every sponsor, so a channel can be in that list without a result of this one.
+	const has = (channel: ChannelKey) =>
+		channel === "email"
+			? mail.loads + mail.clicks + mail.automatic > 0 || rows.some((row) => row.email)
+			: shown.total.served + shown.total.clicks > 0 || rows.some((row) => !row.email);
+	const used: ChannelKey[] = has("email") ? (has("web") ? ["web", "email"] : ["email"]) : ["web"];
+	const asking = (["web", "email"] as const).filter((channel) => shown.path.some((one) => one.channel === channel));
+	/** One part for each channel, under its name where there are several. */
+	const apart = (channels: readonly ChannelKey[], draw: (channel: ChannelKey) => Block[]): Block[] =>
+		channels.flatMap((channel) => [...(channels.length > 1 ? [heading(CHANNELS[channel].name)] : []), ...draw(channel)]);
+	return [
+		{ type: "header", text: "Reports" },
+		choosing(all, shown, "report"),
+		...(used.length > 1
+			? [
+					{
+						type: "tab",
+						block_id: "report-channel",
+						panels: used.map((channel) => ({ label: CHANNELS[channel].name, blocks: results(channel, shown) })),
+					} as Block,
+				]
+			: results(used[0], shown)),
 		sponsor === 0
 			? { type: "context", text: "Choose a sponsor to download a file to send them." }
 			: {
@@ -254,21 +299,29 @@ export function reports(all: Records, shown: Report, delivery: { all: Audited[];
 			panels: [
 				{
 					label: "Placements",
-					blocks: [...unsold(shown.path), ...abouts(shown.pages)],
+					blocks: [
+						...apart(asking.length > 0 ? asking : ["web"], (channel) =>
+							unsold(
+								shown.path.filter((one) => one.channel === channel),
+								channel,
+							),
+						),
+						...abouts(shown.pages),
+					],
 				},
 				{ label: "Sold and served", blocks: audits(delivery ?? { all: [], more: false }, all) },
 				{
 					label: "Messages",
-					blocks: [
+					blocks: apart(used, (channel) => [
 						table(
 							[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...RATED, { key: "message", label: "Message", long: true }],
-							grouped(rows, (row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` })).map((one) => ({
-								...one,
-								...counts(one),
-							})),
+							grouped(
+								rows.filter((row) => (channel === "email") === Boolean(row.email)),
+								(row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` }),
+							).map(({ served, seen, clicks, ...one }) => ({ ...one, ...counts(didIn(channel, { served, seen, clicks })) })),
 							"Nothing was counted on these days.",
 						),
-					],
+					]),
 				},
 				...(shown.aside.length > 0 ? [{ label: "Flagged views", blocks: flagged(shown.aside) }] : []),
 				...(came.length > 0 ? [{ label: "What came of it", blocks: cameOf(came) }] : []),
@@ -317,7 +370,12 @@ export function reports(all: Records, shown: Report, delivery: { all: Audited[];
 			blocks: [
 				{
 					type: "context",
-					text: [NOTE, leftOut(shown.refused), fromHosts(shown.hosted, shown.total.served)].filter(Boolean).join(" "),
+					text: [
+						...(used.includes("web") ? [NOTE, leftOut(shown.refused), fromHosts(shown.hosted, shown.total.served)] : []),
+						used.includes("email") ? MAIL_NOTE : "",
+					]
+						.filter(Boolean)
+						.join(" "),
 				},
 			],
 		},

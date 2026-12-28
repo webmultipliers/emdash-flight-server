@@ -279,7 +279,7 @@ export default {
 	"Ads seen each day": "الإعلانات التي شوهدت كل يوم",
 	Day: "اليوم",
 	Seen: "شوهد",
-	"The first was on {0}. It is what happened, not a promise. {1}": "كان الأول في {0}. هذا ما حدث، وليس وعدًا. {1}",
+	"The first was on {0}. It is what happened, not a promise.": "كان الأول في {0}. هذا ما حدث، وليس وعدًا.",
 	"A post or an episode": "مقال أو حلقة",
 	"Up to {0} characters": "الحد الأقصى لعدد الأحرف: {0}",
 	"Your business": "نشاطك التجاري",
@@ -1235,4 +1235,12 @@ export default {
 	"the entire network of {0} websites: {1}": "الشبكة كاملة، وعدد مواقعها {0}: {1}",
 	"The entire network, with the websites that are added while your ad runs. Today it is ": "الشبكة كاملة، مع المواقع التي تُضاف أثناء تشغيل إعلانك. وهي اليوم ",
 	"{0} on {1}, {2}": "{0} على {1}، {2}",
+	"In emails": "في الرسائل البريدية",
+	"On the websites": "على المواقع",
+	Loads: "مرات التحميل",
+	"Results in emails: {0}": "النتائج في الرسائل البريدية: {0}",
+	"Times an ad’s picture was loaded": "عدد مرات تحميل صورة إعلان",
+	"Each day as a bar: how often your ad’s picture was loaded. The most on one day was {0}.":
+		"كل يوم كعمود: عدد مرات تحميل صورة إعلانك. كان أعلى عدد في يوم واحد {0}.",
+	"Your ad’s picture each day, loaded up to {0} times. The numbers are in the table below.": "صورة إعلانك كل يوم، حُمِّلت حتى {0} مرة. الأرقام في الجدول أدناه.",
 } satisfies Words;

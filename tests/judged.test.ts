@@ -168,3 +168,16 @@ test("hours nothing is compared with any more are forgotten", async () => {
 	assert.equal(kept(), 0);
 	await purge(db, NOW);
 });
+
+test("a flood that brings one view from each network is taken out as well", async () => {
+	const { db, one, total, aside, letters } = await world({ program: 0 });
+	for (let at = 0; at < 400; at++) await one(["served", "seen", "click"], 5000 + at);
+	await judgeCrowds(db, LOOK);
+	const [found, ...others] = await aside();
+	assert.deepEqual([found.networks, others], [[], []]);
+	assert.ok(found.served > 380 && found.served <= 402, `${found.served} of 400`);
+	assert.deepEqual((total() as { served: number }).served, 430 - found.served);
+	assert.equal(letters().length, 1);
+	await putBack(db, found.id, ACTOR, LOOK);
+	assert.equal((total() as { served: number }).served, 430);
+});

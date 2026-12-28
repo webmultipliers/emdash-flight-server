@@ -63,7 +63,7 @@ You get a summary of what waits for you, if anything does. It names the prospect
 
 Once an hour the server compares how often each placement was asked for with the last seven days. When it was at least 500 times, and five times as much as an hour like that has had, you get one email with both numbers. It comes once, however long the rush lasts, and again only after a whole day without one.
 
-The reason can be a popular article, or a program that calls itself a browser. The server pauses nothing. What comes out of proportion from one place and doesn't do what your readers do [is taken out of the counts](costs.md#telling-readers-from-programs) an hour or two later, and **Reports** lists it under **Set aside**. Look at the rest too: where many ads are served and hardly any are seen or clicked, they were probably no readers. Then pause the orders there until it is over.
+The reason can be a popular article, or a program that calls itself a browser. The server pauses nothing. What comes out of proportion, from one place or as a flood from everywhere, and doesn't do what your readers do [is taken out of the counts](costs.md#telling-readers-from-programs) an hour or two later, and **Reports** lists it under **Set aside**. Look at the rest too: where many ads are served and hardly any are seen or clicked, they were probably no readers. Then pause the orders there until it is over.
 
 You get no email about a placement that is newer than a week, or that had fewer than 20 requests on one of those days.
 

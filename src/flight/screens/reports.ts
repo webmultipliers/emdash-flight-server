@@ -171,7 +171,7 @@ function setAside(aside: Aside[]): Block[] {
 	return [
 		{
 			type: "context",
-			text: "These views aren’t in the counts: far more came from one place than that placement’s last two weeks explain, and they didn’t do what its readers do. If you know they were readers, put them back.",
+			text: "These views aren’t in the counts: far more came than that placement’s last two weeks explain, from one place or as a flood from everywhere, and they didn’t do what its readers do. If you know they were readers, put them back.",
 		},
 		table(
 			[

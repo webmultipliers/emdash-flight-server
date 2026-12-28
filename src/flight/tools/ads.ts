@@ -58,7 +58,7 @@ async function packed(files: { name: string; text?: string; base64?: string }[])
 export const ads: Record<string, Tool> = {
 	set_aside: tool({
 		description:
-			"Views that the server took out of the counts because they didn't look like readers: they came from one network far out of proportion to a placement's own last two weeks, and went another way than its readers' do. look lists them for some days, with where they came from, how many came and how many are usual. put_back counts one lot again, by its aside_id, and the server takes readers like them for the placement's own from then on. Only the operator can say that they were real readers, so ask before put_back.",
+			"Views that the server took out of the counts because they didn't look like readers: they came from one network, or as a flood from everywhere, far out of proportion to a placement's own last two weeks, and went another way than its readers' do. look lists them for some days, with where they came from, how many came and how many are usual. put_back counts one lot again, by its aside_id, and the server takes readers like them for the placement's own from then on. Only the operator can say that they were real readers, so ask before put_back.",
 		input: z.object({
 			do: z.enum(["look", "put_back"]),
 			aside_id: id.optional().describe("For put_back, from look"),

@@ -381,7 +381,7 @@ export function overview(
 					{
 						type: "banner",
 						title: "Some views didn’t look like your readers",
-						description: `${over.refused.toLocaleString("en-US")} were taken out of the counts in the last ${LATELY} days: they came from one place out of proportion, and went another way than your readers’ do. Reports lists them under Set aside. If they were real readers, put them back there.`,
+						description: `${over.refused.toLocaleString("en-US")} were taken out of the counts in the last ${LATELY} days: far more came than usual, and they went another way than your readers’ do. Reports lists them under Set aside. If they were real readers, put them back there.`,
 					} as Block,
 				]
 			: []),

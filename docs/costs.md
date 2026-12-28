@@ -87,7 +87,9 @@ Once an hour it looks at the hour before the last one, and asks two things of ea
 1. **Did it bring far more than its part?** A popular article brings readers from everywhere, and every network rises with it. A program runs somewhere, and only that part grows.
 2. **Did its views go another way than your readers' do?** How soon each was counted, and whether the ad was seen and clicked.
 
-Only when both are so, far beyond anything that placement ever had, is something taken out of the counts, and only what is over that network's usual part. How much a normal hour goes up and down is measured on your own website, so one that is lively anyway needs more to stand out.
+A flood that comes from everywhere at once is told by the whole hour: far more came than ever, and what came on top all did the same thing. Readers of the same article still each do something else, so they count.
+
+Only when both are so, far beyond anything that placement ever had, is something taken out of the counts, and only what is over the usual. How much a normal hour goes up and down is measured on your own website, so one that is lively anyway needs more to stand out.
 
 - You get an email the first time in a day, and **Reports** lists each hour under **Set aside**: where they came from, how many came and how many are usual there.
 - **Put back** counts them again. From then on such readers are some of that placement's own.

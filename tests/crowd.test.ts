@@ -122,3 +122,43 @@ test("hours that leave the sums leave nothing behind", () => {
 	assert.equal(isOdd(hourOf(6), sums, isHost), false);
 	assert.equal(isOdd(hourOf(6, { more: [{ network: HOST, many: 300, way: () => PROGRAM }] }), sums, isHost), true);
 });
+
+test("a flood from hundreds of networks is told from a crowd of readers as large", () => {
+	const { roll, hourOf, before } = placement(8, 40);
+	const from = (way: () => number) => ({ more: Array.from({ length: 400 }, (_, at) => ({ network: 5000 + at, many: 3, way })) });
+	for (const ways of [[PROGRAM], [wayOf(0, false, false)], [wayOf(1, true, false)]]) {
+		const own = hourOf(6);
+		const [found, ...others] = judge(
+			hourOf(
+				6,
+				from(() => ways[0]),
+			),
+			before,
+			isHost,
+		);
+		assert.equal(others.length, 0, "one flood is told once");
+		assert.ok(found.networks.length === 0 || found.networks.length > 200, `${found.networks.length} networks`);
+		const aside = [...found.aside.values()].flat().reduce((so, many) => so + many, 0);
+		assert.ok(aside > 1100 && aside <= 1200 + own.size * 2, `${aside} of 1,200`);
+	}
+	// Readers who see less than usual, stay longer or click more still each do something else.
+	const others = [
+		wayOf(1, false, false),
+		wayOf(3, false, false),
+		wayOf(6, false, false),
+		wayOf(6, true, false),
+		wayOf(20, false, false),
+		wayOf(40, true, true),
+	];
+	assert.deepEqual(
+		judge(
+			hourOf(
+				6,
+				from(() => others[Math.floor(others.length * roll())]),
+			),
+			before,
+			isHost,
+		),
+		[],
+	);
+});

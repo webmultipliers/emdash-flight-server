@@ -206,8 +206,11 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 		const knows = since !== null && since <= hour - LEARNS;
 		const findings = knows && isOdd(crowd, sums, isHost, shown.size) ? judge(crowd, await hours(hour - REMEMBERS, hour), isHost, shown.size) : [];
 		const steps: D1PreparedStatement[] = [];
+		let left = all;
 		for (const finding of findings) {
-			const chosen = choose(all, finding);
+			const chosen = choose(left, finding);
+			const gone = new Set(chosen);
+			left = left.filter((one) => !gone.has(one));
 			const taken = addUp(chosen, spot.time_zone);
 			const its = crowdOf(chosen);
 			for (const [network, ways] of its)
@@ -265,14 +268,20 @@ async function judgeHour(db: D1Database, hour: number, now: number): Promise<voi
 const many = (count: number) => count.toLocaleString("en-US");
 
 /** Where they came from, in words. */
-export const fromWhere = (networks: number[]): string =>
-	networks.length > 1
-		? "Networks of hosting companies"
-		: `${isHost(networks[0]) ? "A hosting company’s network" : "One network"}${networks[0] > 0 ? ` (AS${networks[0]})` : ""}`;
+export function fromWhere(networks: number[]): string {
+	if (networks.length === 0) return "Everywhere at once";
+	const [one] = networks;
+	if (networks.length > 1) return networks.every(isHost) ? "Networks of hosting companies" : `${networks.length} networks`;
+	return `${isHost(one) ? "A hosting company’s network" : "One network"}${one > 0 ? ` (AS${one})` : ""}`;
+}
 
 const telling = (spot: { name: string; site: string }, { networks, came, usual }: Finding, taken: Taken[]) => ({
 	subject: `Views that don’t look like your readers in ${spot.name} on ${spot.site}`,
-	text: `${fromWhere(networks)} brought ${many(came)} views in an hour, where ${usual > 0 ? `about ${many(usual)}` : "next to none"} would be usual while your other readers came as they did. They also went another way than your readers’ do: how soon they were counted, and whether the ad was seen and clicked.
+	text: `${
+		networks.length === 0
+			? `${many(came)} views came in an hour from networks everywhere, and about ${many(usual)} of them went as your readers’ do. The rest all did the same thing, as programs do and a crowd of readers doesn’t`
+			: `${fromWhere(networks)} brought ${many(came)} views in an hour, where ${usual > 0 ? `about ${many(usual)}` : "next to none"} would be usual while your other readers came as they did. They also went another way than your readers’ do`
+	}: how soon they were counted, and whether the ad was seen and clicked.
 
 So ${many(taken.reduce((so, one) => so + one.served, 0))} of them were taken out of the counts, and the rest stay. Nothing was paused. Reports lists each hour this happens, under Set aside. If they were real readers, put them back there, and such readers count from then on.
 

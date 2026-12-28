@@ -15,6 +15,12 @@
  * 2. Did its showings go another way than readers' do: how soon each was
  *    counted, and whether it was seen and clicked?
  *
+ * A flood from everywhere at once is asked the same of the whole hour: did far
+ * more come than ever, and did it go another way? Readers of a story that is
+ * read everywhere can do that too. But each of them does something else, and a
+ * program does the same thing over and over, so what came on top must also be
+ * less varied than any readers there ever were.
+ *
  * Only the two together set anything aside, and only what is over the network's
  * usual part. So real readers on the same network stay counted, and so does a
  * new crowd that behaves as readers do. Pure.
@@ -42,7 +48,7 @@ const HOURS_A_YEAR = 8766;
 export const LEARNS = 7 * 24;
 
 export interface Finding {
-	/** The networks it is about: one, or those of hosting companies together. */
+	/** The networks it is about, or none where it came from everywhere. */
 	networks: number[];
 	/** What came from there in that hour, and what usually would have. */
 	came: number;
@@ -119,6 +125,20 @@ export function lnShare(came: number, all: number, part: number, stray: number):
 	return Math.min(0, ln + Math.log(so));
 }
 
+/** The logarithm of the chance of so many showings or more in an hour, where hours have `usual` with this variance: a negative binomial. */
+export function lnRush(came: number, usual: number, strays: number): number {
+	if (came <= usual) return 0;
+	const size = usual ** 2 / (strays - usual);
+	const goes = usual / (size + usual);
+	const ln = lgamma(came + size) - lgamma(size) - lgamma(came + 1) + size * Math.log(1 - goes) + came * Math.log(goes);
+	let [term, so] = [1, 1];
+	for (let k = came; term > so * 1e-9 && k < came + 1e6; k++) {
+		term *= ((k + size) / (k + 1)) * goes;
+		so += term;
+	}
+	return Math.min(0, ln + Math.log(so));
+}
+
 /** What is usual for a placement. */
 export interface Usual {
 	all: number;
@@ -129,6 +149,9 @@ export interface Usual {
 	/** How far a network's part strays from hour to hour, and how far its ways stray from everyone's: from 0, not at all, to 1. */
 	partStrays: number;
 	waysStray: number;
+	/** How many an hour brings, and how far that strays from hour to hour, as a variance. */
+	hourly: number;
+	hourlyStrays: number;
 	/** The part of a network that nobody came from before. */
 	stranger: number;
 	/** How far its own networks are from everyone's ways, as a chi-square that is stretched to their mean and spread. */
@@ -153,7 +176,8 @@ const within = (value: number): number => Math.min(0.99, Math.max(1e-6, Number.i
 export interface Sums {
 	/** For each network: its showings by the way they went, their number squared, and times all that came in the same hour, each summed over the hours. */
 	of: Map<number, { ways: number[]; squared: number; beside: number }>;
-	/** Of the hours with two showings or more: all of those, squared, and each with each other one. */
+	/** Of the hours with two showings or more: how many hours, all of their showings, squared, and each with each other one. */
+	hours: number;
 	many: number;
 	squared: number;
 	pairs: number;
@@ -163,12 +187,13 @@ export interface Sums {
 	byWay: number[];
 }
 
-export const noSums = (): Sums => ({ of: new Map(), many: 0, squared: 0, pairs: 0, groups: 0, members: 0, byWay: nothing() });
+export const noSums = (): Sums => ({ of: new Map(), hours: 0, many: 0, squared: 0, pairs: 0, groups: 0, members: 0, byWay: nothing() });
 
 /** Add an hour, or with -1 take out one that is in it. */
 export function tally(sums: Sums, hour: Hour, sign: 1 | -1 = 1): Sums {
 	const many = sum([...hour.values()].map(sum));
 	const counts = many < 2 ? 0 : sign;
+	sums.hours += counts;
 	sums.many += counts * many;
 	sums.squared += counts * many ** 2;
 	sums.pairs += counts * many * (many - 1);
@@ -224,8 +249,12 @@ export function learn(sums: Sums): Usual {
 	const mean = (sum(far) + WAYS - 1) / (far.length + 1);
 	const spread = (sum(far.map((one) => (one - mean) ** 2)) + 2 * (WAYS - 1)) / (far.length + 1);
 	const once = [...sizes.values()].filter((size) => size === 1).length;
+	const hourly = sums.many / Math.max(1, sums.hours);
 	return {
 		all,
+		hourly,
+		// Never less than chance alone.
+		hourlyStrays: Math.max(1.01 * hourly, sums.squared / Math.max(1, sums.hours) - hourly ** 2),
 		of,
 		ways,
 		partStrays,
@@ -236,8 +265,26 @@ export function learn(sums: Sums): Usual {
 	};
 }
 
+/** Fisher's way to ask two questions at once. Neither says enough alone, so each counts for no more than the other three times over. */
+function both(one: number, other: number): number {
+	const [less, more] = [Math.max(one, other), Math.min(one, other)];
+	return Math.min(0, lnChi(-2 * (less + Math.max(more, 3 * less)), 4));
+}
+
+/** How many networks are new in an hour, and what they brought. */
+function newcomers(hour: Hour, usual: Usual): { networks: number; came: number } {
+	const its = [...hour].filter(([network]) => !usual.of.has(network));
+	return { networks: its.length, came: sum(its.map(([, ways]) => sum(ways))) };
+}
+
 /** How unlike readers a group is, as the logarithm of the chance that they are some: never above 0. */
-function unlike(networks: number[], hour: Hour, many: number, usual: Usual): { ln: number; came: number; part: number; ways: number[] } {
+function unlike(
+	networks: number[],
+	hour: Hour,
+	many: number,
+	fresh: ReturnType<typeof newcomers>,
+	usual: Usual,
+): { ln: number; came: number; part: number; ways: number[] } {
 	const its = nothing();
 	const before = nothing();
 	for (const network of networks) {
@@ -246,16 +293,80 @@ function unlike(networks: number[], hour: Hour, many: number, usual: Usual): { l
 	}
 	const came = sum(its);
 	const known = sum(before);
-	const part = Math.min(0.999, known > 0 ? known / usual.all : usual.stranger);
+	// A crowd from many new places makes one more of them nothing odd: it is compared with what each of the others brought.
+	const others = known > 0 ? 0 : fresh.networks - networks.length;
+	const part = Math.min(0.999, known > 0 ? known / usual.all : Math.max(usual.stranger, others > 0 ? (fresh.came - came) / others / many : 0));
 	// A network that is known is compared with itself, as far as it says more than everyone does together.
 	const weight = 1 / usual.waysStray;
 	const ways = usual.ways.map((one, way) => (before[way] + weight * one) / (known + weight));
 	const sure = 1 / (1 / Math.max(1, came) + usual.waysStray);
 	const share = lnShare(came, many, part, usual.partStrays);
 	const went = lnChi((2 * sure * distance(its, ways)) / usual.scale, usual.degrees);
-	// Fisher's way to ask two questions at once. Neither says enough alone, so each counts for no more than the other three times over.
-	const [less, more] = [Math.max(share, went), Math.min(share, went)];
-	return { ln: Math.min(0, lnChi(-2 * (less + Math.max(more, 3 * less)), 4)), came, part, ways };
+	return { ln: both(share, went), came, part, ways };
+}
+
+/** The same for all that came in an hour together, from wherever: how many, and how they went. */
+function flooded(hour: Hour, usual: Usual): number {
+	const its = nothing();
+	for (const ways of hour.values()) add(its, ways);
+	const came = sum(its);
+	if (came === 0) return 0;
+	const sure = 1 / (1 / came + usual.waysStray);
+	return both(lnRush(came, usual.hourly, usual.hourlyStrays), lnChi((2 * sure * distance(its, usual.ways)) / usual.scale, usual.degrees));
+}
+
+/**
+ * How many readers were in an hour that a flood came into: what most of the
+ * ways say, each against its usual part. A program goes few ways, and its own
+ * readers are still in all the others. Never less than an hour usually has.
+ */
+function readersIn(its: number[], usual: Usual): number {
+	const says = its.map((came, way) => ({ many: came / usual.ways[way], part: usual.ways[way] })).sort((a, b) => a.many - b.many);
+	let so = 0;
+	const middle = says.find((one) => {
+		so += one.part;
+		return so >= 0.5;
+	});
+	return Math.max(usual.hourly, middle?.many ?? 0);
+}
+
+/** How varied some showings are, from 0 where each went the same way (Shannon's entropy). */
+function variety(its: number[]): number {
+	const many = sum(its);
+	return -sum(its.map((one) => (one > 0 ? (one / many) * Math.log(one / many) : 0)));
+}
+
+/**
+ * Whether what an hour has over its usual goes fewer ways than the readers of any network ever
+ * did. Readers of another kind of article see less or stay longer, and still
+ * each does something else. A program does the same thing over and over.
+ */
+function isAlike(its: number[], usual: Usual): boolean {
+	const more = variety(its.map((came, way) => Math.max(0, came - usual.hourly * usual.ways[way])));
+	const readers = [...usual.of.values()].filter((one) => sum(one) >= WAYS).map(variety);
+	if (readers.length === 0) return false;
+	// As far below the least varied network, in proportion, as that one is below them all: a new crowd can be a little further out than any there was.
+	const least = Math.min(...readers);
+	return more < least ** 2 / (sum(readers) / readers.length);
+}
+
+/** What is over in each way that some networks' showings went. A part of one is carried on to the next network, so that a thousand that brought one each add up. */
+function over(networks: number[], hour: Hour, should: number, ways: number[]): Map<number, number[]> {
+	const its = nothing();
+	for (const network of networks) add(its, hour.get(network) ?? []);
+	const parts = its.map((came, way) => (came > 0 ? Math.max(0, came - should * ways[way]) / came : 0));
+	const carried = nothing();
+	return new Map(
+		networks.map((network) => [
+			network,
+			(hour.get(network) ?? nothing()).map((came, way) => {
+				const some = came * parts[way] + carried[way];
+				const whole = Math.min(came, Math.floor(some + 1e-9));
+				carried[way] = some - whole;
+				return whole;
+			}),
+		]),
+	);
 }
 
 const groupsOf = (hour: Hour, isHost: (network: number) => boolean): number[][] => {
@@ -263,57 +374,91 @@ const groupsOf = (hour: Hour, isHost: (network: number) => boolean): number[][] 
 	return [...(hosts.length > 1 ? [hosts] : []), ...[...hour.keys()].map((one) => [one])];
 };
 
-/** What is so odd in an hour that chance alone would bring it only once in so many years. */
-function oddIn(hour: Hour, usual: Usual, isHost: (network: number) => boolean, asked: number) {
+/** How odd something has to be: so odd that chance alone would bring it only once in so many years, however many networks and placements are asked about. */
+const barOf = (hour: Hour, isHost: (network: number) => boolean, asked: number): number =>
+	-Math.log(YEARS * HOURS_A_YEAR * asked * (groupsOf(hour, isHost).length + 1));
+
+function oddIn(hour: Hour, usual: Usual, isHost: (network: number) => boolean, bar: number) {
 	const many = sum([...hour.values()].map(sum));
-	if (many === 0 || usual.all === 0) return [];
-	const groups = groupsOf(hour, isHost);
-	const bar = -Math.log(YEARS * HOURS_A_YEAR * asked * groups.length);
-	return groups.map((networks) => ({ networks, ...unlike(networks, hour, many, usual) })).filter((one) => one.ln < bar);
+	const fresh = newcomers(hour, usual);
+	return groupsOf(hour, isHost)
+		.map((networks) => ({ networks, ...unlike(networks, hour, many, fresh, usual) }))
+		.filter((one) => one.ln < bar);
 }
 
 /** Whether an hour needs a closer look, for which each of the hours before is read. */
-export const isOdd = (hour: Hour, before: Sums, isHost: (network: number) => boolean, asked = 1): boolean =>
-	oddIn(hour, learn(before), isHost, asked).length > 0;
+export function isOdd(hour: Hour, before: Sums, isHost: (network: number) => boolean, asked = 1): boolean {
+	const usual = learn(before);
+	if (usual.all === 0) return false;
+	const bar = barOf(hour, isHost, asked);
+	return flooded(hour, usual) < bar || oddIn(hour, usual, isHost, bar).length > 0;
+}
 
 /**
- * What to set aside of one hour.
+ * What to set aside of one hour: first what single networks brought, and then
+ * what is a flood from everywhere in all that is left.
  *
  * @param before The hours before, without what was set aside in them.
  * @param asked How many placements are looked at each hour, because whoever asks more often finds more by chance.
  */
 export function judge(hour: Hour, before: Hour[], isHost: (network: number) => boolean, asked = 1): Finding[] {
-	const usual = learn(before.reduce((sums, one) => tally(sums, one), noSums()));
-	const odd = oddIn(hour, usual, isHost, asked);
-	if (odd.length === 0) return [];
+	const sums = before.reduce((so, one) => tally(so, one), noSums());
+	if (!isOdd(hour, sums, isHost, asked)) return [];
+	const usual = learn(sums);
+	const bar = barOf(hour, isHost, asked);
 	// Nor is it odd for this placement when its own readers were ever as odd.
-	let worst = 0;
+	let [worst, worstFlood] = [bar, bar];
 	for (const past of before) {
 		const its = sum([...past.values()].map(sum));
-		for (const networks of groupsOf(past, isHost)) worst = Math.min(worst, unlike(networks, past, its, usual).ln);
+		const fresh = newcomers(past, usual);
+		for (const networks of groupsOf(past, isHost)) worst = Math.min(worst, unlike(networks, past, its, fresh, usual).ln);
+		worstFlood = Math.min(worstFlood, flooded(past, usual));
 	}
 	const found: Finding[] = [];
-	const taken = new Set<number>();
-	const strange = new Set(odd.flatMap((one) => (one.ln < worst ? one.networks : [])));
+	const odd = oddIn(hour, usual, isHost, worst);
+	const strange = new Set(odd.flatMap((one) => one.networks));
 	const rest = sum([...hour].map(([network, ways]) => (strange.has(network) ? 0 : sum(ways))));
 	const restPart = 1 - Math.min(0.999, sum([...strange].map((one) => sum(usual.of.get(one) ?? []) / usual.all)));
-	for (const one of odd.sort((a, b) => a.ln - b.ln)) {
-		if (one.ln >= worst || one.networks.some((network) => taken.has(network))) continue;
-		// What usually comes from there while the others bring what they did now.
-		const should = (rest * one.part) / restPart;
-		if (one.came <= should) continue;
-		for (const network of one.networks) taken.add(network);
-		const aside = new Map<number, number[]>();
-		const its = nothing();
-		for (const network of one.networks) add(its, hour.get(network) ?? []);
-		// What is over in each way they went.
-		const over = its.map((came, way) => (came > 0 ? Math.max(0, came - should * one.ways[way]) / came : 0));
-		for (const network of one.networks)
-			aside.set(
+	const left: Hour = new Map(hour);
+	const taken = new Set<number>();
+	const take = (one: Finding) => {
+		if (sum([...one.aside.values()].map(sum)) === 0) return;
+		found.push(one);
+		for (const [network, ways] of one.aside) {
+			taken.add(network);
+			left.set(
 				network,
-				(hour.get(network) ?? []).map((came, way) => Math.floor(came * over[way])),
+				(left.get(network) ?? []).map((came, way) => came - ways[way]),
 			);
-		found.push({ networks: one.networks, came: one.came, usual: Math.round(should), aside });
+		}
+	};
+	for (const { networks, came, part, ways } of odd.sort((a, b) => a.ln - b.ln)) {
+		if (networks.some((network) => taken.has(network))) continue;
+		// What usually comes from there while the others bring what they did now.
+		const should = (rest * part) / restPart;
+		if (came > should) take({ networks, came, usual: Math.round(should), aside: over(networks, hour, should, ways) });
 	}
-	return found.filter((one) => sum([...one.aside.values()].map(sum)) > 0);
+	if (flooded(left, usual) < worstFlood) {
+		const its = nothing();
+		for (const ways of left.values()) add(its, ways);
+		const should = readersIn(its, usual);
+		if (isAlike(its, usual)) take({ networks: [], came: sum(its), usual: Math.round(should), aside: over([...left.keys()], left, should, usual.ways) });
+	}
+	return together(found, hour);
+}
+
+/** What several networks brought in one hour is one thing to be told of, and a flood where it came from everywhere. */
+function together(found: Finding[], hour: Hour): Finding[] {
+	if (found.length < 2) return found;
+	const flood = found.find((one) => one.networks.length === 0);
+	const aside = new Map<number, number[]>();
+	for (const one of found) for (const [network, ways] of one.aside) aside.set(network, add(aside.get(network) ?? nothing(), ways));
+	return [
+		{
+			networks: flood ? [] : found.flatMap((one) => one.networks),
+			came: flood ? sum([...hour.values()].map(sum)) : sum(found.map((one) => one.came)),
+			usual: flood ? flood.usual : sum(found.map((one) => one.usual)),
+			aside,
+		},
+	];
 }

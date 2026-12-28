@@ -526,6 +526,123 @@ figcaption {
 	}
 }
 
+/* What it costs, by what is typed. */
+.pricing {
+	padding-top: clamp(1.5rem, 5vw, 4.5rem);
+}
+.calculator {
+	display: grid;
+	gap: 2rem 4rem;
+	margin-top: 2.5rem;
+}
+.asks {
+	display: grid;
+	gap: 1.75rem;
+	align-content: start;
+}
+.asks p {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0;
+}
+.asks label {
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+.asks input {
+	width: 100%;
+	min-height: 3.75rem;
+	padding: 0.5rem 1rem;
+	border: 2px solid var(--ink);
+	border-radius: 0.3rem;
+	background: var(--paper);
+	color: inherit;
+	font: inherit;
+	font-size: 1.75rem;
+	font-weight: 700;
+}
+.asks [aria-invalid="true"] {
+	border-style: dashed;
+}
+.wrong {
+	font-weight: 700;
+}
+.answer {
+	padding: clamp(1.25rem, 3vw, 2.25rem);
+	border-radius: 0.4rem;
+	background: var(--tone-3);
+	color: #111;
+}
+.price {
+	margin: 0;
+	font-size: 1.2rem;
+	font-weight: 650;
+}
+.price strong {
+	margin-right: 0.3rem;
+	font-size: clamp(3rem, 8vw, 5rem);
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.04em;
+	overflow-wrap: anywhere;
+}
+.summary {
+	margin: 0.75rem 0 1.5rem;
+	font-size: 1.2rem;
+	line-height: 1.4;
+}
+.answer dl {
+	margin: 0;
+}
+.answer dl > div {
+	display: grid;
+	grid-template-columns: 8rem 1fr;
+	gap: 1rem;
+	padding: 0.7rem 0;
+	border-top: 1px solid #1113;
+}
+.answer dd {
+	margin: 0;
+	font-weight: 700;
+}
+.plans {
+	background: var(--quiet);
+}
+.plans table {
+	width: 100%;
+	margin-bottom: 1.5rem;
+	border-collapse: collapse;
+}
+.plans :is(th, td) {
+	padding: 0.8rem 1rem;
+	border-top: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+.plans thead th {
+	border: 0;
+	color: var(--soft);
+	font-weight: 500;
+}
+.plans [aria-current] {
+	background: var(--tone-3);
+	color: #111;
+}
+.plans .small {
+	margin: 0;
+}
+@media (max-width: 47.99rem) {
+	.plans :is(th, td) {
+		padding: 0.7rem 0.5rem;
+		font-size: 0.9375rem;
+	}
+}
+@media (min-width: 48rem) {
+	.calculator {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
 /* The ads. */
 .wall {
 	display: grid;

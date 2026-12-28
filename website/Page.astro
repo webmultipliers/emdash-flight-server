@@ -8,7 +8,7 @@ interface Props {
 	description: string;
 	/** The page's address after the website's own. Without one, search engines leave the page out. */
 	path?: string;
-	/** Whether ads are drawn on it, in frames of its own. Every other page has no script at all. */
+	/** Whether it has a script: the home page, which draws ads in frames of its own, and the calculator. Every other page has none at all. */
 	live?: boolean;
 	/** Where the skip link goes, for a page that begins with a list of others. */
 	skip?: string;
@@ -25,6 +25,7 @@ const links = [
 	["tour", "Tour"],
 	["playground/", "Playground"],
 	["docs", "Guides"],
+	["pricing", "Pricing"],
 	["docs/compare", "Compare"],
 	["docs/start", "Install"],
 ];

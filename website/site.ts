@@ -8,6 +8,7 @@ import { JSDOM } from "jsdom";
 
 import { readDocs } from "../src/docs.ts";
 import { UPSTREAM } from "../src/flight/updates.ts";
+import type { Tiers } from "./cost.ts";
 
 export const NAME = "Flight";
 /** What it is, for whoever meets the name first here. */
@@ -178,6 +179,26 @@ export function costs() {
 		paid: find(/about ([\d.]+ million) ads a month/),
 		more: `${Math.round(Number(find(/another million cost about \$([\d.]+\d)/)) * 100)} cents`,
 		until: find(/up to about ([\d.]+ million)/),
+	};
+}
+
+/** The steps of the price, from the table docs/costs.md begins with, for the calculator. The build stops when it says them another way. */
+export function tiers(): Tiers {
+	const said = plain(documents.costs.html.replace(/<\/t[dh]>/g, " | "));
+	const find = (what: RegExp): number => {
+		const found = what.exec(said)?.[1];
+		if (!found) throw new Error(`docs/costs.md doesn't say ${what} in its first table any more, and the calculator needs it.`);
+		return Number(found.replaceAll(",", ""));
+	};
+	const day = find(/Up to about ([\d,]+) ads a day \| Nothing/);
+	return {
+		day,
+		free: day * 30,
+		fee: find(/Up to about [\d.]+ million ads a month \| \$([\d.]+) a month/),
+		paid: Math.round(find(/Up to about ([\d.]+) million ads a month \|/) * 1_000_000),
+		more: find(/Up to about [\d.]+ million a month \| \$([\d.]+) more/),
+		until: Math.round(find(/Up to about ([\d.]+) million a month \|/) * 1_000_000),
+		beyond: find(/More than that \| \$([\d.]+) more/),
 	};
 }
 

@@ -21,7 +21,9 @@ export async function two() {
 		INSERT INTO users (id, name, email, role) VALUES ('ada', 'Ada', 'ada@example.com', 50), ('sam', 'Sam', 'sam@example.com', 20), ('kim', '', 'kim@example.com', 10);
 	`);
 	const put = (table: Parameters<typeof save>[1], values: Values, id: number | null = null) => save(db, table, id, values, BY, REAL);
-	await put("orders", { ...records.orderValues, starts: day(-5), ends: day(20) }, records.order);
+	// Its days are always around today, also when it is saved again.
+	const orderValues = { ...records.orderValues, starts: day(-5), ends: day(20) };
+	await put("orders", orderValues, records.order);
 	const site = await put("sites", { name: "SECRET site", key: "other", domains: "secret.example", time_zone: "UTC" });
 	const placement = await put("placements", { site_id: site, name: "SECRET spot", key: "spot" });
 	const sponsor = await put("sponsors", { name: "SECRET sponsor", contact: "SECRET <boss@secret.example>", notes: "SECRET notes" });
@@ -32,7 +34,7 @@ export async function two() {
 		ctatext: "SECRET",
 		url: "https://secret.example/",
 	});
-	const order = await put("orders", { ...records.orderValues, sponsor_id: sponsor, name: "SECRET deal", starts: day(-5), ends: day(20) });
+	const order = await put("orders", { ...orderValues, sponsor_id: sponsor, name: "SECRET deal" });
 	const flight = await put("flights", { ...records.flightValues, order_id: order, creative_id: creative, placement_id: placement });
 	const mention = await put("mentions", { order_id: order, kind: "post", site_id: site, name: "SECRET post", day: day(4), creative_id: creative });
 	const packaged = await put("packages", { site_id: site, name: "SECRET package", placements: [String(placement)], days: 7, amount: "10", currency: "USD" });
@@ -74,5 +76,5 @@ export async function two() {
 		packages: packaged,
 		prospects: prospect,
 	};
-	return { ...records, theirs, ada: as("ada", 50), sam: as("sam", 20), job, put };
+	return { ...records, orderValues, theirs, ada: as("ada", 50), sam: as("sam", 20), job, put };
 }

@@ -16,6 +16,10 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.111.1
+
+**The two channels are called Web and Email in the menu.** Under **Inventory**, **Sites** is now **Web** and **Emails** is now **Email**, and so are the titles of their screens. Their addresses stay, so bookmarks go on working. There is nothing to do.
+
 ## 0.111.0
 
 **AI apps and the API know emails as you do: as a channel of their own beside your websites.** Switch **Agent access** off and on once under **Plugins** after this update, because tools changed. A key for the API needs nothing.

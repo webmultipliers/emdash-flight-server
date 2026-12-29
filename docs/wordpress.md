@@ -6,12 +6,12 @@ The snippet on this page takes the place of that line, and does two things more.
 
 ## Add the snippet
 
-1. In the ad server, open **Inventory**, **Sites**, then your website. Copy the address between the quotes after `src=`. It ends in `/flight.js`.
+1. In the ad server, open **Inventory**, **Web**, then your website. Copy the address between the quotes after `src=`. It ends in `/flight.js`.
 2. In WordPress, install and activate [WPCode](https://wordpress.org/plugins/insert-headers-and-footers/). It is free. If you already added the script another way, take it out there first.
 3. Add a new PHP snippet and paste this. Put your own address in the second line:
 
 ```php
-// Your website's script address. It is on your website's screen, under Sites.
+// Your website's script address. It is on your website's screen, under Web.
 const FLIGHT_SCRIPT = 'https://sponsors.example.com/example-magazine/flight.js';
 
 // What is sent about a page: a taxonomy in WordPress, and the word for it in the ad server.
@@ -93,7 +93,7 @@ The page says it, so a caching plugin must not give a member's page to others. M
 
 A maker of baking tins cares about your recipes, not your news. So you can sell the recipes alone.
 
-1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Settings**, **Ads on the site**, **Pages, topics and words**, add a line with `category:` and the category's slug, then a name: `category:recipes Recipes`. For a tag it is `tag:`. The slug is on the category's screen in WordPress.
+1. In the ad server, open **Inventory**, **Web**, then your website. Under **Settings**, **Ads on the site**, **Pages, topics and words**, add a line with `category:` and the category's slug, then a name: `category:recipes Recipes`. For a tag it is `tag:`. The slug is on the category's screen in WordPress.
 2. Open the sponsor's flight, their ad in its place, under **Delivery**, **Flights**, then **Pages, readers and hours**, and tick it.
 
 The ad then shows only on that category's own page and on the posts in it, wherever its placement has a spot there. A post in a subcategory counts only for the categories it is in. A slug with letters outside `a` to `z`, such as Japanese ones, is left out: give that category a slug in plain letters to sell it. If you change a slug later, add a line for the new one and tick it on the flights.

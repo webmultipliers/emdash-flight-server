@@ -63,8 +63,8 @@ Try something without a reader seeing it. Nothing here is counted or changed.
 
 What you have to sell: your websites, your emails, the places in both, and what they cost.
 
-- **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
-- **Emails**: [the emails you send](email-ads.md), each sold with one of your websites or on its own. An email's screen has its placements, the code for each, and what they did.
+- **Web**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
+- **Email**: [the emails you send](email-ads.md), each sold with one of your websites or on its own. An email's screen has its placements, the code for each, and what they did.
 - **Placements**: where ads can go, on a website or in an email, which kinds each takes, [what shows when nobody bought it](selling.md#when-nobody-bought-a-place), how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
 - **Availability**: a calendar of what is sold, on hold and free in each placement, by month or quarter, and what ends before then. [How to read it](selling.md#what-is-free).
 - **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once, and be [on several websites or the entire network](network.md#sell-a-package-for-several-websites).

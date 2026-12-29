@@ -200,7 +200,7 @@ async function home(it: Now): Promise<string> {
 			all.sites.length > 0
 				? `Websites: ${websOf(all.sites).length}${all.emails.length > 0 ? `, emails: ${all.emails.length}` : ""}, with ${count(all.placements.length, "placement")}`
 				: "No website yet",
-			to("sites", "Sites"),
+			to("sites", "Web"),
 		],
 		...(websOf(all.sites).length > 0
 			? ([

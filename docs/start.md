@@ -107,7 +107,7 @@ The money goes from the sponsor to you, and never through this software.
 
 ### Write to sponsors without writing
 
-The server can email sponsors that you said yes, that their ad is live, and how it did. [Set up emails](emails.md), then choose **Emails to sponsors** on your website's screen under **Sites**, in its **Settings**. You can read each one before it goes.
+The server can email sponsors that you said yes, that their ad is live, and how it did. [Set up emails](emails.md), then choose **Emails to sponsors** on your website's screen under **Web**, in its **Settings**. You can read each one before it goes.
 
 ## What next
 

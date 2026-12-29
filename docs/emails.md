@@ -77,7 +77,7 @@ You get no email about a placement that served fewer than 200 ads in the last th
 
 ## Emails to sponsors
 
-A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**, in its **Settings**. There you also give the address their answers go to.
+A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Web**, in its **Settings**. There you also give the address their answers go to.
 
 - **What they get about their booking**: their request was accepted or declined, a [change to their booking](bookings.md#changes-while-an-ad-runs) was made or answered, and they can renew before anyone else gets the days after theirs.
 - **About their ad**: it waits for a yes, you wrote something under it or answered a change they asked for, something is still missing three days before [the day it is needed](bookings.md#what-an-ad-still-needs), and it is live.

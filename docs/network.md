@@ -4,7 +4,7 @@ If you have several websites, Flight runs the ads on all of them from one place.
 
 ## Add a website
 
-Open **Inventory**, **Sites** and add it. Then give it [the script](start.md#2-connect-your-website) and [its places for ads](start.md#3-choose-the-ads-spot), as you did for the first. It can be made with anything, so a WordPress magazine and a Ghost blog can be in one network. In a WordPress Multisite, add each of its sites.
+Open **Inventory**, **Web** and add it. Then give it [the script](start.md#2-connect-your-website) and [its places for ads](start.md#3-choose-the-ads-spot), as you did for the first. It can be made with anything, so a WordPress magazine and a Ghost blog can be in one network. In a WordPress Multisite, add each of its sites.
 
 Adding a website costs nothing by itself. [What you pay](costs.md) goes by the ads that all of them show together.
 

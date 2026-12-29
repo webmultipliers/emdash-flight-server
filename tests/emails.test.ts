@@ -275,6 +275,8 @@ test("the admin takes an email from its first field to its code, on a server wit
 	const { open, submit } = await admin(world);
 	assert.match(await open("overview"), /Add an email/);
 	assert.match(await open("emails"), /Add an email/);
+	assert.match(await open("emails"), /"type":"header","text":"Email"/);
+	assert.match(await open("sites"), /"type":"header","text":"Web"/);
 	const form = await open("emails", "new");
 	assert.match(form, /"action_id":"sold_with"/);
 	assert.match(form, /"field":"sold_with","eq":""/, "the terms are asked only where it is sold on its own");

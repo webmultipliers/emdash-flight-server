@@ -101,7 +101,7 @@ export async function readImport(db: D1Database, file: Uint8Array, actor: Actor,
 	if (new TextEncoder().encode(kept).length > MOST_KEPT) throw new Problem("That file has more records than can be imported at once.");
 	const { sites } = await load(db, { now });
 	if ((sheet || source.from === "google") && sites.length === 0)
-		throw new Problem("Add your website under Sites first, so that this file’s bookings have a place to go.");
+		throw new Problem("Add your website under Web first, so that this file’s bookings have a place to go.");
 	const same = sites.find((one) => source.sites.some((site) => site.domains.some((domain) => one.domains.includes(domain))));
 	const choices: Choices = {
 		time_zone: (same ?? sites[0])?.time_zone ?? "UTC",

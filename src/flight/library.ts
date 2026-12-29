@@ -53,7 +53,7 @@ export async function keeps(db: D1Database, key: string, done: "deleted" | "repl
 	await ready(db);
 	const site = await db.prepare("SELECT name, logo = ?1 AS logo FROM sites WHERE ?1 IN (logo, share_image)").bind(key).first<{ name: string; logo: number }>();
 	if (site)
-		return `This picture can’t be ${done}, because it is ${site.logo ? `the logo on ${site.name}’s pages for sponsors` : `what shows where a link to ${site.name}’s pages is shared`}. Under Sites, choose another one there first.`;
+		return `This picture can’t be ${done}, because it is ${site.logo ? `the logo on ${site.name}’s pages for sponsors` : `what shows where a link to ${site.name}’s pages is shared`}. Under Web, choose another one there first.`;
 	const ads = await usedBy(db, key);
 	if (ads.length === 0) return null;
 	const more = ads.length > MOST_NAMED ? `, and ${ads.length - MOST_NAMED} more` : "";

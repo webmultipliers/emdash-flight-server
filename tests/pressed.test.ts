@@ -93,9 +93,9 @@ async function full() {
 	await chooseFor(db, done, { time_zone: "UTC", currency: "USD", pictures: "https://ads.harbour.example.com/images" });
 	await importNow(db, done, BY, REAL);
 	await readImport(db, exported, BY, REAL);
-	// An hour of views that waits for a word, and a website with rules of its own for what counts.
+	// An hour of views that waits for a word, today for the server and the website, because reports open on this month, and a website with rules of its own for what counts.
 	sqlite.exec(
-		`INSERT INTO set_aside (placement_id, hour, networks, came, usual, served, seen, clicks, crowd, taken) VALUES (${placement}, ${Math.floor(REAL / 3600) - 24}, '[[64500,50]]', 50, 2, 40, 10, 0, '[]', '[]')`,
+		`INSERT INTO set_aside (placement_id, hour, networks, came, usual, served, seen, clicks, crowd, taken) VALUES (${placement}, ${Math.floor(REAL / 86400) * 24 + 12}, '[[64500,50]]', 50, 2, 40, 10, 0, '[]', '[]')`,
 	);
 	await saveRules(db, site, { countries: "NL" }, BY, REAL);
 	const tables = tablesOf(its);

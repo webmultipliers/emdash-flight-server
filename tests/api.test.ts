@@ -9,6 +9,7 @@ import type { Values } from "../src/flight/store.ts";
 import { TOOLS } from "../src/flight/tools.ts";
 import { BY, day, REAL, two } from "./two.ts";
 
+const { closeMonths } = await import("../src/flight/earned.ts");
 const { handleFlight } = await import("../src/flight/router.ts");
 const { CALLS_OF, dropKey, NO_CALL, keysOf, renewKey, saveKey, setKey } = await import("../src/flight/api.ts");
 
@@ -304,9 +305,11 @@ test("a key without the right job, or without contact details, is refused, whate
 });
 
 test("a key for one site reads and changes nothing of another", async () => {
-	const { program, mine, sqlite, theirs } = await served();
+	const { program, mine, db, sqlite, theirs } = await served();
 	const all = sending({ ...theirs, requests: 1, changes: 1, amendments: 1, letters: 1 });
 	const { call, look } = await program("manage", { ...mine, people: true });
+	// A month that is over is written down by whoever looks first, which is no change to the other site.
+	await closeMonths(db, REAL);
 	const before = kept(sqlite);
 	for (const [name, sent] of Object.entries(all))
 		for (const one of sent) {

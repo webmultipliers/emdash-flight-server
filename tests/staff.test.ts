@@ -403,6 +403,7 @@ test("a booking moves on the calendar: a draft at once, a promised one when it i
 	});
 
 	// What was promised to a sponsor says so, and stays where it is until someone is sure.
+	await db.prepare("UPDATE flights SET starts = ? WHERE id = ?").bind(day(1), flight).run();
 	const promised = await barOf(flight);
 	assert.equal(promised?.promised, "authorized");
 	const before = await days(flight);

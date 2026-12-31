@@ -2,7 +2,7 @@
 
 This is one sale as you would see it in Flight, from the day a website first writes to a sponsor to the day that sponsor books again.
 
-Millbrook Flour buys a quarter of the views in The Daily Loaf's articles for two weeks, for $350. It is another month than on [the tour](https://webmultipliers.github.io/emdash-flight-server/tour), with other bookings, so the numbers differ.
+Millbrook Flour buys a quarter of the views in The Daily Loaf's articles for two weeks, for $350. It is another month than on [the tour](https://www.serveflight.com/tour/), with other bookings, so the numbers differ.
 
 ## 1. A prospect
 
@@ -105,6 +105,6 @@ A prospect gets a proposal, and becomes a sponsor. A request asks for a package,
 
 ## What next
 
-- [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) to see a sale from the sponsor's side.
-- [Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/) and book an ad yourself.
+- [Take the tour](https://www.serveflight.com/tour/) to see a sale from the sponsor's side.
+- [Open the playground](https://www.serveflight.com/playground/) and book an ad yourself.
 - [From nothing to a sold ad](start.md) is where your own begins.

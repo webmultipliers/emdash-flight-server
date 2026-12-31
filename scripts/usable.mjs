@@ -50,6 +50,8 @@ async function look() {
 	}
 	const kinds = [...page.querySelectorAll("#kind .choice")];
 	const found = [];
+	// Its script draws the choices, so without one it didn't start.
+	if (kinds.length === 0) found.push("The playground doesn’t start");
 	for (const dark of [false, true])
 		for (const kind of kinds) {
 			page.querySelector("[name=dark]").checked = dark;

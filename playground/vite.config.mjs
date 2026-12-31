@@ -13,11 +13,18 @@ const inWords = {
 	transformIndexHtml: (html) => html.replace(/<!-- in words: (\w+) -->/g, (_, name) => ({ kinds: kindsInWords, places: placesInWords })[name]()),
 };
 
+/** The playground runs the server's own code in a browser, which has nothing of Node's. */
+const inBrowser = {
+	name: "playground-in-browser",
+	enforce: "pre",
+	resolveId: (id) => (id === "node:async_hooks" ? fileURLToPath(new URL("spoken.ts", import.meta.url)) : null),
+};
+
 export default defineConfig({
 	root: fileURLToPath(new URL(".", import.meta.url)),
 	// It works under any address, such as example.github.io/emdash-flight-server/.
 	base: "./",
-	plugins: [smallerScripts, inWords],
+	plugins: [inBrowser, smallerScripts, inWords],
 	build: {
 		outDir: "../dist-playground",
 		emptyOutDir: true,

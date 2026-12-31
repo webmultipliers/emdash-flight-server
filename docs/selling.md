@@ -356,4 +356,4 @@ button, .button { border-radius: 2rem; }
 
 - [Running a booking](bookings.md) goes on from here: the request, the ad, the results and the renewal.
 - [Taking payments](payments.md) is how the money gets into your own Stripe account.
-- [The tour](https://webmultipliers.github.io/emdash-flight-server/tour) shows the page, the request and the agreement as a sponsor sees them.
+- [The tour](https://www.serveflight.com/tour/) shows the page, the request and the agreement as a sponsor sees them.

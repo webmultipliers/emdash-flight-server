@@ -2,6 +2,7 @@ node_modules
 dist
 dist-playground
 dist-website
+dist-forward
 .astro
 .emdash/migrations.json
 uploads

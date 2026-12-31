@@ -82,5 +82,5 @@ Your sponsors trust you with their money and their name, so you need to know wha
 
 ## What next
 
-- [The playground](https://webmultipliers.github.io/emdash-flight-server/playground/#hard) plays the hard cases, such as two competitors on one page.
+- [The playground](https://www.serveflight.com/playground/#hard) plays the hard cases, such as two competitors on one page.
 - [What the server keeps](privacy.md) says what it knows about readers and sponsors.

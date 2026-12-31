@@ -393,6 +393,6 @@ An email runs no script. A placement that is [in an email](email-ads.md) has two
 
 ## What next
 
-- [The kinds of ad](ads.md) says what each kind needs, and [the gallery](https://webmultipliers.github.io/emdash-flight-server/playground/gallery) shows them all, working.
+- [The kinds of ad](ads.md) says what each kind needs, and [the gallery](https://www.serveflight.com/playground/gallery/) shows them all, working.
 - [Consent](consent.md) is for websites that have to ask readers first.
 - [Ads without the script](client.md) is the same conversation with the server, for an app of your own.

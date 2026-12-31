@@ -6,7 +6,7 @@
 
 No ad network stands in the middle, and your readers aren't followed around the internet. The money goes straight to you, and your records stay in your own Cloudflare account.
 
-**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](https://webmultipliers.github.io/emdash-flight-server/tour) · [Install it](#setting-up-your-own) · [Read the guides](#documentation)
+**[Try it in your browser](https://www.serveflight.com/playground/)** · [Take the tour](https://www.serveflight.com/tour/) · [Install it](#setting-up-your-own) · [Read the guides](#documentation)
 
 ![The Overview: what is live, what ends soon and what was counted on each day](docs/overview.png)
 

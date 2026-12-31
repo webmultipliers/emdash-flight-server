@@ -192,8 +192,10 @@ A sponsor can hear about the next weeks before anyone else does. Give a package,
 
 1. **While the ad runs**, the days after it are kept: as many as the order has, in the same placements and with the same share. The page for sponsors shows them as on hold, and never says for whom or why.
 2. **Two weeks before the last day**, or halfway if the order is short, the sponsor's days to answer begin. You get an email that says until when. The sponsor sees it on their booking page, and gets an email too where [emails to sponsors](emails.md#emails-to-sponsors) are on.
-3. **If they go on**, renew the order on its screen. The renewal has those days then, and holds them like any draft.
+3. **If they go on**, they press **Book it again** on their booking page. That makes the renewal for you, as a draft at the same price, and it holds those days. You get an email, and authorize it. You can also renew the order yourself on its screen.
 4. **If they don't answer**, the days are offered to everyone the day after, and you get one more email. The last day to answer is never later than the order's own, so a week's package leaves three days, whatever you set. The page for sponsors says the real number.
+
+The button is there near the end of an order without days to renew first too, as long as nobody else has the days.
 
 The days are on hold on the Availability screen as well, where you can still book them for someone else: it warns you and stops nothing. It never changes which ad shows. An order without a last day keeps nothing.
 

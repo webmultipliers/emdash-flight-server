@@ -24,7 +24,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/menu.ts`                 | What each person's menu leaves out, and replacing the one a server before 0.28.0 kept. Pure      |
 | `src/install.ts`              | Lets the admin be installed as an app, by adding its lines to EmDash's page. Its icons and manifest are in `public/flight/` |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/answer`, `POST /v1/reached`, `POST /sold/<address>`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/film/<key>`, `GET /v1/html/<code>`, an email's picture and link `GET /v1/e/<site>/<placement>/img` and `/go`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the API `/api/v1/<call>`, `GET /v1/version`, `GET /v1/here`, the page that names a site's sponsors, a proposal's page `GET /proposal/<key>`, an invoice's `GET /invoice/<key>`, an order's public results `GET /shown/<key>`, a political ad's notice `GET /notice/<key>`, the page that stops results `/stop/<key>`, the five sponsor pages, `/account`, and the scripts under `/v1/` where they aren't files |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/answer`, `POST /v1/reached`, `POST /sold/<address>`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/film/<key>`, `GET /v1/html/<code>`, an email's picture and link `GET /v1/e/<site>/<placement>/img` and `/go`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the API `/api/v1/<call>`, `GET /v1/version`, `GET /v1/here`, the page that names a site's sponsors, a proposal's page `/proposal/<key>`, an invoice's `GET /invoice/<key>`, an order's public results `GET /shown/<key>`, a political ad's notice `GET /notice/<key>`, the page that stops results `/stop/<key>`, the five sponsor pages, `/account`, and the scripts under `/v1/` where they aren't files |
 | `src/flight/same.ts`          | Whether two names are the same to a person who reads them. Pure |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
@@ -160,6 +160,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/signin.ts`        | Signing in to one with a passkey, and making, adding and removing them                          |
 | `src/flight/portal.ts`        | Their pages under `/account`, over the same pages as the private links                          |
 | `src/flight/client/account.js` | Asks the browser for that passkey                                                               |
+| `src/flight/client/begun.js`   | Says once that somebody began the form for sponsors |
 | `src/flight/named.ts`         | The page where a site tells its readers who sponsors it, and how ads are labeled and counted     |
 | `src/flight/kit.ts`           | The media kit visitors see at the server's own address, and `client/kit.js`, which draws the ad as it is typed |
 | `src/flight/handbook.ts`      | The guide to this very server, for whoever is signed in, with a section for each sponsor        |
@@ -176,7 +177,9 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/reach.ts`         | How far a package or a booking reaches: some placements, on one website or several, or the entire network, in code and in SQL, and how that is said. Pure |
 | `src/flight/network.ts`       | Orders for the entire network, as it grows: the job that puts their ads on what joins it |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
-| `src/flight/proposals.ts`     | Proposals: what is offered to one sponsor, written down once, its private link and its page        |
+| `src/flight/proposals.ts`     | Proposals: what is offered to one sponsor, written down once, its private link, its page and a yes to it      |
+| `src/flight/visits.ts`        | How often the page for sponsors and the media kit are opened and the form is begun, as totals |
+| `src/flight/goingon.ts`       | A sponsor books the same again near the end of their order, as a draft |
 | `src/flight/prospects.ts`     | Prospects: who the operator wants to pitch, following up, becoming a sponsor, and their end       |
 | `src/flight/agreements.ts`    | Insertion orders: what an order says to its sponsor, line by line, asking them to accept it, and keeping the exact words |
 | `src/flight/waiting.ts`       | The waiting list for days that are taken: joining it, whose turn it is when they come free, and its end |

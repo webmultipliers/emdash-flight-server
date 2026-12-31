@@ -108,6 +108,7 @@ const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
 		"On",
 		"Open",
 		"Running",
+		"Accepted",
 		"Authorized",
 		"Paid",
 		"Booked",

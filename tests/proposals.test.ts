@@ -1,5 +1,6 @@
 /** Proposals: what one says stays as it was sent, whoever has no link to it sees nothing, and none is kept for good. */
 
+import "./platform.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -7,7 +8,9 @@ import { purge } from "../src/flight/count.ts";
 import { type Doing, proposalPage, proposalsFrom, proposalsOn, propose, setProposal, type Source } from "../src/flight/proposals.ts";
 import { screen } from "../src/flight/screens.ts";
 import { forget, remove, type Values } from "../src/flight/store.ts";
-import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
+import { deals } from "../src/flight/deals.ts";
+import { bookRequest, termsMark } from "../src/flight/requests.ts";
+import { ACTOR, add, always, everything, NOW, setUp, storage } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const DAY = 86400;
@@ -115,7 +118,7 @@ test("a link is replaced, turned off and deleted, and only through the record it
 	const second = (await newest()).key;
 	assert.equal((await read(first)).status, 404);
 	assert.equal((await read(second)).status, 200);
-	assert.equal((await read(second, NOW, "POST")).status, 405);
+	assert.equal((await read(second, NOW, "PUT")).status, 405);
 	await assert.rejects(setProposal(db, "orders", order, (await newest()).id, "off", ACTOR, NOW), /gone/);
 	await set("off");
 	assert.equal((await read(second)).status, 404);
@@ -176,4 +179,109 @@ test("one that holds until today can still be sent, and a draft says for how lon
 	};
 	assert.match(await says("2027-01-20"), /These days are kept for you until January 20, 2027/);
 	for (const none of ["", "2027-01-09"]) assert.doesNotMatch(await says(none), /are kept for you/);
+});
+
+/** Say yes as a sponsor's browser does. */
+async function answering() {
+	const its = await desk();
+	const { db, newest } = its;
+	const { bucket } = storage();
+	const send = async (key: string | null, body: Record<string, string> | null, { path = "", now = NOW, origin = SERVER } = {}) => {
+		const request = new Request(`${SERVER}/proposal/${key}${path}`, {
+			...(body && {
+				method: "POST",
+				headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams(body).toString(),
+			}),
+		});
+		const answer = await proposalPage(request, db, String(key), async () => false, now, { bucket, sender: async () => "one", cutter: "" });
+		return { status: answer.status, to: answer.headers.get("Location"), text: await answer.text() };
+	};
+	const agree = await termsMark("Be <kind>.");
+	const ad = {
+		...{ form: "0123456789abcdef0123456789abcdef", agree, sponsored: "Contoso", website: "https://contoso.example/", email: "ada@contoso.example" },
+		...{ desc: "Fast hosting.", ctatext: "See it", url: "https://contoso.example/start" },
+	};
+	const alerts = () => (its.sqlite.prepare("SELECT subject FROM alerts").all() as { subject: string }[]).map((one) => one.subject);
+	return { ...its, send, ad, agree, alerts, key: async (view: Source = "packages", id = its.pack) => (await newest(view, id)).key };
+}
+
+test("a yes to a package is a request for exactly what was offered, once, and books as a draft at that price", async () => {
+	const { db, site, pack, packed, make, key, send, ad, alerts, newest } = await answering();
+	await make("packages", pack, { price: "250" });
+	const its = await key();
+	// What changes later changes nothing in it: not the price, not the days, and the page for sponsors can be off.
+	await add(db, "packages", { ...packed, name: "Other", amount: "900", days: 30, enabled: false }, pack);
+	await add(db, "sites", { terms: "New terms", selling: false }, site);
+	assert.match((await send(its, null)).text, /class="button" href="[^"]*\?yes">Say yes/);
+	const form = (await send(its, null, { path: "?yes" })).text;
+	for (const said of ["Say yes to Shop", "$250.00", "February 1, 2027 to February 7, 2027", "Be &#60;kind&#62;."]) assert.ok(form.includes(said), said);
+	assert.ok(!/New terms|900|discount/i.test(form));
+
+	const wrong = await send(its, { ...ad, email: "nobody" });
+	assert.ok(wrong.status === 422 && wrong.text.includes("Fast hosting."));
+	assert.equal((await send(its, { ...ad, agree: "" })).status, 422);
+	assert.equal((await send(its, ad, { origin: "https://evil.example" })).status, 400);
+	assert.equal((await everything(db)).requests.length, 0);
+
+	// Other days or another package in the form are not what was offered.
+	const yes = await send(its, { ...ad, starts: "2027-03-01", package: "99" });
+	assert.ok(yes.status === 303 && /^\/shop\/sponsor\/[a-f0-9]{32}$/.test(yes.to as string), yes.text);
+	assert.equal((await send(its, ad)).to, yes.to, "pressed twice");
+	assert.equal((await send(its, { ...ad, form: "f".repeat(32) })).to, `/proposal/${its}`, "somebody else, later");
+	const after = (await send(its, null)).text;
+	assert.ok(after.includes("Accepted on January 10, 2027") && !after.includes(yes.to as string) && !after.includes("Say yes"));
+	assert.deepEqual(alerts(), ["Contoso said yes to your proposal for Shop"]);
+	assert.equal((await newest()).accepted, NOW);
+
+	const { requests } = await everything(db);
+	assert.deepEqual([requests.length, requests[0].starts, requests[0].ends, requests[0].amount], [1, "2027-02-01", "2027-02-07", 25000]);
+	assert.deepEqual([JSON.parse(requests[0].agreed).terms, JSON.parse(requests[0].agreed).proposal], ["Be <kind>.", true]);
+	const order = await bookRequest(db, requests[0].id, null, "", ACTOR, NOW);
+	const booked = (await everything(db)).orders.find((one) => one.id === order)!;
+	assert.deepEqual([booked.status, booked.amount, booked.name], ["draft", 25000, "Top <b>"]);
+});
+
+test("a package whose days were taken since, or whose price is still to be agreed, can’t be accepted", async () => {
+	const { db, site, flight, order, orderValues, pack, make, key, send, ad } = await answering();
+	await make("packages", pack);
+	const its = await key();
+	await add(db, "orders", { ...orderValues, ends: "2027-02-20" }, order);
+	await add(db, "flights", { voice: 80 }, flight);
+	const page = (await send(its, null)).text;
+	assert.ok(page.includes("can’t be accepted as it is any more") && !page.includes("?yes"));
+	assert.equal((await send(its, ad)).status, 409);
+	assert.equal((await everything(db)).requests.length, 0);
+	const open = await add(db, "packages", { site_id: String(site), name: "Post", placements: [], days: 1, post: "post", amount: "", currency: "usd" });
+	await make("packages", open);
+	assert.match((await send(await key("packages", open), null)).text, /To say yes or to ask something/);
+	// One that is over, or from before a yes could be kept.
+	assert.equal((await send(its, ad, { now: NOW + 30 * DAY })).status, 409);
+	await db.prepare("UPDATE proposals SET offer = ''").run();
+	assert.match((await send(its, null)).text, /To say yes or to ask something/);
+});
+
+test("a yes to a draft order leads to its private page, once, and only while it is what was offered", async () => {
+	const { db, sqlite, order, make, key, send, agree, alerts, draft } = await answering();
+	await draft({ amount: "500" });
+	await make("orders", order);
+	const its = await key("orders", order);
+	assert.match((await send(its, null)).text, /<button>Say yes/);
+	const unread = await send(its, {});
+	assert.ok(unread.status === 422 && unread.text.includes("Accept the terms first."));
+	await draft({ amount: "600" });
+	assert.equal((await send(its, { agree })).status, 409, "another price than they read");
+	await draft({ amount: "500" });
+	const yes = await send(its, { agree });
+	const opened = sqlite.prepare("SELECT key FROM order_links WHERE kind = 'order' AND order_id = ?").get(order) as { key: string };
+	assert.deepEqual([yes.status, yes.to], [303, `/order/${opened.key}`]);
+	assert.equal((await send(its, { agree })).to, yes.to, "pressed twice");
+	assert.equal((await send(its, { agree }, { now: NOW + 3600 })).to, `/proposal/${its}`);
+	assert.ok(!(await send(its, null)).text.includes(opened.key));
+	assert.equal(alerts().length, 1);
+	const all = await everything(db);
+	assert.equal(all.orders.find((one) => one.id === order)?.status, "draft");
+	assert.match(deals(all, always("2027-01-10")).find((one) => one.order?.id === order)?.waits ?? "", /said yes/);
+	const log = (sqlite.prepare("SELECT actor, what FROM changes ORDER BY id DESC LIMIT 1").get() ?? {}) as { actor: string; what: string };
+	assert.deepEqual([log.actor, log.what], ["The sponsor", "Proposal accepted"]);
 });

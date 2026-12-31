@@ -1,5 +1,6 @@
 /** Flight in EmDash: its pages in the admin, and what happens when something on them is pressed or saved. */
 
+import { visitsOf } from "./visits.ts";
 import { mainOf, moved, openedAt, settleAddress } from "./address.ts";
 import { sizeOf } from "./backup.ts";
 import { env } from "cloudflare:workers";
@@ -1125,6 +1126,7 @@ export function createPlugin() {
 								: undefined,
 						tested: view === "test" ? inspect(db, all, onPage(place.given ?? {}, all), now) : undefined,
 						mailed: view === "test" ? inspectMail(db, all, place.given ?? {}, now) : undefined,
+						visits: (one?.view === "sites" || one?.view === "emails") && typeof one.id === "number" ? visitsOf(db, one.id, now) : undefined,
 						arrived:
 							one?.view === "emails"
 								? arrived(db, { email: one.id }, now)

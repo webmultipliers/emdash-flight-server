@@ -368,8 +368,6 @@ export default {
 	"Where your booking stands, for you alone:\n{0}": "وضع حجزك، لك وحدك:\n{0}",
 	"Keep your place on {0}?": "هل تحتفظ بمكانك في {0}؟",
 	"Your ad on {0} runs until {1}.": "يستمر إعلانك في {0} حتى {1}.",
-	"If you want to go on, you come first: the days after it aren’t offered to anyone else until {0}. Reply to this email to keep them.":
-		"إذا أردت المتابعة فلك الأولوية: لا تُعرض الأيام التالية على أحد غيرك حتى {0}. أجب على هذه الرسالة للاحتفاظ بها.",
 	"How it is doing so far:\n{0}": "كيف يسير حتى الآن:\n{0}",
 	"Served: {0}\n{1}\n{2}": "عُرض: {0}\n{1}\n{2}",
 	Clicks: "النقرات",
@@ -834,8 +832,6 @@ export default {
 	" on {0}": " في {0}",
 	"Stop the emails": "إيقاف الرسائل",
 	"You get no more results by email. Your ad goes on as it is.": "لن تصلك نتائج أخرى بالبريد الإلكتروني. يستمر إعلانك كما هو.",
-	" You can keep your place: the days after {0} aren’t offered to anyone else until {1}. Tell {2} if you want to go on.":
-		" يمكنك الاحتفاظ بمكانك: لا تُعرض الأيام بعد {0} على أحد غيرك حتى {1}. أخبر {2} إذا أردت المتابعة.",
 	Cancelled: "ملغى",
 	"This booking was cancelled.": "أُلغي هذا الحجز.",
 	"Hold ended": "انتهى الحجز المؤقت",
@@ -1265,4 +1261,33 @@ export default {
 	Emails: "الرسائل البريدية",
 	"<strong>Your ad runs.</strong> It loads each time a reader opens an email it is in.":
 		"<strong>يُعرض إعلانك.</strong> يُحمَّل كلما فتح قارئ رسالة بريدية تتضمنه.",
+	"If you want to go on, you come first: the days after it aren’t offered to anyone else until {0}.":
+		"إذا أردت المتابعة فلك الأولوية: لا تُعرض الأيام التالية على أحد غيرك حتى {0}.",
+	"Book the same again on your private page:\n{0}": "احجز الشيء نفسه مرة أخرى من صفحتك الخاصة:\n{0}",
+	"Reply to this email to keep them.": "أجب على هذه الرسالة للاحتفاظ بها.",
+	"Its days were taken, or it was changed or answered since. Go back and reload the page.":
+		"حُجزت أيامه، أو جرى تغييره أو الرد عليه منذ ذلك الحين. عد وأعد تحميل الصفحة.",
+	'To ask something, write to <a href="mailto:{0}">{1}</a>.': 'للسؤال عن شيء، اكتب إلى <a href="mailto:{0}">{1}</a>.',
+	"To ask something, answer {0} the way this reached you.": "للسؤال عن شيء، أجب {0} بالطريقة التي وصلك بها هذا.",
+	"<strong>Accepted on {0}.</strong> {1} has the answer.": "<strong>قُبل في {0}.</strong> وصل الرد إلى {1}.",
+	"Say yes": "أوافق",
+	"Accept the terms first.": "اقبل الشروط أولًا.",
+	"I accept the terms below for my business.": "أقبل الشروط أدناه نيابة عن شركتي.",
+	"<strong>This can’t be accepted as it is any more.</strong> Its days were taken, or it was changed since.":
+		"<strong>لم يعد من الممكن قبوله كما هو.</strong> حُجزت أيامه أو جرى تغييره منذ ذلك الحين.",
+	"Say yes to {0}": "الموافقة على عرض {0}",
+	"{0}, {1}. Fill this in, and {2} books it.": "{0}، {1}. املأ هذا وسيتولى {2} الحجز.",
+	"Read the proposal again": "قراءة العرض مرة أخرى",
+	"You pay nothing now. The next page is where you follow what happens.": "لا تدفع شيئًا الآن. الصفحة التالية هي حيث تتابع ما يحدث.",
+	"Say yes and send": "الموافقة والإرسال",
+	" You can keep your place: the days after {0} aren’t offered to anyone else until {1}.":
+		" يمكنك الاحتفاظ بمكانك: لا تُعرض الأيام بعد {0} على أحد غيرك حتى {1}.",
+	"Go on?": "هل تريد المتابعة؟",
+	"The same again: {0}. Price: {1}.": "الشيء نفسه مرة أخرى: {0}. السعر: {1}.",
+	"{0} confirms it before anything runs.": "يؤكده {0} قبل تشغيل أي شيء.",
+	"Book it again": "احجز مرة أخرى",
+	"This can’t be booked again here": "لا يمكن حجز هذا مرة أخرى هنا",
+	"Its days were taken, or something changed since. Go back and reload the page to see it as it is now.":
+		"حُجزت أيامه أو تغير شيء منذ ذلك الحين. عد وأعد تحميل الصفحة لترى الوضع الآن.",
+	"Proposal for {0}": "عرض مقدم إلى {0}",
 } satisfies Words;

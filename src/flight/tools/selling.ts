@@ -75,7 +75,7 @@ const paper = async ({ db }: Desk, which: number, all: Records) => agreement(db,
 export const selling: Record<string, Tool> = {
 	proposal: tool({
 		description:
-			"Write a proposal: what is offered to one sponsor, from a package or a draft order, as a page with a private link that the operator sends. Its words are kept as they are now and never change. new_link and turn_off change its link, and delete removes it. The answer lists the proposals of that package or order. Nobody is emailed.",
+			"Write a proposal: what is offered to one sponsor, from a package or a draft order, as a page with a private link that the operator sends. Its words are kept as they are now and never change. The sponsor can say yes on it: to a package, which makes a request, or to a draft order, which then waits to be authorized. accepted says when. new_link and turn_off change its link, and delete removes it. The answer lists the proposals of that package or order. Nobody is emailed.",
 		input: z.object({
 			do: z.enum(["make", "new_link", "turn_off", "delete"]),
 			package_id: id.optional().describe("What it offers, or the draft order in order_id"),

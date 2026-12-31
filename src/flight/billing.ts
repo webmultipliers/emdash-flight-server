@@ -24,6 +24,8 @@ export async function renew(
 	{ starts, free = false, until = "" }: { starts: string; free?: boolean; until?: string },
 	actor: Actor,
 	now: number,
+	/** What else happens once it is made, such as an alert. It goes in the same batch, right after it. */
+	also: D1PreparedStatement[] = [],
 ): Promise<{ id: number; again: boolean }> {
 	if (!isDay(starts)) throw new Problem("Choose the first day.");
 	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
@@ -85,6 +87,7 @@ export async function renew(
 				.bind(now, actor.name, actor.via, free ? `Made as a draft, to make up for order #${id}` : `Made as a draft, to renew order #${id}`),
 			db.prepare("DELETE FROM bookings WHERE name = ? AND order_id NOT IN (SELECT id FROM orders)").bind(name),
 			db.prepare(`INSERT INTO bookings (name, order_id) VALUES (?, ${ORDER})`).bind(name),
+			...also,
 		]);
 	} catch (error) {
 		// Pressed twice at the same moment. The other one made it.

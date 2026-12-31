@@ -325,7 +325,8 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 	if (kind === "renew")
 		return letter(t`Keep your place on ${on}?`, [
 			t`Your ad on ${on} runs until ${written(order.ends)}.`,
-			t`If you want to go on, you come first: the days after it aren’t offered to anyone else until ${written(renewsUntil(order))}. Reply to this email to keep them.`,
+			t`If you want to go on, you come first: the days after it aren’t offered to anyone else until ${written(renewsUntil(order))}.`,
+			page ? t`Book the same again on your private page:\n${page}` : t`Reply to this email to keep them.`,
 			results ? t`How it is doing so far:\n${results}` : "",
 		]);
 	return report(db, one, order, all, results, home, now, letter);

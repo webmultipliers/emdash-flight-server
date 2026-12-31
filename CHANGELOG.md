@@ -4,7 +4,8 @@ What each version changes for someone who runs a server, the newest first. Where
 
 | Released (UTC) | Versions |
 | --- | --- |
-| December 28, 2026 | 0.103.0 and later |
+| December 31, 2026 | 0.112.0 and later |
+| December 28, 2026 | 0.103.0 to 0.111.1 |
 | December 27, 2026 | 0.101.1 to 0.102.2 |
 | December 26, 2026 | 0.99.9 to 0.101.0 |
 | December 25, 2026 | 0.59.0 to 0.99.8 |
@@ -15,6 +16,16 @@ What each version changes for someone who runs a server, the newest first. Where
 The exact time of each is on [the list of releases](https://github.com/webmultipliers/emdash-flight-server/releases).
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
+
+## 0.112.0
+
+**A sponsor can say yes by themselves: to your proposal, and to the same again.** Switch **Agent access** off and on once under **Plugins** after this update, because tools changed.
+
+- **A proposal has a button to accept it.** For a package, the sponsor adds their ad, and it comes to you as a request at the price and on the days you offered. For a draft order, they accept your terms and go on to their private page. You book or authorize it as before: nothing runs by itself. Proposals you sent before this update keep the address to write to. [Write a proposal](docs/selling.md#write-a-proposal)
+- **Near the end of an order, a sponsor can press “Book it again” on their page.** That makes the renewal as a draft, for the days after it at the same price, if nobody else has them, and you get an email. [Let a sponsor renew first](docs/bookings.md#let-a-sponsor-renew-first)
+- **You see what comes of your pages for sponsors**: on a website's screen, under **For sponsors**, how often the media kit and the page were opened in the last 30 days, how often somebody began the form, and how many requests came. They are totals, and say nothing about who. AI apps read them with `get`. [See what comes of them](docs/selling.md#see-what-comes-of-them)
+- **The page for sponsors can sit inside a page of your own website.** The same screen has the code to paste. Only the site's own domains can show it, and private pages can't be shown that way. [Put it in a page of your website](docs/selling.md#put-it-in-a-page-of-your-website)
+- **Going back:** an older version shows a proposal without its button. What was accepted stays, as a request or a draft order.
 
 ## 0.111.1
 

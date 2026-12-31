@@ -27,6 +27,9 @@ import { locale, t, told } from "./words.ts";
 const SIGN_IN = "/_emdash/admin";
 const said = (many: number): string => many.toLocaleString(locale());
 
+/** Told which site's kit was opened, by a visitor. */
+type Came = (key: string) => void;
+
 /**
  * The kit, for one of the sites. Someone who is signed in can look at one that isn't open yet.
  *
@@ -34,7 +37,7 @@ const said = (many: number): string => many.toLocaleString(locale());
  */
 export const mediaKit = (...asked: Parameters<typeof kitFor>): Promise<Response> => answering(() => kitFor(...asked));
 
-async function kitFor(db: D1Database, key: string | null, now: number, server: string, person?: Person, alone = false): Promise<Response> {
+async function kitFor(db: D1Database, key: string | null, now: number, server: string, person?: Person, alone = false, came?: Came): Promise<Response> {
 	await ready(db);
 	const signedIn = person !== undefined;
 	const which = signedIn ? (person.sites ? `AND (selling = 1 OR id IN ${listOf(person.sites)})` : "") : "AND selling = 1";
@@ -44,6 +47,7 @@ async function kitFor(db: D1Database, key: string | null, now: number, server: s
 	const chosen = sites.find((one) => one.key === key) ?? sites[0];
 	const shop = chosen ? await shopOf(db, chosen.key, now) : null;
 	if (!shop) return nothing(signedIn);
+	came?.(shop.site.key);
 	const bar = `<nav class="bar" aria-label="${t`Websites`}">${
 		sites.length > 1
 			? sites

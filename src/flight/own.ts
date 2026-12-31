@@ -33,7 +33,13 @@ async function siteAt(db: D1Database, { host }: URL): Promise<{ key: string; nam
 }
 
 /** What a site's own address answers, or null where it is like any other. */
-export async function atOwn(request: Request, db: D1Database, tooMany: () => Promise<boolean>, now: number): Promise<Response | null> {
+export async function atOwn(
+	request: Request,
+	db: D1Database,
+	tooMany: () => Promise<boolean>,
+	now: number,
+	came?: (key: string) => void,
+): Promise<Response | null> {
 	const url = new URL(request.url);
 	const [path, asked] = PLACED.exec(url.pathname) ?? [];
 	if (path === undefined) return null;
@@ -47,7 +53,7 @@ export async function atOwn(request: Request, db: D1Database, tooMany: () => Pro
 			: null;
 	if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
 	if (!site.selling) return say(404, "There is nothing here yet", `${site.name} isn’t taking requests from sponsors.`);
-	return mediaKit(db, site.key, now, url.origin, undefined, true);
+	return mediaKit(db, site.key, now, url.origin, undefined, true, came);
 }
 
 /** Whether an address answers as this server, as far as that can be told from here. */

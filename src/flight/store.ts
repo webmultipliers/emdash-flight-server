@@ -550,6 +550,8 @@ export interface Records {
 	proposed: { order_id: number; creative_id: number }[];
 	/** The orders whose sponsor asked for a change that waits for an answer (amend.ts). */
 	amending: { order_id: number }[];
+	/** The orders whose sponsor said yes to a proposal of them (proposals.ts). */
+	agreed: { order_id: number }[];
 	/** Orders whose last day for the ad passed with something missing, as watch.ts found, with that day: "ad:12:2027-03-01". */
 	missed: string[];
 	/** Emails to sponsors: the ones that need the operator first, then the latest. */
@@ -2182,6 +2184,9 @@ export function removing(db: D1Database, table: Table, id: number, actor: Actor,
 			: []),
 		...(table === "sponsors"
 			? [db.prepare("DELETE FROM account_sponsors WHERE sponsor_id = ?1 AND NOT EXISTS (SELECT 1 FROM sponsors WHERE id = ?1)").bind(id)]
+			: []),
+		...(rowsOf(table) === "sites"
+			? [db.prepare("DELETE FROM page_visits WHERE site_id = ?1 AND NOT EXISTS (SELECT 1 FROM sites WHERE id = ?1)").bind(id)]
 			: []),
 		...(table === "orders" || table === "creatives"
 			? ["ad_answers", "ad_notes"].map((its) =>

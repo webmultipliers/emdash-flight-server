@@ -1177,6 +1177,12 @@ export const MIGRATIONS: string[][] = [
 	],
 	// 0.110.0: who stepped aside in an email when it was first opened (letter.ts), as JSON. Empty is nobody.
 	["ALTER TABLE emails ADD COLUMN aside TEXT NOT NULL DEFAULT ''"],
+	// 0.112.0: what a sponsor who says yes to a proposal gets (Offered in proposals.ts), as JSON, and when they did, in seconds. One from before can't be accepted on its page.
+	["ALTER TABLE proposals ADD COLUMN offer TEXT NOT NULL DEFAULT ''", "ALTER TABLE proposals ADD COLUMN accepted INTEGER NOT NULL DEFAULT 0"],
+	// 0.112.0: how often a site's page for sponsors and its media kit were opened on a day, UTC, and how often somebody began the form (visits.ts). Totals, which name nobody.
+	[
+		"CREATE TABLE IF NOT EXISTS page_visits (site_id INTEGER NOT NULL, page TEXT NOT NULL, day TEXT NOT NULL, opened INTEGER NOT NULL DEFAULT 0, begun INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (site_id, page, day)) WITHOUT ROWID",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

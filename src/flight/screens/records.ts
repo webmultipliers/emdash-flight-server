@@ -123,7 +123,8 @@ import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums,
 import { pitching } from "./prospects.ts";
 import { isEmail, isMarked, placeOf, whereTo } from "../positions.ts";
 import { IN_EMAIL, mailSetup, SETUP, unfinished } from "./mailing.ts";
-import { scriptTag, slotTag } from "../snippet.ts";
+import { VISITED_DAYS, type Visits } from "../visits.ts";
+import { offerFrame, scriptTag, slotTag } from "../snippet.ts";
 
 /** The most days that are listed openly below their chart. */
 const MOST_DAYS = 7;
@@ -1670,7 +1671,7 @@ const inShort = (order: Order, all: Records, day: string): Block => {
 };
 
 /** What a website or an email that is sold on its own has for its sponsors. */
-const selling = (one: Site, all: Records, server: string, today: Today): Block[] => [
+const selling = (one: Site, all: Records, server: string, today: Today, came: Visits | undefined): Block[] => [
 	heading("Packages", go("Add a package", { view: "packages", id: "new" })),
 	packageTable(soldOn(all, one.id), all, today),
 	{
@@ -1681,6 +1682,21 @@ const selling = (one: Site, all: Records, server: string, today: Today): Block[]
 				: "Its page for sponsors is off. Once it has a package, turn it on under Settings, Selling.",
 	},
 	...(one.enabled && one.selling ? [{ type: "code", language: "jsonc", code: sponsorAddress(one, server) } as Block] : []),
+	// An email has no website that could show it.
+	...(one.enabled && one.selling && one.domains.length > 0
+		? [{ type: "section", text: "Or put it in a page of your website:" } as Block, { type: "code", language: "jsonc", code: offerFrame(one, server) } as Block]
+		: []),
+	...(one.enabled && one.selling && came
+		? [
+				heading(`The last ${VISITED_DAYS} days`),
+				stats([
+					{ label: "Media kit opened", value: came.kit },
+					{ label: "Page for sponsors opened", value: came.offer },
+					{ label: "Forms begun", value: came.begun },
+					{ label: "Requests", value: came.sent },
+				]),
+			]
+		: []),
 	...(one.enabled && one.listing
 		? [
 				{
@@ -2033,7 +2049,7 @@ function tabbed(
 							...implementation(one, all, server),
 						],
 					},
-					{ label: "For sponsors", blocks: selling(one, all, server, today) },
+					{ label: "For sponsors", blocks: selling(one, all, server, today, details.visits) },
 					{ label: "Settings", blocks: [form] },
 				],
 			};
@@ -2083,7 +2099,7 @@ function tabbed(
 									]),
 						],
 					},
-					...(one.sold_with === 0 ? [{ label: "For sponsors", blocks: selling(one, all, server, today) }] : []),
+					...(one.sold_with === 0 ? [{ label: "For sponsors", blocks: selling(one, all, server, today, details.visits) }] : []),
 					{ label: "Settings", blocks: [form] },
 				],
 				// Until its picture was loaded, that is what is left to do.

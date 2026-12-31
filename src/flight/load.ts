@@ -605,6 +605,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 			: db.prepare("SELECT 1 LIMIT 0"),
 		db.prepare(`SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' AND ${having("creatives", "creative_id")} ORDER BY id`),
 		db.prepare(`SELECT order_id FROM order_changes WHERE status = 'new' AND ${having("orders", "order_id")} ORDER BY id`),
+		db.prepare(`SELECT DISTINCT order_id FROM proposals WHERE order_id <> 0 AND accepted > 0 AND ${having("orders", "order_id")}`),
 		db.prepare("SELECT key FROM watched WHERE key LIKE 'ad:%'"),
 		db.prepare(`SELECT (SELECT COALESCE(MAX(id), 0) FROM changes) AS version, EXISTS (SELECT 1 FROM sponsors WHERE ${having("sponsors")}) AS sponsors, EXISTS (SELECT 1 FROM creatives WHERE ${having("creatives")}) AS creatives,
 			(SELECT COUNT(*) FROM (SELECT 1 FROM orders WHERE ${having("orders")} LIMIT 2)) AS orders, EXISTS (SELECT 1 FROM flights WHERE ${having("flights")}) AS flights, EXISTS (SELECT 1 FROM sponsor_requests WHERE ${of("site_id")}) AS requests,
@@ -658,7 +659,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 }
 
 /** What every screen needs, whatever it shows, in the order that load() asks for it. */
-function forAll([sites, placements, packages, codes, waiting, refused, proposed, amending, missed, facts]: D1Result[]) {
+function forAll([sites, placements, packages, codes, waiting, refused, proposed, amending, agreed, missed, facts]: D1Result[]) {
 	const { version, ...has } = (facts.results as (Records["has"] & { version: number })[])[0];
 	const both = (sites.results as SiteRow[]).map(toSite);
 	return {
@@ -671,6 +672,7 @@ function forAll([sites, placements, packages, codes, waiting, refused, proposed,
 		refused: refused.results as Records["refused"],
 		proposed: proposed.results as Records["proposed"],
 		amending: amending.results as Records["amending"],
+		agreed: agreed.results as Records["agreed"],
 		missed: (missed.results as { key: string }[]).map((one) => one.key),
 		has,
 		version,
@@ -786,6 +788,7 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 		refused: [],
 		proposed: [],
 		amending: [],
+		agreed: [],
 		missed: [],
 		letters: [],
 		mentions: mentions.results as Mention[],

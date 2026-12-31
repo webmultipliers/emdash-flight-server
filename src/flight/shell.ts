@@ -66,6 +66,8 @@ export interface Extra {
 	head?: string;
 	/** For a page anyone may pass on: what it is about, as typed, and the address it was opened at. Never for a page whose address is its key. */
 	shared?: { about: string; server: string };
+	/** The websites that may show it as a part of one of their pages. Never for a page whose address is its key. What it leads to opens in the whole window. */
+	framed?: string[];
 	style?: string;
 	script?: string;
 	before?: string;
@@ -78,10 +80,13 @@ export function page(
 	title: string,
 	body: string,
 	site?: Site,
-	{ head = "", shared, style: more = "", script = "", before = "", after = "" }: Extra = {},
+	{ head = "", shared, framed = [], style: more = "", script = "", before = "", after = "" }: Extra = {},
 ): Response {
 	const once = script && newKey();
 	const { style, own, icon, logo } = look(site);
+	// Checked again here, because a backup can bring any.
+	const names = framed.filter((one) => /^[a-z0-9.-]+(:\d+)?$/i.test(one));
+	const hosts = [...new Set(names.flatMap((one) => [one, one.startsWith("www.") ? one.slice(4) : `www.${one}`]))];
 	return new Response(
 		`<!doctype html>
 <html lang="${language()}" dir="${direction()}"${script && language() !== "en" ? ` data-words="${esc(scripted())}"` : ""}>
@@ -90,7 +95,7 @@ export function page(
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="robots" content="noindex">
 		<title>${esc(title)}</title>
-		${icon}${head}${shared ? sharing(title, shared, site) : ""}
+		${icon}${hosts.length > 0 ? '<base target="_top">' : ""}${head}${shared ? sharing(title, shared, site) : ""}
 		<style>${STYLE}${more}${style}</style>${own}
 	</head>
 	<body>
@@ -103,7 +108,7 @@ export function page(
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",
-				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; media-src 'self'; img-src 'self'${script && ` blob:; connect-src 'self'`}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; media-src 'self'; img-src 'self'${script && ` blob:; connect-src 'self'`}; frame-src 'self'; form-action 'self'; frame-ancestors ${hosts.join(" ") || "'none'"}; base-uri 'none'`,
 				// A private page's address goes to no other website.
 				"Referrer-Policy": "same-origin",
 				"X-Content-Type-Options": "nosniff",

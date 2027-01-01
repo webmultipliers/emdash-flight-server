@@ -215,7 +215,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/admin/Find.tsx`          | The window that finds any record or page, and the admin's keys. `keys.ts` holds their rules, pure |
 | `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
 | `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |
-| `src/admin/Board.tsx`         | Draws the board of deals: dragging with a mouse, and the Move menu for a phone and a keyboard    |
+| `src/admin/Board.tsx`         | Draws the board of deals: dragging with a mouse or a finger that holds a card, and the Move menu |
 | `src/admin/Form.tsx`          | Every form, made of Kumo's fields. `form.ts` holds its rules, pure                              |
 | `src/admin/Places.tsx`        | The field that picks websites and placements, or the entire network. `places.ts` holds its rules, pure |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |

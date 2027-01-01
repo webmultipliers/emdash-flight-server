@@ -22,8 +22,8 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Your deals are on a board, and you move each one to its next stage.** Switch **Agent access** off and on once under **Plugins** after this update, because tools changed.
 
-- **Sales**, **Deals** opens on a board: a column for each stage from Prospect to Ended, with what its deals come to in money. Each card says who it is, its price and days, and what waits for you. Press **Move** on it, or drag it with a mouse. On a phone, one stage shows at a time. [Move deals along on a board](docs/selling.md#move-deals-along-on-a-board)
-- **Moving a card does what the stage means.** To **Booked** authorizes the draft order, to **Held** makes a prospect a sponsor or opens a request to book, and to **Lost** cancels the order. What puts ads live or gives days away asks you first. Running and ended follow from the days.
+- **Sales**, **Deals** opens on a board: a column for each stage from Prospect to Ended, with what its deals come to in money. Each card says who it is, its price and days, and what waits for you. Drag it to its next stage, or press **Move** on it. On a phone, hold it for a moment to pick it up. Empty stages are closed to a strip, and you can close others. [Move deals along on a board](docs/selling.md#move-deals-along-on-a-board)
+- **Moving a card does what the stage means.** To **Booked** authorizes the draft order, to **Held** makes a prospect a sponsor or opens a request to book, and to **Lost** cancels the order. What puts ads live, gives days away or takes a deal off the board asks you first. Running and ended follow from the days.
 - **A prospect has a stage**: new, contacted, proposed or lost. Writing down that you were in touch, or writing them a proposal, moves them on by itself. A lost one leaves your deals and your follow-ups and stays in the list. [Keep a list of who to pitch](docs/selling.md#keep-a-list-of-who-to-pitch)
 - **Going back:** an older version doesn't know the stages of prospects, so it shows lost ones among the others. They come back with the next update.
 

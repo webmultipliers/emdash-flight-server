@@ -219,11 +219,13 @@ You can search the list for a name, for words in your notes, or for a month, suc
 
 **Sales**, **Deals** opens on a board with a column for each stage: Prospect, Contacted, Proposed, Asked, Held, Booked, Running and Ended. Each card says who it is, what they want, what it is worth, its days, and what waits for you. Over each column is what its cards come to in money.
 
-Press **Move** on a card and choose where it goes, or drag it there with a mouse. On a phone, one stage shows at a time: swipe to the next, or press its name at the top.
+Drag a card to another stage, or press **Move** on it and choose where it goes. On a phone, hold the card for a moment to pick it up, and take it to the edge of the screen for the stages beside it. One stage shows at a time there: swipe to the next, or press its name at the top.
+
+On a computer, an empty stage is closed to a strip, which still takes a card. The arrow in a stage's head closes or opens it, and your browser remembers that. An orange line marks what waits for you now, and a grey one what is planned.
 
 | From | You can move it to |
 | --- | --- |
-| Prospect, Contacted, Proposed | Each other, **Held**, which makes them a sponsor and opens the form for their first order, or **Lost** |
+| Prospect, Contacted, Proposed | Each other, **Held**, which makes them a sponsor and opens the form for their first order, or **Lost**. Those two ask you first |
 | Asked | **Held** or **Lost**: their request opens, to book or decline it |
 | Held | **Booked**, which authorizes the order, or **Lost**, which cancels it. Both ask you first |
 | Booked, Running | Nowhere: the days move them |

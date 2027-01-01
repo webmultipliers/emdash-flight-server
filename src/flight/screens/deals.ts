@@ -102,7 +102,7 @@ export function dealing(all: Records, today: Today, proposals: Proposal[] = []):
 		{ type: "actions", elements: [go("Add a prospect", { view: "prospects", id: "new" })] },
 		{
 			type: "context",
-			text: "Press Move on a card to take it to its next stage, or drag it there with a mouse. Running and ended follow from the days, by themselves.",
+			text: "Drag a card to its next stage, or press Move on it. On a phone, hold it for a moment first. Running and ended follow from the days, by themselves.",
 		},
 		// With nothing else to show, the deals need no tab over them.
 		...(panels.length > 1 ? [{ type: "tab", block_id: "deals", panels } as Block] : open),

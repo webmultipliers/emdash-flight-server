@@ -11,6 +11,8 @@ import type { ActionElement } from "@emdash-cms/blocks/server";
 export interface Way {
 	to: string;
 	button: ActionElement & { action_id: string; label: string; value?: unknown; confirm?: Ask };
+	/** Whether the board stays, with the card in that stage. Other ways ask first or lead to another screen. */
+	stays?: boolean;
 }
 export interface Ask {
 	title: string;
@@ -27,8 +29,9 @@ export interface Card {
 	/** Its price and its days. */
 	worth: string;
 	dates: string;
-	/** What waits for the operator. */
+	/** What waits for the operator, and whether it does now or is only planned. */
 	waits: string;
+	due: boolean;
 	ways: Way[];
 }
 export interface Column {
@@ -46,6 +49,20 @@ export interface BoardBlock {
 }
 
 export const isBoard = (block: unknown): block is BoardBlock => (block as { type?: unknown } | null)?.type === "board";
+
+/** The same board with a card in another stage, before the server says so. What a stage comes to waits for it. */
+export const moved = (block: BoardBlock, key: string, to: string): BoardBlock => {
+	const card = block.columns.flatMap((one) => one.cards).find((one) => one.key === key);
+	if (!card) return block;
+	return {
+		...block,
+		columns: block.columns.map((column) => {
+			const cards = column.cards.filter((one) => one !== card);
+			const left = { ...column, cards, many: column.many - (column.cards.length - cards.length) };
+			return column.stage === to ? { ...left, cards: [card, ...cards], many: left.many + 1 } : left;
+		}),
+	};
+};
 
 /** The same board with only the ways that someone may take. */
 export const allowed = (block: BoardBlock, may: (button: Way["button"]) => boolean): BoardBlock => ({

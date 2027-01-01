@@ -345,6 +345,10 @@
 	overflow-x: auto;
 	overscroll-behavior-x: contain;
 }
+/* The board scrolls by itself when a card is held at its edge, which snapping would undo. */
+.flight-stages[data-holding] {
+	scroll-snap-type: none;
+}
 .flight-stage {
 	display: flex;
 	flex: 1 0 13.5rem;
@@ -360,6 +364,15 @@
 .flight-stage h3 {
 	font-weight: 600;
 }
+.flight-stage header {
+	position: relative;
+	padding-inline-end: 1.75rem;
+}
+.flight-stage header button {
+	position: absolute;
+	inset-block-start: -0.125rem;
+	inset-inline-end: -0.25rem;
+}
 .flight-stage header p {
 	color: var(--text-color-kumo-subtle);
 	font-size: 0.8125rem;
@@ -369,6 +382,33 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.5rem;
+}
+/* A closed stage is a strip with its name along it. It still takes a card. */
+@media (min-width: 48.01rem) {
+	.flight-stage[data-shut] {
+		flex: 0 0 2.75rem;
+		align-items: center;
+		padding-inline: 0;
+	}
+	.flight-stage[data-shut] header {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 2.25rem 0 0;
+		writing-mode: vertical-rl;
+		white-space: nowrap;
+	}
+	.flight-stage[data-shut] header button {
+		inset-block-start: auto;
+		inset: 0 auto auto 50%;
+		translate: -50%;
+	}
+	.flight-stage[data-shut] > :not(header) {
+		display: none;
+	}
+}
+.flight-stage[data-takes="yes"] {
+	border-color: var(--color-kumo-brand);
 }
 .flight-stage[data-takes="no"] {
 	opacity: 0.5;
@@ -389,11 +429,31 @@
 	font-size: 0.875rem;
 	overflow-wrap: anywhere;
 }
-.flight-card[draggable="true"] {
+/* A finger that holds a card picks it up, so it selects no words and opens no menu of the browser. */
+.flight-card[data-moves] {
 	cursor: grab;
+	touch-action: manipulation;
+	user-select: none;
+	-webkit-touch-callout: none;
 }
 .flight-card[data-held] {
-	opacity: 0.5;
+	opacity: 0.4;
+}
+.flight-lifted {
+	border-color: var(--color-kumo-brand);
+	box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 25%);
+	cursor: grabbing;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.flight-card[data-landed] {
+		animation: flight-landed 0.7s ease-out;
+	}
+}
+@keyframes flight-landed {
+	from {
+		border-color: var(--color-kumo-brand);
+		box-shadow: 0 0 0 3px var(--color-kumo-brand);
+	}
 }
 .flight-name {
 	color: var(--text-color-kumo-link);
@@ -413,8 +473,11 @@
 }
 .flight-waits {
 	padding-inline-start: 0.5rem;
-	border-inline-start: 3px solid var(--color-kumo-warning);
+	border-inline-start: 3px solid var(--color-kumo-line);
 	font-size: 0.8125rem;
+}
+.flight-waits[data-due] {
+	border-color: var(--color-kumo-warning);
 }
 .flight-out {
 	position: sticky;
@@ -439,6 +502,9 @@
 	.flight-stage {
 		flex: 0 0 86%;
 		scroll-snap-align: start;
+	}
+	.flight-stage header button {
+		display: none;
 	}
 }
 

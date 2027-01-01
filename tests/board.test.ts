@@ -1,6 +1,6 @@
 /** The board of deals: what is on it, where a card can go, and what moving one does. */
 
-import { draw, done, find, has, press, shown } from "./screen.ts";
+import { done, draw, find, has, press, shown, until, window } from "./screen.ts";
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -48,12 +48,12 @@ test("each column says how many deals it has and what they come to, and a card w
 	assert.deepEqual([first.many, first.worth], [2, "$1,000.00"]);
 	const card = first.cards.find((one) => one.key === `prospect-${prospect}`);
 	assert.deepEqual(
-		card?.ways.map(({ to, button }) => [to, button.action_id]),
+		card?.ways.map(({ to, button, stays }) => [to, button.action_id, button.confirm?.confirm ?? stays]),
 		[
-			["Contacted", "stage"],
-			["Proposed", "stage"],
-			["Held", "enlist"],
-			["Lost", "stage"],
+			["Contacted", "stage", true],
+			["Proposed", "stage", true],
+			["Held", "enlist", "Make them a sponsor"],
+			["Lost", "stage", "Mark as lost"],
 		],
 	);
 	const held = await column("Held");
@@ -127,10 +127,11 @@ const BOARD = {
 						worth: "$500.00",
 						dates: "",
 						waits: "Follow up.",
+						due: true,
 					},
 					ways: [
-						{ to: "Contacted", button: button("Move to Contacted", "stage", "on") },
-						{ to: "Lost", button: button("Mark as lost", "stage", "lost") },
+						{ to: "Contacted", button: button("Move to Contacted", "stage", "on"), stays: true },
+						{ to: "Lost", button: button("Mark as lost", "stage", "lost"), stays: true },
 					],
 				},
 			],
@@ -168,40 +169,105 @@ test("a card is moved with its button, dragged with a mouse, and asks before an 
 	assert.equal(last(), "on");
 	assert.ok(!has("button", "Move Fixed", box), "one that only the days move has no button");
 
-	const card = (name: string) => find("li", name, box);
-	const fire = (on: HTMLElement, kind: string) => {
-		const event = new Event(kind, { bubbles: true, cancelable: true });
-		return done(() => on.dispatchEvent(event)).then(() => event.defaultPrevented);
+	// Each stage is 100 wide, beside the one before, and the place for lost ones is under them.
+	const stages = () => [...box.querySelectorAll<HTMLElement>(".flight-stage")];
+	const real = window.Element.prototype.getBoundingClientRect;
+	window.Element.prototype.getBoundingClientRect = function (this: Element) {
+		const at = stages().indexOf(this as HTMLElement);
+		if (at >= 0) return new window.DOMRect(at * 100, 0, 100, 500) as DOMRect;
+		if (this.classList.contains("flight-out")) return new window.DOMRect(0, 600, 800, 50) as DOMRect;
+		return new window.DOMRect(10, 10, 50, 50) as DOMRect;
 	};
-	const stage = (name: string) => find("section", name, box);
-	const drag = async (name: string, to: () => HTMLElement) => {
-		await fire(card(name), "dragstart");
-		const takes = await fire(to(), "dragover");
-		if (takes) await fire(to(), "drop");
-		await fire(card(name), "dragend");
-		return takes;
+	const card = (name: string) => find("li", name, box);
+	const x = (name: string) => stages().indexOf(find("section", name, box)) * 100 + 50;
+	const mouse = (on: EventTarget, kind: string, clientX: number, clientY: number) =>
+		done(() => on.dispatchEvent(new MouseEvent(kind, { bubbles: true, cancelable: true, button: 0, clientX, clientY })));
+	const drag = async (name: string, to: [number, number], while_ = () => {}) => {
+		await mouse(card(name), "mousedown", 20, 20);
+		await mouse(document, "mousemove", 30, 20);
+		await mouse(document, "mousemove", ...to);
+		await mouse(document, "mousemove", to[0] + 1, to[1]);
+		while_();
+		await mouse(document, "mouseup", ...to);
+		// The press that ends a drag is no press on what comes under it, for a moment.
+		await done(() => {}, 80);
 	};
 	const count = sent.length;
-	assert.equal(await drag("Contoso", () => stage("Booked")), false, "it can't go there");
-	assert.equal(sent.length, count);
-	assert.equal(await drag("Contoso", () => stage("Contacted")), true);
+	await drag("Contoso", [x("Booked"), 50], () => assert.equal(find("section", "Booked", box).dataset.takes, "no"));
+	assert.equal(sent.length, count, "it can't go there");
+	await drag("Contoso", [x("Contacted"), 50], () => assert.equal(find("section", "Contacted", box).dataset.over, "true"));
 	assert.deepEqual([sent.length, last()], [count + 1, "on"]);
 	assert.ok(!has(".flight-out", "", box), "the place for lost ones is there only while one is dragged");
-	await drag("Contoso", () => find(".flight-out", "", box));
+	await drag("Contoso", [50, 620]);
 	assert.equal(last(), "lost");
 
 	// An order asks first, also when it was dragged.
-	await drag("Spring", () => stage("Booked"));
+	await drag("Spring", [x("Booked"), 50]);
 	assert.equal(last(), "lost");
 	await press(await shown("button", "Not yet"));
 	assert.equal(last(), "lost");
-	await drag("Spring", () => stage("Booked"));
+	await drag("Spring", [x("Booked"), 50]);
 	await press(await shown("button", "Yes, authorize it"));
 	assert.equal(last(), "yes");
 
-	// A finger scrolls the stages, so it drags nothing.
-	await done(() => card("Contoso").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" })));
-	assert.equal(await fire(card("Contoso"), "dragstart"), true);
+	// A finger that holds a card for a moment drags it, and one that moves on scrolls.
+	const touch = (kind: string, clientX: number, clientY: number, ms = 20) =>
+		done(() => {
+			const event = new window.TouchEvent(kind, { bubbles: true, cancelable: true });
+			const points = [{ clientX, clientY, identifier: 1 }];
+			Object.defineProperty(event, "touches", { value: kind === "touchend" ? [] : points });
+			Object.defineProperty(event, "changedTouches", { value: points });
+			card("Contoso").dispatchEvent(event);
+		}, ms);
+	const before = sent.length;
+	await touch("touchstart", 20, 20);
+	await touch("touchmove", 60, 20, 300);
+	assert.ok(!has(".flight-lifted"), "that was a scroll");
+	await touch("touchend", 60, 20);
+	await touch("touchstart", 20, 20, 300);
+	assert.ok(has(".flight-lifted"));
+	await touch("touchmove", x("Contacted"), 50);
+	await touch("touchmove", x("Contacted") + 1, 50);
+	await touch("touchend", x("Contacted") + 1, 50);
+	assert.deepEqual([sent.length, last()], [before + 1, "on"]);
+	window.Element.prototype.getBoundingClientRect = real;
 	await press(find("button", "Contacted 0", box));
 	await close();
+});
+
+test("a card is in its new stage at once, and back when the server refuses", async () => {
+	let answer = () => {};
+	const send = () => new Promise<void>((done) => (answer = done));
+	const { box, show, close } = await draw(Board, { block: BOARD, send });
+	const stage = (name: string) => find("section", name, box);
+	await press(find("button", "Move Contoso", box));
+	await press(await shown("[role=menuitem]", "Move to Contacted"));
+	assert.ok(has("li", "Contoso", stage("Contacted: 1")), "before the server answered");
+	assert.ok(!has("li", "Contoso", stage("Prospect: 2")));
+	await until(() => document.activeElement === find("button", "Move Contoso", box), "the focus on its button");
+	await done(() => answer());
+	assert.ok(has("li", "Contoso", stage("Prospect: 3")), "nothing came of it");
+	// What the server says replaces what was shown.
+	await show({ block: { ...BOARD, columns: BOARD.columns.slice(0, 2) }, send });
+	assert.equal(box.querySelectorAll(".flight-stage").length, 2);
+	await close();
+});
+
+test("an empty stage is closed until someone opens it, and the browser remembers", async () => {
+	localStorage.clear();
+	const first = await draw(Board, { block: BOARD, send: () => {} });
+	assert.equal(find("section", "Contacted", first.box).dataset.shut, "true");
+	assert.equal(find("section", "Prospect", first.box).dataset.shut, undefined);
+	await press(find("button", "Open Contacted", first.box));
+	await press(find("button", "Close Prospect", first.box));
+	await first.close();
+	const second = await draw(Board, { block: BOARD, send: () => {} });
+	assert.equal(find("section", "Contacted", second.box).dataset.shut, undefined);
+	assert.equal(find("section", "Prospect", second.box).dataset.shut, "true");
+	await second.close();
+	localStorage.setItem("flight-board-shut", "{");
+	const third = await draw(Board, { block: BOARD, send: () => {} });
+	assert.equal(find("section", "Prospect", third.box).dataset.shut, undefined, "what can't be read is no choice");
+	await third.close();
+	localStorage.clear();
 });

@@ -21,6 +21,8 @@ export const ENLIST = {
 	deny: "Cancel",
 };
 
+/** A way that the browser shows at once. */
+const stays = (one: Way): Way => ({ ...one, stays: true });
 const way = (to: Stage, action_id: string, label: string, value: unknown, confirm?: Way["button"]["confirm"]): Way => ({
 	to,
 	button: { type: "button", action_id, label, value, ...(confirm && { confirm }) } as Way["button"],
@@ -53,10 +55,15 @@ function cardOf({ order, request, prospect, waits, stage }: Deal, all: Records):
 	if (prospect) {
 		const pack: Package | undefined = all.packages.find((one) => one.id === prospect.package_id);
 		const price = fixedPrice(pack);
-		const steps = (Object.keys(PITCHED) as Step[]).filter((one) => one !== stepOf(prospect));
-		const moves = steps.map((to) =>
-			way(PITCHED[to], "stage", to === "lost" ? "Mark as lost" : `Move to ${PITCHED[to]}`, { view: "prospects", id: prospect.id, to, seen: all.version }),
-		);
+		const steps = (Object.keys(PITCHED) as Step[]).filter((one) => one !== stepOf(prospect) && one !== "lost");
+		const value = (to: Step) => ({ view: "prospects", id: prospect.id, to, seen: all.version });
+		const lost = way("Lost", "stage", "Mark as lost", value("lost"), {
+			title: `Mark ${prospect.name} as lost?`,
+			text: "They leave your deals and your follow-ups. They stay under Prospects, Lost, so you can try again.",
+			confirm: "Mark as lost",
+			deny: "Cancel",
+			style: "danger",
+		});
 		return {
 			price,
 			card: {
@@ -65,8 +72,13 @@ function cardOf({ order, request, prospect, waits, stage }: Deal, all: Records):
 				about: pack?.name ?? prospect.pitch,
 				worth: price ? money(price) : "",
 				dates: prospect.starts ? `From ${brief(prospect.starts)}` : "",
+				due: waits !== "",
 				waits: waits || (prospect.next ? `Follow up on ${brief(prospect.next)}.` : ""),
-				ways: [...moves.slice(0, -1), way("Held", "enlist", ENLIST.confirm, prospect.id, ENLIST), ...moves.slice(-1)],
+				ways: [
+					...steps.map((to) => stays(way(PITCHED[to], "stage", `Move to ${PITCHED[to]}`, value(to)))),
+					way("Held", "enlist", ENLIST.confirm, prospect.id, ENLIST),
+					lost,
+				],
 			},
 		};
 	}
@@ -80,6 +92,7 @@ function cardOf({ order, request, prospect, waits, stage }: Deal, all: Records):
 				about: request.package,
 				worth: money(request),
 				dates: when(request.starts, request.ends),
+				due: waits !== "",
 				waits,
 				ways: [to("Held", "Book it"), to("Lost", "Decline it")],
 			},
@@ -96,6 +109,7 @@ function cardOf({ order, request, prospect, waits, stage }: Deal, all: Records):
 			about: order.name ? sponsor : "",
 			worth: money(order),
 			dates: when(order.starts, order.ends),
+			due: waits !== "",
 			waits,
 			ways:
 				order.status === "draft"

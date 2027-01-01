@@ -2,7 +2,7 @@
 
 A bakery with one good sentence needs another ad than a shop with six products. Flight has ten kinds, from a line of words to a film. This page says what each is good for, what it needs, and what you see of it afterwards.
 
-**[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with the places they can go.
+**[See all of them live, side by side](https://www.serveflight.com/playground/gallery/)**, on a light website and on a dark one, with the places they can go.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/kinds-dark.png">
@@ -152,6 +152,6 @@ For a banner, make a creative for each stretch of days, and a flight for each wi
 
 ## What next
 
-- [See every kind live](https://webmultipliers.github.io/emdash-flight-server/playground/gallery) before you decide.
+- [See every kind live](https://www.serveflight.com/playground/gallery/) before you decide.
 - [Book the ad](admin.md#book-an-ad-yourself) you made.
 - [For developers](implementation.md#how-an-ad-looks) says how to make ads look like the rest of your website.

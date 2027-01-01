@@ -9,7 +9,7 @@ It works with any app that speaks [MCP](https://modelcontextprotocol.io), a comm
   <img src="graphics/ask.png" alt="Someone asks: did everyone get what they bought last week? Two of the server’s tools are asked, deals and report. The AI answers that Acme Tools, Millbrook Flour and Rye &amp; Sons did, and that it can’t tell for Copper Kettle. A table has what each got: Acme Tools 24.6% of the 25% sold, Rye &amp; Sons 40.2% of 40%." width="720">
 </picture>
 
-[A longer conversation](https://webmultipliers.github.io/emdash-flight-server/ai) is on the project's website, with what each tool answered.
+[A longer conversation](https://www.serveflight.com/ai/) is on the project's website, with what each tool answered.
 
 **There is no AI in the server itself.** An AI app reads and changes something only while someone you let in has it connected.
 
@@ -108,7 +108,7 @@ What it reads can hold sponsors' email addresses and your notes about them. It g
 
 - [The API](api.md) has most of these tools as calls, for a program with a key.
 - To change how your server works, give a coding agent your copy of the repository. [AGENTS.md](../AGENTS.md) tells it where things are, which rules break things, and how to check its work.
-- To ask an AI about this project, give it [llms.txt](https://webmultipliers.github.io/emdash-flight-server/llms.txt), which leads to every guide.
+- To ask an AI about this project, give it [llms.txt](https://www.serveflight.com/llms.txt), which leads to every guide.
 
 ## If it says the server is unavailable
 

@@ -1,12 +1,13 @@
 name: Website
 
-# Puts the project's website, with the playground in it, on GitHub Pages. Only
-# this repository has one: a copy of the template needs none, and links to this one.
+# The project's website is www.serveflight.com. It is made from the one built here,
+# which its own repository takes every few hours. GitHub Pages, where the website was,
+# leads each old address to its page there (scripts/forward.mjs).
 
 on:
   push:
     branches: [main]
-    paths: [website/**, playground/**, docs/**, README.md, CHANGELOG.md, src/docs.ts, src/flight/**, scripts/smaller.mjs, scripts/website.mjs, package.json, .github/workflows/pages.yml]
+    paths: [website/**, playground/**, docs/**, README.md, CHANGELOG.md, src/docs.ts, src/flight/**, scripts/smaller.mjs, scripts/website.mjs, scripts/forward.mjs, package.json, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -34,9 +35,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm website
+      - run: node scripts/forward.mjs
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
-          path: dist-website
+          path: dist-forward
   website:
     needs: build
     runs-on: ubuntu-latest

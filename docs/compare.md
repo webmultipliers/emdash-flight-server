@@ -57,6 +57,6 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 ## What next
 
-- [The tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows one booking from the offer to the invoice.
-- [The playground](https://webmultipliers.github.io/emdash-flight-server/playground/) lets you book an ad and watch a day of readers.
+- [The tour](https://www.serveflight.com/tour/) follows one booking from the offer to the invoice.
+- [The playground](https://www.serveflight.com/playground/) lets you book an ad and watch a day of readers.
 - [From nothing to a sold ad](start.md) has the steps to install it.

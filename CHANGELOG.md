@@ -297,7 +297,7 @@ Your server works with any AI app that speaks MCP, and now says so.
 What Claude can do on your server, explained.
 
 - **[Running it with Claude](docs/ai.md)** says what you can ask for, how to teach Claude the way you work, and how it stays yours. It also says that the server itself has no AI in it.
-- **[A conversation](https://webmultipliers.github.io/emdash-flight-server/ai)** on the project's website shows a made-up server being run by asking, with what its tools really answered.
+- **[A conversation](https://www.serveflight.com/ai/)** on the project's website shows a made-up server being run by asking, with what its tools really answered.
 - **The Claude screen** names the place in Claude where connectors are now.
 
 ## 0.100.0

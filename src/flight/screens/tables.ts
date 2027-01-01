@@ -5,7 +5,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, FORMATS } from "../creative.ts";
 import { formatOf } from "../formats.ts";
-import { isDue } from "../deals.ts";
+import { isDue, PITCHED } from "../deals.ts";
 import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { POSTS } from "../pricing.ts";
@@ -285,19 +285,21 @@ export function prospectTable(some: Prospect[], all: Records, today: Today, list
 	return table(
 		[
 			opens("Prospect"),
+			{ key: "stage", label: "Stage" },
 			{ key: "state", label: "Status", format: "badge" },
 			{ key: "next", label: "Follow up" },
 			{ key: "pitch", label: "To offer", long: true },
 			{ key: "starts", label: "Could start" },
-			{ key: "touched", label: "Last touch" },
 			...(sellers(all.sites).length > 1 ? [{ key: "site", label: "Site" }] : []),
 			...extra([
+				{ key: "touched", label: "Last touch" },
 				{ key: "contact", label: "Contact" },
 				{ key: "source", label: "Came from" },
 			]),
 		],
 		some.map((one) => ({
 			open: open("prospects", one.id, one.name),
+			stage: PITCHED[one.step],
 			state: prospectState(one, today.site(one.site_id)),
 			next: one.next ? brief(one.next) : "",
 			pitch: [all.packages.find((each) => each.id === one.package_id)?.name, one.pitch].filter(Boolean).join(": "),
@@ -317,7 +319,8 @@ export function prospectTable(some: Prospect[], all: Records, today: Today, list
 }
 
 /** Whether it is time to write to someone. */
-export const prospectState = (one: Prospect, day: string): string => (isDue(one, day) ? "Follow up" : one.next ? "Planned" : "No follow-up");
+export const prospectState = (one: Prospect, day: string): string =>
+	one.step === "lost" ? "Lost" : isDue(one, day) ? "Follow up" : one.next ? "Planned" : "No follow-up";
 
 /** Whether a code works, in a word or two. */
 export const codeState = (one: Code, day: string): string =>

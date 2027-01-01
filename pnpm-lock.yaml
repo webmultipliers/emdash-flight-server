@@ -28,6 +28,9 @@ importers:
       '@cloudflare/kumo':
         specifier: 2.19.0
         version: 2.19.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(@types/react@19.3.4)(date-fns@4.4.0)(echarts@6.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
+      '@dnd-kit/core':
+        specifier: 6.3.1
+        version: 6.3.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@emdash-cms/auth':
         specifier: ^1.8.0
         version: 1.8.0(astro@7.5.2(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))(kysely@0.29.10)
@@ -285,6 +288,7 @@ packages:
 
   '@atcute/mst@1.1.1':
     resolution: {integrity: sha512-QWoW69Pg5RWrc0B98Cp5K4UjeXI+2vzBrWmoBUW4nSR51LsamOnG9HsWovcOoCRhnj1ZYAMlnAc5Eh8+gJFoSA==}
+    deprecated: use atcute/repo instead
     peerDependencies:
       '@atcute/cbor': ^2.0.0
       '@atcute/cid': ^2.5.0

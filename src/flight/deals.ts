@@ -9,7 +9,14 @@ import type { Order, Prospect, Records, SponsorRequest } from "./store.ts";
 import { addDays, brief } from "./time.ts";
 import type { Today } from "./today.ts";
 
-export type Stage = "Prospect" | "Asked" | "Held" | "Booked" | "Running" | "Ended" | "Renewed" | "Lost";
+/** How far the operator got with someone to pitch. Nothing else says so, so it is the one part of a deal that is kept. */
+export const PITCHED = { new: "Prospect", contacted: "Contacted", proposed: "Proposed", lost: "Lost" } as const;
+export type Step = keyof typeof PITCHED;
+export const isStep = (value: unknown): value is Step => typeof value === "string" && Object.hasOwn(PITCHED, value);
+/** The same of one from before that was kept: whoever was in touch got further. */
+export const stepOf = ({ step, touched }: { step: string; touched: string }): Step => (isStep(step) ? step : touched ? "contacted" : "new");
+
+export type Stage = "Prospect" | "Contacted" | "Proposed" | "Asked" | "Held" | "Booked" | "Running" | "Ended" | "Renewed" | "Lost";
 
 export interface Deal {
 	stage: Stage;
@@ -110,11 +117,11 @@ export function deals(all: Records, today: Today): Deal[] {
 		...all.prospects.map(
 			(prospect): Deal => ({
 				prospect,
-				stage: "Prospect",
+				stage: PITCHED[stepOf(prospect)],
 				waits: isDue(prospect, today.site(prospect.site_id))
 					? `Follow up${prospect.next < today.site(prospect.site_id) ? `, since ${brief(prospect.next)}` : ""}.`
 					: "",
-				open: true,
+				open: stepOf(prospect) !== "lost",
 			}),
 		),
 	].sort((a, b) => rank(a) - rank(b));

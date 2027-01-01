@@ -58,6 +58,7 @@ import { type AdDid, adsDid, eachDid, type MailDid, mailDid, readAsked, report }
 import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
 import { enlist, touch } from "./prospects.ts";
+import { moveDeal } from "./stage.ts";
 import { isSource, propose, proposalsFrom, proposalsOn, setProposal } from "./proposals.ts";
 import { joiningOf } from "./network.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
@@ -591,6 +592,10 @@ async function act(
 				done: await moveBooking(db, Number(id), rest, actor, now),
 			};
 		}
+		case "stage": {
+			const place = toPlace(value);
+			return { place: { view: "deals" }, done: await moveDeal(db, place.view, Number(place.id), (value ?? {}) as Record<string, unknown>, actor, now) };
+		}
 		case "pick-drop":
 			await dropPick(db, Number(value));
 			return { place: { view: "placements", id: Number(value) }, done: "Nothing was changed." };
@@ -889,6 +894,7 @@ function same(interaction: BlockInteraction): Place {
 	}
 	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("proposal-")) return toPlace(interaction.value);
+	if (interaction.type === "block_action" && interaction.action_id === "stage") return { view: "deals" };
 	// A move that is refused leaves the calendar where it was.
 	if (interaction.type === "block_action" && interaction.action_id === "move")
 		return { ...toPlace({ view: "availability", given: (interaction.value as { given?: unknown }).given }), view: "availability" };

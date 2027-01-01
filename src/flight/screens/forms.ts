@@ -18,6 +18,7 @@ import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, w
 import { CLOCKS, DATA, DEVICES, type Page, parts, SOURCES, WEEKDAYS, writePages } from "../pages.ts";
 import { NETWORK_KINDS, networkOf, soldOn } from "../reach.ts";
 import { placesIn } from "../regions.ts";
+import { PITCHED } from "../deals.ts";
 import type { Code, Flight, Mention, Order, Package, Placement, Prospect, Records, Table } from "../store.ts";
 import { THE_SELLERS } from "../store.ts";
 import { TAGS } from "../utm.ts";
@@ -746,6 +747,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 						]
 					: []),
 				date("starts", "First day it could run (optional)"),
+				select(
+					"step",
+					"Stage. Being in touch and a proposal move it on by themselves",
+					Object.entries(PITCHED).map(([value, label]) => ({ value, label })),
+				),
 				date("touched", "Last touch"),
 				date("next", "Follow up on. It joins your Monday email when it is due"),
 				input("notes", "Notes, for you only", { multiline: true }),

@@ -126,6 +126,10 @@ test("a key that was read before it was replaced never takes the new one's place
 	const held = new Promise<void>((done) => {
 		release = done;
 	});
+	let began = () => {};
+	const reading = new Promise<void>((done) => {
+		began = done;
+	});
 	let holding = false;
 	// Another request looks for a newer key: its answer is on its way while the key is replaced.
 	const slow = {
@@ -133,6 +137,7 @@ test("a key that was read before it was replaced never takes the new one's place
 			const one = db.prepare(sql);
 			if (!holding || !sql.startsWith("SELECT key, value")) return one;
 			holding = false;
+			began();
 			return {
 				all: async () => {
 					const said = await one.all();
@@ -146,6 +151,8 @@ test("a key that was read before it was replaced never takes the new one's place
 	assert.equal(await keyOf(slow), old);
 	holding = true;
 	const looking = ours(slow, "text", "00".repeat(32));
+	// However busy the computer is, the key is replaced after that read began, and not in the same millisecond, which its clock can't tell apart.
+	await reading;
 	await new Promise((done) => setTimeout(done, 20));
 	await replaceKey(slow, NOW, false);
 	const made = await keyOf(slow);

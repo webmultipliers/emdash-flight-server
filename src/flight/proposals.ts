@@ -20,6 +20,7 @@ import { isRising, quote, sayQuote } from "./pricing.ts";
 import { isWide, sayNames, sayWhere, sitesOn } from "./reach.ts";
 import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost, emailKindsOf, packageProblems, REQUEST_KEY, termsMark } from "./requests.ts";
 import { ready } from "./schema.ts";
+import { nameKey } from "./same.ts";
 import { listOf } from "./scope.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import { speak, speaking } from "./speaking.ts";
@@ -201,10 +202,10 @@ async function fromOrder(db: D1Database, order: Order, all: Records, past: boole
 	};
 }
 
-const noted = (db: D1Database, view: Source, id: number, what: string, actor: Actor, now: number) =>
+const noted = (db: D1Database, view: Source | "prospects", id: number, what: string, actor: Actor, now: number) =>
 	db
 		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, ? WHERE changes() > 0")
-		.bind(now, actor.name, actor.via, view === "packages" ? "package" : "order", id, what);
+		.bind(now, actor.name, actor.via, view === "packages" ? "package" : view === "orders" ? "order" : "prospect", id, what);
 
 /** Write one down, with a link that works at once, and say what the operator should know before they send it. */
 export async function propose(db: D1Database, view: Source, id: number, values: Values, actor: Actor, now: number): Promise<string> {
@@ -233,12 +234,23 @@ export async function propose(db: D1Database, view: Source, id: number, values: 
 	const ends = text("ends");
 	if (!isDay(ends) || ends < today || ends > addDays(today, AHEAD)) throw new Problem("Choose until when it holds, from today to a year from now.");
 	const words: Words = { site: named, note, lines: lines.filter(([, said]) => said !== ""), ...rest, reply_to: site.reply_to, terms: site.terms };
+	// Someone to pitch who gets one is that much further.
+	const { results: pitched } = await db
+		.prepare("SELECT id, name FROM prospects WHERE site_id = ? AND step NOT IN ('proposed', 'lost')")
+		.bind(site.id)
+		.all<{ id: number; name: string }>();
 	await db.batch([
 		db
 			.prepare(`INSERT INTO proposals (site_id, ${COLUMN[view]}, key, sponsor, price, ends, words, offer, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 			.bind(site.id, id, newKey(), sponsor, words.price, ends, JSON.stringify(words), takes ? JSON.stringify(takes) : "", now),
 		// Who it is for stays out of the log, because it can be a person.
 		noted(db, view, id, "Proposal made", actor, now),
+		...pitched
+			.filter((each) => nameKey(each.name) === nameKey(sponsor))
+			.flatMap((each) => [
+				db.prepare("UPDATE prospects SET step = 'proposed' WHERE id = ?").bind(each.id),
+				noted(db, "prospects", each.id, "Changed the stage", actor, now),
+			]),
 	]);
 	return `The proposal is ready to send.${warns}`;
 }

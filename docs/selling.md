@@ -203,15 +203,35 @@ An offer names its own price, so months, days with little left, asking early and
 
 Keep who you want to write to under **Sales**, **Prospects**, so that you still know in February whom you meant to ask about March.
 
-1. Press **Add a prospect**. Only the name is needed. Say where you know them from, what you want to offer, and the day it could start. A **package** fills in a proposal and an order later.
+1. Press **Add a prospect**. Only the name is needed. Say where you know them from, what you want to offer, and the day it could start. A **package** fills in a proposal and an order later. **Stage** says how far you got: new, contacted, proposed or lost.
 2. Set **Follow up on**. When that day comes, the Overview and **Deals** say so, and your Monday email lists everyone to follow up with that week.
-3. After you write or talk to them, open them and use **I was in touch today**: what came of it goes on top of your notes, and you choose the next day.
-4. **Write them a proposal** opens the package's form with their name and the day in it.
+3. After you write or talk to them, open them and use **I was in touch today**: what came of it goes on top of your notes, and you choose the next day. Someone new is then **Contacted**.
+4. **Write them a proposal** opens the package's form with their name and the day in it. Once it is written, they are **Proposed**.
 5. When they say yes, press **Make them a sponsor**. Their contacts and your notes move to the sponsor, they leave the list, and the form for their first order opens with the days filled in, and the price too unless it depends on the days. If a sponsor of that name is there already, they get what is new.
+
+When it comes to nothing, mark them as **Lost**. They leave your deals and your follow-ups, and stay in the list under **Lost**, so that you can try again later.
 
 You can search the list for a name, for words in your notes, or for a month, such as `March`.
 
 **The server never writes to a prospect.** You do, from your own mailbox. Each one is deleted a year after your last touch or the follow-up you planned. Delete one sooner on its own screen.
+
+### Move deals along on a board
+
+**Sales**, **Deals** opens on a board with a column for each stage: Prospect, Contacted, Proposed, Asked, Held, Booked, Running and Ended. Each card says who it is, what they want, what it is worth, its days, and what waits for you. Over each column is what its cards come to in money.
+
+Drag a card to another stage, or press **Move** on it and choose where it goes. On a phone, hold the card for a moment to pick it up, and take it to the edge of the screen for the stages beside it. One stage shows at a time there: swipe to the next, or press its name at the top.
+
+On a computer, an empty stage is closed to a strip, which still takes a card. The arrow in a stage's head closes or opens it, and your browser remembers that. An orange line marks what waits for you now, and a grey one what is planned.
+
+| From | You can move it to |
+| --- | --- |
+| Prospect, Contacted, Proposed | Each other, **Held**, which makes them a sponsor and opens the form for their first order, or **Lost**. Those two ask you first |
+| Asked | **Held** or **Lost**: their request opens, to book or decline it |
+| Held | **Booked**, which authorizes the order, or **Lost**, which cancels it. Both ask you first |
+| Booked, Running | Nowhere: the days move them |
+| Ended | **Held**: the order opens, to renew it |
+
+A card also moves by itself when you do the same thing somewhere else, so the board is never out of date.
 
 ### Write a proposal
 

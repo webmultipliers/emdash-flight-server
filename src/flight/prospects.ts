@@ -68,7 +68,9 @@ export async function touch(db: D1Database, id: number, values: Values, actor: A
 	if (said.length > LONGEST) throw new Problem(`Keep it to ${LONGEST} characters.`);
 	if (next !== "" && (!isDay(next) || next <= today)) throw new Problem("Follow up on a day after today, or leave it empty.");
 	const notes = said === "" ? one.notes : [`${today}: ${said}`, one.notes].filter(Boolean).join("\n");
-	await save(db, "prospects", id, { touched: today, next, notes }, actor, now, seen);
+	// Whoever is to be written to again isn't lost any more.
+	const step = one.step === "new" || (one.step === "lost" && next !== "") ? "contacted" : one.step;
+	await save(db, "prospects", id, { touched: today, next, notes, step }, actor, now, seen);
 }
 
 /** The lines of some words, and then the ones of others that aren't among them. */

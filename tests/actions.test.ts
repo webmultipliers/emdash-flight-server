@@ -23,7 +23,7 @@ const DONE_BY: Record<string, string> = {
 	tags: "add_topics topics",
 	pick: "pick_spot pick-drop",
 	renew: "renew",
-	save: "save ads notice",
+	save: "save ads notice stage",
 	"archive-old": "archive_old",
 	payment: "record_payment",
 	"payment-off": "remove_payment",

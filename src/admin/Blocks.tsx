@@ -4,7 +4,9 @@ import { ClipboardText, Collapsible, Tabs } from "@cloudflare/kumo";
 import { type AccordionBlock, type Block, BlockRenderer, type LinkTarget, renderElement, type TabBlock } from "@emdash-cms/blocks";
 import { type ReactNode, useState } from "react";
 
+import { isBoard } from "../flight/board.ts";
 import type { CalendarBlock } from "../flight/calendar.ts";
+import { Board } from "./Board.tsx";
 import { Calendar } from "./Calendar.tsx";
 import { Form } from "./Form.tsx";
 import { type Send, Table, type TableBlock } from "./Table.tsx";
@@ -60,6 +62,7 @@ function Accordion({ block, send }: { block: AccordionBlock; send: Send }) {
 function Part({ block, send }: { block: Block; send: Send }) {
 	// It is Flight's own, so EmDash's kinds of block don't have it.
 	if ((block.type as string) === "calendar") return <Calendar block={block as unknown as CalendarBlock} send={send} />;
+	if (isBoard(block)) return <Board block={block} send={send} />;
 	switch (block.type) {
 		case "table": {
 			const { columns, rows } = block as TableBlock;

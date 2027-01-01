@@ -4,7 +4,8 @@ What each version changes for someone who runs a server, the newest first. Where
 
 | Released (UTC) | Versions |
 | --- | --- |
-| December 31, 2026 | 0.112.0 and later |
+| January 1, 2027 | 0.113.0 and later |
+| December 31, 2026 | 0.112.0 |
 | December 28, 2026 | 0.103.0 to 0.111.1 |
 | December 27, 2026 | 0.101.1 to 0.102.2 |
 | December 26, 2026 | 0.99.9 to 0.101.0 |
@@ -16,6 +17,15 @@ What each version changes for someone who runs a server, the newest first. Where
 The exact time of each is on [the list of releases](https://github.com/webmultipliers/emdash-flight-server/releases).
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
+
+## 0.113.0
+
+**Your deals are on a board, and you move each one to its next stage.** Switch **Agent access** off and on once under **Plugins** after this update, because tools changed.
+
+- **Sales**, **Deals** opens on a board: a column for each stage from Prospect to Ended, with what its deals come to in money. Each card says who it is, its price and days, and what waits for you. Drag it to its next stage, or press **Move** on it. On a phone, hold it for a moment to pick it up. Empty stages are closed to a strip, and you can close others. [Move deals along on a board](docs/selling.md#move-deals-along-on-a-board)
+- **Moving a card does what the stage means.** To **Booked** authorizes the draft order, to **Held** makes a prospect a sponsor or opens a request to book, and to **Lost** cancels the order. What puts ads live, gives days away or takes a deal off the board asks you first. Running and ended follow from the days.
+- **A prospect has a stage**: new, contacted, proposed or lost. Writing down that you were in touch, or writing them a proposal, moves them on by itself. A lost one leaves your deals and your follow-ups and stays in the list. [Keep a list of who to pitch](docs/selling.md#keep-a-list-of-who-to-pitch)
+- **Going back:** an older version doesn't know the stages of prospects, so it shows lost ones among the others. They come back with the next update.
 
 ## 0.112.0
 

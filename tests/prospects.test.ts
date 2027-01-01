@@ -7,6 +7,7 @@ import { purge } from "../src/flight/count.ts";
 import { deals } from "../src/flight/deals.ts";
 import { load, wantOf } from "../src/flight/load.ts";
 import { enlist, keptUntil, touch } from "../src/flight/prospects.ts";
+import { propose } from "../src/flight/proposals.ts";
 import { repair, repairsDue } from "../src/flight/repairs.ts";
 import { sameName } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
@@ -165,4 +166,37 @@ test("what can't be kept is refused, and a package they are to be offered stays"
 	const other = await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "UTC" });
 	await assert.rejects(add(db, "prospects", { site_id: String(other), name: "Contoso", package_id: String(pack) }), /same site/);
 	assert.ok(site);
+});
+
+test("how far someone is moves on by itself, and whoever said no is left alone", async () => {
+	const { db, sqlite, make, pack, draw } = await list();
+	const stands = async (id: number) => {
+		const all = await load(db, { now: NOW, current: true });
+		const one = deals(all, always(TODAY)).find((each) => each.prospect?.id === id);
+		return [one?.stage, one?.open, one?.waits, one?.prospect?.next];
+	};
+	const id = await make("Contoso", { package_id: String(pack) });
+	assert.deepEqual(await stands(id), ["Prospect", true, "", ""]);
+	await touch(db, id, { said: "Wrote to them", next: addDays(TODAY, 3) }, ACTOR, NOW);
+	assert.deepEqual(await stands(id), ["Contacted", true, "", addDays(TODAY, 3)]);
+
+	// A proposal with their name on it moves them, and nobody else.
+	const other = await make("Fabrikam", { touched: TODAY });
+	await propose(db, "packages", pack, { sponsor: " contoso ", starts: addDays(TODAY, 5), ends: addDays(TODAY, 9) }, ACTOR, NOW);
+	assert.deepEqual([(await stands(id))[0], (await stands(other))[0]], ["Proposed", "Contacted"]);
+	assert.match((await history(db, "prospects", id))[0].what, /stage/);
+
+	await add(db, "prospects", { step: "lost" }, id);
+	assert.deepEqual(await stands(id), ["Lost", false, "", ""], "and is followed up with no more");
+	assert.match(await draw("prospects", undefined, { show: "lost" }), /Contoso/);
+	assert.doesNotMatch(await draw("prospects", undefined, { show: "none" }), /Contoso/);
+	await touch(db, id, { said: "They wrote back", next: addDays(TODAY, 7) }, ACTOR, NOW);
+	assert.equal((await stands(id))[0], "Contacted");
+
+	// It can go back, and one from before this was kept says it by its last touch.
+	await add(db, "prospects", { step: "new" }, id);
+	assert.equal((await stands(id))[0], "Prospect");
+	sqlite.exec("UPDATE prospects SET step = ''");
+	assert.deepEqual([(await stands(id))[0], (await stands(await make("Litware")))[0]], ["Contacted", "Prospect"]);
+	await assert.rejects(add(db, "prospects", { step: "won" }, id), /stage is one of/);
 });

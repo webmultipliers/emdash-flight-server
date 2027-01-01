@@ -2,9 +2,11 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import { PITCHED } from "../deals.ts";
 import { keptUntil, LONGEST } from "../prospects.ts";
 import type { Prospect, Records } from "../store.ts";
 import { addDays, brief } from "../time.ts";
+import { ENLIST } from "./board.ts";
 import { go, stats, typed } from "./shared.ts";
 import { prospectState } from "./tables.ts";
 
@@ -31,7 +33,7 @@ export function pitching(one: Prospect, all: Records, given: Record<string, stri
 		: [];
 	return [
 		stats([
-			{ label: "Now", value: prospectState(one, day) },
+			{ label: "Stage", value: PITCHED[one.step] },
 			{ label: "Follow up", value: one.next ? brief(one.next) : "No day yet" },
 			{ label: "Last touch", value: one.touched ? brief(one.touched) : "None yet" },
 		]),
@@ -44,12 +46,7 @@ export function pitching(one: Prospect, all: Records, given: Record<string, stri
 					label: "Make them a sponsor",
 					style: "primary",
 					value: one.id,
-					confirm: {
-						title: "Make them a sponsor?",
-						text: "Their contacts and your notes move to the sponsor, and they leave this list. The form for their first order comes next, filled in from what is here.",
-						confirm: "Make them a sponsor",
-						deny: "Cancel",
-					},
+					confirm: ENLIST,
 				},
 				...offer,
 			],

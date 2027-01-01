@@ -3,6 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { type Deal, deals, type Stage } from "../deals.ts";
+import { boardOf, STAGES } from "./board.ts";
 import { MOST as MOST_PROPOSALS, type Proposal } from "../proposals.ts";
 import { fixedPrice } from "../prospects.ts";
 import type { Prospect, Records } from "../store.ts";
@@ -11,7 +12,6 @@ import type { Today } from "../today.ts";
 import { proposalTable } from "./proposals.ts";
 import { extra, go, money, named, open, opens, stats, table, when } from "./shared.ts";
 
-const STAGES: Stage[] = ["Prospect", "Asked", "Held", "Booked", "Running", "Ended"];
 /** The most that are over the screen lists. */
 const MOST = 50;
 
@@ -70,6 +70,7 @@ export function dealing(all: Records, today: Today, proposals: Proposal[] = []):
 		dealTable(current, all, "No deals yet. One starts with a prospect, a request or an order."),
 	];
 	const panels = [
+		...(current.length > 0 ? [{ label: "Board", blocks: [boardOf(current, all) as unknown as Block] }] : []),
 		// Where everything waits, or nothing does, one list says it.
 		...(waiting.length > 0 && waiting.length < current.length ? [{ label: `Waits for you: ${waiting.length}`, blocks: [dealTable(waiting, all, "")] }] : []),
 		{ label: `Open: ${current.length}`, blocks: open },
@@ -101,7 +102,7 @@ export function dealing(all: Records, today: Today, proposals: Proposal[] = []):
 		{ type: "actions", elements: [go("Add a prospect", { view: "prospects", id: "new" })] },
 		{
 			type: "context",
-			text: "Worked out from your prospects, requests and orders, so there is nothing to keep up to date here.",
+			text: "Press Move on a card to take it to its next stage, or drag it there with a mouse. Running and ended follow from the days, by themselves.",
 		},
 		// With nothing else to show, the deals need no tab over them.
 		...(panels.length > 1 ? [{ type: "tab", block_id: "deals", panels } as Block] : open),

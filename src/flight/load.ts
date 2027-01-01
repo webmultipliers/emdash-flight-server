@@ -8,6 +8,7 @@ import { ADS_OF, adsOf, HOLDS, holds, readMore } from "./ads.ts";
 import { everyLabel } from "./labels.ts";
 import { COUNTS, CREDITED, FOLLOWED, INVOICED, RECEIVED } from "./orders.ts";
 import { PACKAGES, toPackages } from "./reach.ts";
+import { stepOf } from "./deals.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
 import { TOTAL } from "./sums.ts";
@@ -215,7 +216,7 @@ const LISTS: Record<Listed, List> = {
 	// The ones to follow up first. The month of the pitch can be searched for by its name.
 	prospects: {
 		search: ["name", "website", "contact", "source", "pitch", "notes", "(SELECT name FROM packages WHERE id = x.package_id)", MONTH("starts")],
-		by: "next = '', next, id DESC",
+		by: "step = 'lost', next = '', next, id DESC",
 		sorts: {
 			open: NAME("name"),
 			pitch: NAME("pitch"),
@@ -225,7 +226,7 @@ const LISTS: Record<Listed, List> = {
 			source: NAME("source"),
 			site: NAME(SITE),
 		},
-		shows: { due: "next <> '' AND next <= ?2", planned: "next > ?2", none: "next = ''" },
+		shows: { due: "next <> '' AND next <= ?2", planned: "next > ?2", none: "next = '' AND step <> 'lost'", lost: "step = 'lost'" },
 	},
 	sponsors: {
 		search: ["name", "website", "contact", "categories", "labels", "facts"],
@@ -522,7 +523,7 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 		add("orders", `WHERE follows IN (SELECT id FROM orders WHERE ${CURRENT})`, since);
 		// What a sponsor wrote in their own request needs no yes from them (letters.ts).
 		add("requests", `WHERE status = 'new' OR answered >= ?2 OR order_id IN (SELECT id FROM orders WHERE ${CURRENT})`, since, Date.parse(since) / 1000);
-		add("prospects", `WHERE id IN (SELECT id FROM prospects ORDER BY next = '', next, id DESC LIMIT ${CHOICES})`);
+		add("prospects", `WHERE id IN (SELECT id FROM prospects ORDER BY step = 'lost', next = '', next, id DESC LIMIT ${CHOICES})`);
 		add("letters", "WHERE status IN ('draft', 'waiting', 'failed')");
 	}
 	if (want.owed) {
@@ -644,7 +645,9 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 
 	return {
 		...known,
-		prospects: [...found.prospects.values()].sort((a, b) => Number(a.next === "") - Number(b.next === "") || a.next.localeCompare(b.next) || byNewest(a, b)),
+		prospects: [...found.prospects.values()]
+			.map((one) => ({ ...one, step: stepOf(one) }))
+			.sort((a, b) => Number(a.next === "") - Number(b.next === "") || a.next.localeCompare(b.next) || byNewest(a, b)),
 		sponsors: [...found.sponsors.values()].sort(byName),
 		creatives: [...found.creatives.values()].sort(byNewest),
 		orders: [...found.orders.values()].sort(byNewest),

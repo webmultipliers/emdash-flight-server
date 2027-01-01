@@ -43,6 +43,7 @@ import {
 } from "./orders.ts";
 import { movedIn, PRICES_MOVED } from "./moved.ts";
 import { newKey } from "./links.ts";
+import { isStep, PITCHED, type Step as Pitched, stepOf } from "./deals.ts";
 import { noticeProblems, readNotice } from "./political.ts";
 import { AIMS, type Aims, CLOCKS, DATA, DEVICES, isPageKey, opens, parts, readHours, readPages, SOURCES, WEEKDAYS, writePages } from "./pages.ts";
 import { inNetwork, NETWORK_KINDS, networkOf, sayNames, soldOn, isBoth } from "./reach.ts";
@@ -232,6 +233,8 @@ export interface Prospect {
 	pitch: string;
 	package_id: number;
 	starts: string;
+	/** How far the operator got with them. */
+	step: Pitched;
 	/** The last day they were in touch, and the next to be, or empty. */
 	touched: string;
 	next: string;
@@ -1319,17 +1322,23 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const [starts, touched, next] = ["starts", "touched", "next"].map((one) => text(values, one));
 		if ([starts, touched, next].some((one) => one !== "" && !isDay(one))) throw new Problem("Write each day like 2027-03-01, or leave it empty.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
+		const said = text(values, "step");
+		if (said !== "" && !isStep(said)) throw new Problem(`Its stage is one of ${Object.keys(PITCHED).join(", ")}.`);
+		// Being in touch for the first time, or again, takes a new one along.
+		const step = said === "new" && touched !== (old?.touched ?? "") ? stepOf({ step: "", touched }) : stepOf({ step: said, touched });
 		return {
 			site_id: site,
 			name,
 			website,
 			contact,
+			step,
 			source: text(values, "source"),
 			pitch: text(values, "pitch"),
 			package_id: pack,
 			starts,
 			touched,
-			next,
+			// Nobody is followed up with who said no.
+			next: step === "lost" ? "" : next,
 			notes,
 		};
 	},
@@ -1692,6 +1701,7 @@ const LABELS: Record<string, string> = {
 	source: "source",
 	package_id: "package",
 	touched: "last touch",
+	step: "stage",
 	next: "next follow-up",
 	rate: "rate for the suggested price",
 	seasons: "seasons",

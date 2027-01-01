@@ -4,6 +4,7 @@
  * without a job sees nothing. What isn't named here takes an administrator.
  */
 
+import { allowed, isBoard } from "./board.ts";
 import type { ActionElement, Block, BlockInteraction } from "@emdash-cms/blocks/server";
 
 import { ADMINISTRATOR } from "./alerts.ts";
@@ -63,6 +64,7 @@ const TAKES: Record<string, Job> = {
 		notice: "sell",
 		touch: "sell",
 		enlist: "sell",
+		stage: "sell",
 		"agree-stop": "sell",
 		propose: "sell",
 		"proposal-new": "sell",
@@ -177,6 +179,7 @@ function read(action: string, value?: unknown): Asked {
 		case "archive":
 		case "bring-back":
 		case "delete":
+		case "stage":
 			return { verb, table: about.view, id: id(about.id) };
 		case "pause":
 		case "resume":
@@ -400,6 +403,7 @@ export function fitting(blocks: Block[], person: Person, closed: boolean): Block
 				case "table":
 					return [block];
 				default:
+					if (isBoard(block)) return [allowed(block, (one) => works(person) && fits(one)) as unknown as Block];
 					// The calendar is Flight's own kind of block, and only shows.
 					return (block as { type: string }).type === "calendar" ? [block] : [];
 			}

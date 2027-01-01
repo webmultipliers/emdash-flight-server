@@ -168,6 +168,7 @@ async function fill({ get, db, sqlite }) {
 	sqlite.prepare("UPDATE flights SET joined = 1 WHERE id = ?").run(joined);
 	await add("codes", { site_id: site, code: "BREAD", percent: "10" }).catch(() => {});
 	await add("prospects", { site_id: site, name: "Maybe" });
+	await add("prospects", { site_id: site, name: "No", step: "lost", touched: "2027-01-05" });
 	// A proposal that was accepted, and visits of the pages for sponsors.
 	const { propose } = await get("src/flight/proposals.ts");
 	const { addVisit } = await get("src/flight/visits.ts");

@@ -329,6 +329,119 @@
 	background: var(--color-kumo-brand);
 }
 
+/* The board of deals: a column for each stage, which scroll sideways where they don't fit. On a phone one shows at a time, and the row of stages over them leads to each. */
+.flight-board {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+.flight-jumps {
+	display: none;
+}
+.flight-stages {
+	display: flex;
+	gap: 0.75rem;
+	padding-block-end: 0.5rem;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+.flight-stage {
+	display: flex;
+	flex: 1 0 13.5rem;
+	flex-direction: column;
+	gap: 0.625rem;
+	min-width: 0;
+	min-height: 12rem;
+	padding: 0.625rem;
+	border: 1px solid var(--color-kumo-line);
+	border-radius: 0.5rem;
+	background: var(--color-kumo-tint);
+}
+.flight-stage h3 {
+	font-weight: 600;
+}
+.flight-stage header p {
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+.flight-stage ul {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+.flight-stage[data-takes="no"] {
+	opacity: 0.5;
+}
+:is(.flight-stage, .flight-out)[data-over] {
+	outline: 2px solid var(--color-kumo-brand);
+	outline-offset: -2px;
+}
+.flight-card {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.25rem;
+	padding: 0.625rem;
+	border: 1px solid var(--color-kumo-line);
+	border-radius: 0.375rem;
+	background: var(--color-kumo-base);
+	font-size: 0.875rem;
+	overflow-wrap: anywhere;
+}
+.flight-card[draggable="true"] {
+	cursor: grab;
+}
+.flight-card[data-held] {
+	opacity: 0.5;
+}
+.flight-name {
+	color: var(--text-color-kumo-link);
+	font-weight: 600;
+	text-align: start;
+	cursor: pointer;
+}
+.flight-name:hover {
+	text-decoration: underline;
+}
+.flight-card > :last-child:is(button) {
+	margin-block-start: 0.25rem;
+}
+.flight-facts {
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+}
+.flight-waits {
+	padding-inline-start: 0.5rem;
+	border-inline-start: 3px solid var(--color-kumo-warning);
+	font-size: 0.8125rem;
+}
+.flight-out {
+	position: sticky;
+	inset-block-end: 1rem;
+	z-index: 4;
+	padding: 1rem;
+	border: 2px dashed var(--color-kumo-danger);
+	border-radius: 0.5rem;
+	background: var(--color-kumo-base);
+	font-weight: 600;
+	text-align: center;
+}
+@media (max-width: 48rem) {
+	.flight-jumps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+	}
+	.flight-stages {
+		scroll-snap-type: x mandatory;
+	}
+	.flight-stage {
+		flex: 0 0 86%;
+		scroll-snap-align: start;
+	}
+}
+
 /* The calendar: each row says what is free, beside its days or over them. The days scroll sideways where they don't fit, and the words stay. */
 .flight-calendar {
 	display: flex;

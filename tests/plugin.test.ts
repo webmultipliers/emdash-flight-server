@@ -365,7 +365,7 @@ test("a record with a lot to it is in tabs, its form under Settings, and a butto
 	assert.ok(!(await tabs("sites", ids.site, "Nowhere")).default_tab);
 });
 
-test("the Deals screen opens on what waits, where not everything does", async () => {
+test("the Deals screen opens on the board, then on what waits, where not everything does", async () => {
 	const { db, press, sqlite } = await admin();
 	const labels = async () => {
 		const tab = (await press("go:deals", { view: "deals" })).blocks.find((one) => one.type === "tab") as unknown as { panels: { label: string }[] } | undefined;
@@ -376,7 +376,7 @@ test("the Deals screen opens on what waits, where not everything does", async ()
 	sqlite.exec(
 		`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends) VALUES (${order.sponsor_id}, 'Held', 'paid', 'draft', '2026-01-01', '2099-01-01')`,
 	);
-	assert.deepEqual((await labels()).slice(0, 2), ["Waits for you: 1", "Open: 2"]);
+	assert.deepEqual((await labels()).slice(0, 3), ["Board", "Waits for you: 1", "Open: 2"]);
 });
 
 test("a payment that is sent twice at once is recorded once, and what was typed stays", async () => {

@@ -34,8 +34,8 @@ Where your day starts: what is live, what needs attention, what ends within 14 d
 Everything between a first word and a paid booking.
 
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
-- **Prospects**: who you want to pitch, what, and when to follow up.
-- **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
+- **Prospects**: who you want to pitch, what, how far you got, and when to follow up.
+- **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, on [a board](selling.md#move-deals-along-on-a-board) where you move each one to its next stage. What waits also has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page or in one email together.
 - **Accounts**: one [sign-in](bookings.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
 - **Outbox**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.

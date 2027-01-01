@@ -1183,6 +1183,8 @@ export const MIGRATIONS: string[][] = [
 	[
 		"CREATE TABLE IF NOT EXISTS page_visits (site_id INTEGER NOT NULL, page TEXT NOT NULL, day TEXT NOT NULL, opened INTEGER NOT NULL DEFAULT 0, begun INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (site_id, page, day)) WITHOUT ROWID",
 	],
+	// 0.113.0: how far the operator got with a prospect, one of PITCHED (deals.ts). Empty is one from before: stepOf() works it out.
+	["ALTER TABLE prospects ADD COLUMN step TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

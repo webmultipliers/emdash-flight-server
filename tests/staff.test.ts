@@ -154,6 +154,8 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["agree", () => sam.submit(`agree:orders:${theirs.orders}`, { publisher: "x", sponsor: "y" })],
 		["touch", () => sam.submit(`touch:prospects:${theirs.prospects}`, { said: "x", next: day(9) })],
 		["enlist", () => sam.press("enlist", theirs.prospects)],
+		["stage", () => sam.press("stage", { view: "prospects", id: theirs.prospects, to: "lost", seen: 1e9 })],
+		["stage", () => sam.press("stage", { view: "orders", id: theirs.orders, to: "cancelled", seen: 1e9 })],
 		["agree-stop", () => sam.press("agree-stop", theirs.orders)],
 		["propose from something else", () => sam.submit("propose:sites:1", { sponsor: "x", starts: day(1), ends: day(9) })],
 		...["new", "off", "drop"].map((verb): [string, () => Promise<Answer>] => [

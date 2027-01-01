@@ -467,6 +467,7 @@ const VIEWS: Partial<Record<Listed, [key: string, label: string, rare?: true][]>
 		["due", "Follow up"],
 		["planned", "Planned"],
 		["none", "No follow-up"],
+		["lost", "Lost", true],
 	],
 	letters: [
 		["yours", "Waits for you"],

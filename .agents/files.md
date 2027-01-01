@@ -86,6 +86,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/labels.ts`        | Tags and the operator's own fields, on sponsors, orders and creatives. Pure                      |
 | `src/flight/many.ts`          | One change to several records: what each would be, or why it can't, and writing them all in a few statements |
 | `src/flight/screens/find.ts`  | What the search of the whole admin finds and offers, in words. `search()` in `load.ts` finds it. Pure |
+| `src/flight/screens/board.ts` | The deals as a board: what is on each card, and the ways on from there                           |
 | `src/flight/screens/mailing.ts` | The three steps that set up an email, whether its picture was loaded, and the test of who gets which picture there |
 | `src/flight/staff.ts`         | Who isn't an administrator: the jobs, what each sees and changes, and refusing the rest          |
 | `src/flight/notes.ts`         | Notes on a record for whoever works here: who can write, read, finish and delete one, and telling the colleague one is for |
@@ -107,6 +108,8 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/pay.ts`           | Payments through the publisher's own Stripe account: the key, a sponsor's way there and back, and what the trigger finds |
 | `src/flight/stripe.ts`        | What is asked of Stripe's API, and its answers in our words. Nothing else talks to Stripe        |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
+| `src/flight/board.ts`         | What a board of deals is made of: its columns, its cards, and where each can go. Pure           |
+| `src/flight/stage.ts`         | Moving a deal to another stage from the board: a prospect's step, or authorizing or cancelling a draft order |
 | `src/flight/channels.ts`      | Web and email: what each counts, what that is called, and adding it up without ever mixing the two. Pure |
 | `src/flight/hush.ts`          | Whether the picture in an email went quiet, against its own rhythm of the last half year. Pure |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
@@ -212,6 +215,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/admin/Find.tsx`          | The window that finds any record or page, and the admin's keys. `keys.ts` holds their rules, pure |
 | `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
 | `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |
+| `src/admin/Board.tsx`         | Draws the board of deals: dragging with a mouse, and the Move menu for a phone and a keyboard    |
 | `src/admin/Form.tsx`          | Every form, made of Kumo's fields. `form.ts` holds its rules, pure                              |
 | `src/admin/Places.tsx`        | The field that picks websites and placements, or the entire network. `places.ts` holds its rules, pure |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |

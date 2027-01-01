@@ -219,6 +219,7 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		pitch: "what to offer them",
 		package_id: "a package sold on that site, or 0",
 		starts: "the first day it could run, YYYY-MM-DD, or empty",
+		step: "how far you got with them: new, contacted, proposed or lost. Being in touch and writing them a proposal move it on by themselves; one that is lost has no follow-up",
 		touched: "the last day they were in touch, YYYY-MM-DD, or empty",
 		next: "the day to follow up, YYYY-MM-DD, or empty; one that is due is in the Monday email",
 		notes: "",

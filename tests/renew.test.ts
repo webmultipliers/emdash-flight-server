@@ -185,7 +185,7 @@ test("the sponsor is asked once, by email and on their page, and not after the t
 		const request = new Request(linkAddress("https://ads.example", "order", key));
 		return plain((await (await orderPage(request, db, "order", key, async () => false, on(day))).text()) as string);
 	};
-	assert.match(await page(18), /aren’t offered to anyone else until January 22, 2027\. Tell Shop/);
+	assert.match(await page(18), /aren’t offered to anyone else until January 22, 2027\./);
 	for (const day of [16, 23]) assert.doesNotMatch(await page(day), /anyone else until/);
 	await correspond(db, on(23));
 	assert.deepEqual(letters(), [], "one that nobody sent in time goes");
@@ -205,4 +205,56 @@ test("a package’s days go along to the order that is booked from it, and are i
 	await bookRequest(db, 1, null, "", ACTOR, NOW);
 	assert.equal((await everything(db)).orders[0].renew_days, 7);
 	await assert.rejects(add(db, "packages", { renew_days: 15 }, 1), /The days to renew first must be a whole number from 0 to 14/);
+});
+
+test("a sponsor books the same again on their page, once, as a draft, and only while nobody else has those days", async () => {
+	const { db, sqlite, order, orderValues, sponsor, creative, placement, flightValues } = await office();
+	const { order: key } = await linksOf(db, order);
+	const page = (day: number, body?: Record<string, string>) =>
+		orderPage(
+			new Request(`https://ads.example/order/${key}`, {
+				...(body && {
+					method: "POST",
+					headers: { Origin: "https://ads.example", "Content-Type": "application/x-www-form-urlencoded" },
+					body: new URLSearchParams(body).toString(),
+				}),
+			}),
+			db,
+			"order",
+			String(key),
+			async () => false,
+			on(day),
+		);
+	const seenOn = async (day: number) => /name="seen" value="([^"]*)"/.exec(await (await page(day)).text())?.[1].replaceAll("&#44;", ",");
+	assert.equal(await seenOn(10), undefined, "its end isn't near");
+	const seen = (await seenOn(18)) as string;
+	assert.match(seen, /^2027-02-01 2027-03-03 /);
+	assert.match(await (await page(18)).text(), /The same again: February 1, 2027 to March 3, 2027. Price: \$1,250.50/);
+	assert.equal((await page(18, { do: "again", seen: "2027-02-01 2027-03-03 $1.00" })).status, 409, "another price than they read");
+
+	// Once the time to renew first is over, someone else can have the days.
+	const other = await add(db, "sponsors", { name: "Contoso" });
+	const theirs = await add(db, "orders", { ...orderValues, sponsor_id: String(other), starts: "2027-02-10", ends: "2027-02-12" });
+	const ad = await add(db, "creatives", { sponsor_id: String(other), sponsored: "Contoso", desc: "Bread.", ctatext: "Buy", url: "https://contoso.example/" });
+	const booked = { ...flightValues, order_id: String(theirs), creative_id: String(ad), placement_id: String(placement), voice: 50, starts: "2027-02-10" };
+	const taking = await add(db, "flights", booked);
+	assert.equal(await seenOn(25), undefined);
+	assert.equal((await page(25, { do: "again", seen })).status, 409);
+	await add(db, "flights", { enabled: false }, taking);
+	assert.equal(await seenOn(25), seen);
+
+	const made = await page(25, { do: "again", seen });
+	const all = await everything(db);
+	const next = all.orders.find((one) => one.follows === order)!;
+	assert.deepEqual([made.status, made.headers.get("Location")], [303, `/order/${(await linksOf(db, next.id)).order}`]);
+	assert.deepEqual([next.status, next.starts, next.ends, next.amount, next.sponsor_id], ["draft", "2027-02-01", "2027-03-03", 125050, sponsor]);
+	assert.equal(all.flights.find((one) => one.order_id === next.id)?.creative_id, creative);
+	assert.equal((await page(25, { do: "again", seen })).headers.get("Location"), made.headers.get("Location"));
+	assert.equal(await seenOn(25), undefined);
+	const alerts = sqlite.prepare("SELECT subject FROM alerts").all() as { subject: string }[];
+	assert.deepEqual(
+		alerts.map((one) => one.subject),
+		[`A sponsor wants to go on (order #${order})`],
+	);
+	assert.equal((await everything(db)).orders.filter((one) => one.follows === order).length, 1);
 });

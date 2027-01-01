@@ -14,7 +14,7 @@ More in [Keep a list of who to pitch](selling.md#keep-a-list-of-who-to-pitch).
 
 ## 2. The proposal
 
-**Write them a proposal** makes a page of its own, at an address only the mill gets: the place, the share, the days and the price, with the day it holds until. It stays as it was sent, and names no other sponsor.
+**Write them a proposal** makes a page of its own, at an address only the mill gets: the place, the share, the days and the price, with the day it holds until. It stays as it was sent, and names no other sponsor. The mill can say yes on it.
 
 ![The proposal for Millbrook Flour: a quarter of the article, 25% of the views, two weeks, $350](tour/tour-proposal.png)
 

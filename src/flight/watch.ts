@@ -56,6 +56,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		refused: [],
 		proposed: [],
 		amending: [],
+		agreed: [],
 		missed: [],
 		letters: [],
 		mentions: mentions.results as Mention[],

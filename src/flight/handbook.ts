@@ -498,7 +498,7 @@ function selling({ all, server, person, now }: Now): string {
 			.join("")}
 		${all.sites.length > 1 ? '<p>A package can be on several of these websites, or on <strong>the entire network</strong>, for one price. A sponsor asks for it once, and it is one booking. <a href="/guide/docs/network#sell-a-package-for-several-websites">How it works</a></p>' : ""}
 		<p>For a place several sponsors want, a package can <strong>take offers</strong> until a day: they name their days, share and price, and you choose. Nobody learns about another offer. <a href="/guide/docs/selling#take-offers-for-a-place-several-sponsors-want">How it works</a></p>
-		<p>To offer something to one sponsor yourself, write a <strong>proposal</strong> from a package or a draft order: one page with a private link, to send or to print. It stays as you sent it. ${to("deals", "The proposals you made")}</p>
+		<p>To offer something to one sponsor yourself, write a <strong>proposal</strong> from a package or a draft order: one page with a private link, to send or to print. It stays as you sent it, and they can say yes on it. ${to("deals", "The proposals you made")}</p>
 		<p>A finance department can ask for an <strong>insertion order</strong>. Ask for one on an order’s screen, and the sponsor accepts it on their booking page by typing their name. The exact words are kept, and a changed order asks again. <a href="/guide/docs/selling#have-a-sponsor-accept-an-insertion-order">How it works</a></p>
 		<h2>What happens to a request</h2>
 		<ol><li>A sponsor picks a package and a day, writes an ad and sends it. ${waiting > 0 ? `<strong>${count(waiting, "request waits", "requests wait").replace(/^./, (first) => first.toUpperCase())} for you now.</strong>` : "None waits for you now."} ${to("requests", "Requests")}</li>
@@ -507,7 +507,7 @@ function selling({ all, server, person, now }: Now): string {
 			<li>They pay from their private page, once you <a href="/guide/docs/payments">connected your Stripe account</a>. Or you agree on payment yourself, and the order can have the link to where they pay. It can be <a href="/guide/docs/payments#paid-in-parts">paid in parts</a>, such as a deposit first. If they need an invoice, <a href="/guide/docs/accounting#invoices">write one on the order</a>.</li>
 			<li>You authorize the order, and it runs on its days. With <strong>Goes live once it is paid</strong>, that happens by itself.</li>
 			<li>While it runs, a sponsor can ask for more or less of the views, a break or another picture, where the package has <strong>Let sponsors ask for changes</strong>. What you allow there is made by itself, and never takes a part from another booking. ${all.amending.length > 0 ? `<strong>${count(all.amending.length, "change waits", "changes wait")} for you now.</strong> ` : ""}<a href="/guide/docs/bookings#changes-while-an-ad-runs">How it works</a></li>
-			<li>Near its last day you hear of it, to ask whether they go on. With <strong>days to renew first</strong>, the days after it are offered to nobody else until those are over.</li></ol>`;
+			<li>Near its last day you hear of it, to ask whether they go on. They can also press <strong>Book it again</strong> on their page, which makes a draft for you. With <strong>days to renew first</strong>, the days after it are offered to nobody else until those are over.</li></ol>`;
 }
 
 function counting({ all, did }: Now): string {

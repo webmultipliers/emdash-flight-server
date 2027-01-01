@@ -216,7 +216,7 @@ function changed(all: Records, order: Order, wish: Wish, today: string): Records
  * Whether a change takes nothing from anyone. A sponsor's own other bookings
  * count too: they were sold apart, so each keeps its part.
  */
-function fits(all: Records, id: number, today: string): boolean {
+export function fits(all: Records, id: number, today: string): boolean {
 	const order = all.orders.find((one) => one.id === id) as Order;
 	return running(order, all, today).every((flight) => {
 		// As if this flight were somebody else's, so that nothing of its own sponsor is passed over.

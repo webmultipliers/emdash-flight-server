@@ -513,6 +513,7 @@ export const asked = (one: SponsorRequest) => ({
 	amount: one.amount === null ? null : fromUnits(one.amount, one.currency),
 	currency: one.currency,
 	price_steps: one.agreed ? (JSON.parse(one.agreed) as Agreed).steps : undefined,
+	accepts_proposal: (one.agreed && (JSON.parse(one.agreed) as Agreed).proposal) || undefined,
 	code_id: one.code_id || undefined,
 	prepaid: one.prepaid === 1,
 	renew_days: one.renew_days,

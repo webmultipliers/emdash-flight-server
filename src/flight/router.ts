@@ -51,6 +51,7 @@ import script from "./client/flight.js?raw";
 import account from "./client/account.js?raw";
 import frame from "./client/frame.js?raw";
 import picker from "./client/pick.js?raw";
+import beginner from "./client/begun.js?raw";
 import cutter from "./client/cut.js?raw";
 import pricer from "./client/price.js?raw";
 import kinds from "./client/kinds.js?raw";
@@ -93,11 +94,12 @@ import { answer as answered } from "./poll.ts";
 import { proposalPage } from "./proposals.ts";
 import { report } from "./reports.ts";
 import { answering } from "./speaking.ts";
-import { orderPage, shownPage, sponsorPage, stopPage } from "./sponsor.ts";
+import { isOwn, orderPage, shownPage, sponsorPage, stopPage } from "./sponsor.ts";
 import { say } from "./shell.ts";
 import { dayIn } from "./time.ts";
 import { hex } from "./tokens.ts";
 import { VERSION } from "./updates.ts";
+import { addVisit, isVisit, opensOffer } from "./visits.ts";
 import { metered, noteRequest } from "./usage.ts";
 
 export interface FlightEnv {
@@ -145,8 +147,9 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	const site = /^\/([a-z][a-z0-9-]{0,39})\/flight\.js$/.exec(pathname);
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
 	const page = /^\/([a-z][a-z0-9-]{0,39})\/sponsor(?:\/([a-f0-9]{32}))?\/?$/.exec(pathname);
-	if (page)
-		return sponsorPage(
+	if (page && !page[2] && request.method === "POST" && new URL(request.url).searchParams.has("begun")) return onBegun(request, env, page[1]);
+	if (page) {
+		const answer = sponsorPage(
 			request,
 			env.FLIGHT_DB,
 			page[1],
@@ -160,7 +163,14 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 			async () => !(await env.SETUP_LIMIT.limit({ key: `code:${await sender(request, env)}` })).success,
 			cutter,
 			trier,
+			beginner,
 		);
+		if (page[2] || !opensOffer(request)) return answer;
+		return answer.then((opened) => {
+			if (opened.ok) waitUntil(addVisit(env.FLIGHT_DB, page[1], "offer", "opened", clock()).catch((error) => failed(error)));
+			return opened;
+		});
+	}
 	const named = /^\/([a-z][a-z0-9-]{0,39})\/sponsors\/?$/.exec(pathname)?.[1];
 	// The guide has a page at /guide/sponsors (handbook.ts), so no site has that key (store.ts).
 	if (named && named !== "guide") return namedPage(request, env.FLIGHT_DB, named, () => tooMany(request, env, "sponsor"), clock());
@@ -175,7 +185,12 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	const paper = /^\/invoice\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (paper) return invoicePage(request, env.FLIGHT_DB, paper, () => tooMany(request, env, "sponsor"));
 	const offer = /^\/proposal\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
-	if (offer) return proposalPage(request, env.FLIGHT_DB, offer, () => tooMany(request, env, "sponsor"), clock());
+	if (offer)
+		return proposalPage(request, env.FLIGHT_DB, offer, () => tooMany(request, env, "sponsor"), clock(), {
+			bucket: env.MEDIA,
+			sender: () => sender(request, env, 3),
+			cutter,
+		});
 	const signed = /^\/account(?:\/?|(\/(?:key|new\/[a-f0-9]{64}|orders\/\d{1,15}|results\/\d{1,15}))\/?)$/.exec(pathname);
 	if (signed) {
 		const about = { db: env.FLIGHT_DB, now: clock(), tooMany: () => tooMany(request, env, "account"), script: account, bucket: env.MEDIA };
@@ -210,6 +225,21 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	if (pathname === "/v1/draft.js") return Promise.resolve(new Response(drafter, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/why.js") return Promise.resolve(new Response(why, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	return null;
+}
+
+/** Who counts that a visitor opened a site's media kit, after the answer. */
+export const kitOpened =
+	(request: Request, db: D1Database) =>
+	(key: string): void => {
+		if (isVisit(request)) waitUntil(addVisit(metered(db, "pages"), key, "kit", "opened", clock()).catch((error) => failed(error)));
+	};
+
+/** Somebody began to fill in the form for sponsors. That is all it says, and a page that hears no answer goes on. */
+async function onBegun(request: Request, env: FlightEnv, key: string): Promise<Response> {
+	const none = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+	if (!isOwn(request) || bot(request) || (await tooMany(request, env, "sponsor"))) return none();
+	await addVisit(env.FLIGHT_DB, key, "offer", "begun", clock());
+	return none();
 }
 
 type Handler = (request: Request, env: FlightEnv, body: unknown) => Promise<Response>;

@@ -14,6 +14,7 @@
  * all count on the day the showing was decided.
  */
 
+import { forgetVisits } from "./visits.ts";
 import { forgetAsked } from "./asked.ts";
 import { forgetFailed } from "./failed.ts";
 import { forgetDrawn, minuteOf } from "./drawn.ts";
@@ -277,6 +278,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 				.run(),
 		"the waiting list": () => forgetWaiting(db, now),
 		proposals: () => forgetProposals(db, now),
+		"visits of the pages for sponsors": () => forgetVisits(db, now),
 		prospects: () => forgetProspects(db, now),
 		"emails about deleted requests": () =>
 			db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run(),

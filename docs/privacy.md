@@ -13,6 +13,8 @@ The script sets no cookie, and stores something on a reader's device only when t
   <img src="graphics/kept.png" alt="A table of the three requests of one ad. The script says which website it is, and nothing is kept. The question says the place, the room and which listed pages and topics fit, and adds one to the day’s total. The count sends a random code with served, seen or click, adds to the total and keeps the code for about two days. Never kept: a cookie, the page’s address, the reader’s IP address, a profile." width="720">
 </picture>
 
+Your page for sponsors and your media kit are counted the same way: how often each was opened on a day, and how often somebody began the form. Nothing says who, and nothing is stored on their device. The totals go after 400 days.
+
 ### Ads with another company's code
 
 An HTML ad is someone else's code. It runs in a frame that can't read your page or set cookies for your website or this server, and this server gives it nothing about the reader. But it can load files, tags and trackers from other companies, as on any ad server, and those then learn the reader's IP address and browser. The creative's screen names the ones its HTML mentions, though a script can add more. If you run such ads, say so in your privacy policy, and ask readers for consent where the law wants it: the server [can hold them back](consent.md) until they say yes. Every other kind of ad loads nothing from anyone but your server.
@@ -85,7 +87,7 @@ Most of it stays until you delete it, or press **Remove personal details** on th
 | Who to write to, which emails each person gets, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request or an offer | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
 | Email address on the waiting list, with the package and the days they wanted | The form | 90 days after you offered them the days, or after the first day they wanted, or until you remove them |
-| The name on a proposal, with your note and what you offered | You | A year after the day it held until, or until you delete it |
+| The name on a proposal, with your note, what you offered and when they said yes | You | A year after the day it held until, or until you delete it |
 | The name someone typed to accept an insertion order, when, and how you named their business in it | Their private page, and you | As long as the order. **Remove personal details** takes out both, and keeps what was agreed and when |
 | The name someone typed to agree to a public page of their results, and when. The page doesn't show it | Their private page | Until either of you takes the page down. **Remove personal details** does that too |
 | An ad they look at on your website while they still type it | Nothing is sent: it goes from one window of their browser to another | Nothing is kept. It is gone when they close the window |

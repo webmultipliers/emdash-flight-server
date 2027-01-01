@@ -30,7 +30,8 @@ import { finding } from "../screens/find.ts";
 import { picturesOf } from "../shelf.ts";
 import { showcaseAddress, showcaseOf, shownFor } from "../showcase.ts";
 import { homeOf, isAnEmail, onSites, sellerOf, type Site } from "../sites.ts";
-import { scriptTag, slotTag } from "../snippet.ts";
+import { VISITED_DAYS, type Visits, visitsOf } from "../visits.ts";
+import { offerFrame, scriptTag, slotTag } from "../snippet.ts";
 import { weakSpots } from "../spots.ts";
 import { isWide, sayWide } from "../reach.ts";
 import { type Creative, homeFor, type Order, Problem, type Records, readCode, requestsOf, type Table } from "../store.ts";
@@ -79,7 +80,15 @@ export async function soldAs(desk: Desk, which: number, starts: string, page: st
 
 /** A proposal as the operator sees it, with the link to send. */
 export const proposed = (one: Proposal, server: string, today: string) => ({
-	...{ id: one.id, sponsor: one.sponsor, price: one.price, holds_until: one.ends, made: at(one.at), state: stateOf(one, today) },
+	...{
+		id: one.id,
+		sponsor: one.sponsor,
+		price: one.price,
+		holds_until: one.ends,
+		made: at(one.at),
+		state: stateOf(one, today),
+		accepted: one.accepted ? at(one.accepted) : undefined,
+	},
 	package_id: one.package_id || undefined,
 	order_id: one.order_id || undefined,
 	private_link: one.key ? proposalAddress(server, one.key) : undefined,
@@ -159,10 +168,20 @@ export const addressesOf = (site: Site, server: string) => {
 		pages: {
 			for_sponsors: site.selling ? `${home}/sponsor` : "Off. The site’s field selling turns it on, once it has a package.",
 			for_readers: site.listing ? `${home}/sponsors` : "Off. The site’s field listing turns it on.",
+			for_sponsors_inside_a_page: site.selling && site.domains.length > 0 ? offerFrame(site, server) : undefined,
 			media_kit: site.selling ? `${homeOf(site, server)}/media-kit?site=${site.key}` : undefined,
 		},
 	};
 };
+
+/** What came of a site's pages for sponsors, for a program. */
+const sayVisits = ({ kit, offer, begun, sent }: Visits) => ({
+	days: VISITED_DAYS,
+	media_kit_opened: kit,
+	page_opened: offer,
+	forms_begun: begun,
+	requests: sent,
+});
 
 /** What the screen of one record says besides its fields. Whole is whether all of it is on the sites of whoever asks. */
 export async function besides({ db, server, now, actor }: Desk, table: Table, which: number, all: Records, whole: boolean) {
@@ -224,11 +243,14 @@ export async function besides({ db, server, now, actor }: Desk, table: Table, wh
 	}
 	if (table === "sites") {
 		const site = all.sites.find((one) => one.id === which) as Site;
-		return { to_paste: addressesOf(site, server) };
+		return { to_paste: addressesOf(site, server), ...(site.selling && { came_of_its_pages: sayVisits(await visitsOf(db, which, now)) }) };
 	}
 	if (table === "emails") {
 		const email = all.sites.find((one) => one.id === which) as Site;
-		return { placements: await setupOf(db, email, all, server, now) };
+		return {
+			placements: await setupOf(db, email, all, server, now),
+			...(email.selling && email.sold_with === 0 && { came_of_its_pages: sayVisits(await visitsOf(db, which, now)) }),
+		};
 	}
 	if (table === "packages") {
 		const one = all.packages.find((each) => each.id === which) as Records["packages"][number];

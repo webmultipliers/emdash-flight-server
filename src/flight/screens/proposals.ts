@@ -32,11 +32,18 @@ export function proposing(view: Source, id: number, some: Proposal[], all: Recor
 		heading("Proposals"),
 		{
 			type: "context",
-			text: "One page to send to a sponsor or to print, with the places, the days, the price and your terms. It stays as you sent it, whatever you change later. Whoever has its link can read the price.",
+			text: "One page to send to a sponsor or to print, with the places, the days, the price and your terms. It stays as you sent it, whatever you change later. Whoever has its link can read the price and say yes to it. You hear of a yes by email, and nothing runs until you book it.",
 		},
 		...some.flatMap((one): Block[] => {
 			const state = stateOf(one, day);
-			const until = state === "Open" ? `holds until ${brief(one.ends)}` : state === "Ended" ? `ended on ${brief(one.ends)}` : "its link is off";
+			const until =
+				state === "Accepted"
+					? `accepted on ${brief(new Date(one.accepted * 1000).toISOString().slice(0, 10))}`
+					: state === "Open"
+						? `holds until ${brief(one.ends)}`
+						: state === "Ended"
+							? `ended on ${brief(one.ends)}`
+							: "its link is off";
 			return [
 				{ type: "section", text: `For ${one.sponsor}: ${one.price}, ${until}. Made on ${brief(new Date(one.at * 1000).toISOString().slice(0, 10))}.` },
 				...(one.key

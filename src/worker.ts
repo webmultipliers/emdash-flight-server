@@ -5,7 +5,7 @@ import { due, sendAlerts } from "./flight/alerts.ts";
 import { watched, writeFailed } from "./flight/failed.ts";
 import { letterDue, sendLetters } from "./flight/letters.ts";
 import { atOwn, isPlaced } from "./flight/own.ts";
-import { handleFlight, type FlightEnv, isAd, tooMany } from "./flight/router.ts";
+import { handleFlight, type FlightEnv, isAd, kitOpened, tooMany } from "./flight/router.ts";
 import { takeReturned } from "./flight/returned.ts";
 import { trigger } from "./flight/trigger.ts";
 import { metered, noteRequest, writeUsed } from "./flight/usage.ts";
@@ -28,7 +28,13 @@ export default class extends EmDashWorker {
 
 	/** At a site's own address (own.ts), some pages are others. */
 	private async placed(request: Request, env: FlightEnv): Promise<Response> {
-		const its = await atOwn(request, metered(env.FLIGHT_DB, "pages"), () => tooMany(request, env, "sponsor"), Math.floor(Date.now() / 1000)).catch((error) => {
+		const its = await atOwn(
+			request,
+			metered(env.FLIGHT_DB, "pages"),
+			() => tooMany(request, env, "sponsor"),
+			Math.floor(Date.now() / 1000),
+			kitOpened(request, env.FLIGHT_DB),
+		).catch((error) => {
 			// It is then answered as at any address.
 			console.error("[flight] Whose address this is couldn't be read:", error);
 			return null;

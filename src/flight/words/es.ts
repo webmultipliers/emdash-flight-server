@@ -378,8 +378,6 @@ export default {
 	"Where your booking stands, for you alone:\n{0}": "En qué punto está tu reserva, solo para ti:\n{0}",
 	"Keep your place on {0}?": "¿Conservas tu sitio en {0}?",
 	"Your ad on {0} runs until {1}.": "Tu anuncio en {0} dura hasta el {1}.",
-	"If you want to go on, you come first: the days after it aren’t offered to anyone else until {0}. Reply to this email to keep them.":
-		"Si quieres seguir, tienes prioridad: los días siguientes no se ofrecen a nadie más hasta el {0}. Contesta a este correo para quedártelos.",
 	"How it is doing so far:\n{0}": "Cómo va hasta ahora:\n{0}",
 	"Served: {0}\n{1}\n{2}": "Servido: {0}\n{1}\n{2}",
 	Clicks: "Clics",
@@ -850,8 +848,6 @@ export default {
 	" on {0}": " en {0}",
 	"Stop the emails": "Dejar de recibirlos",
 	"You get no more results by email. Your ad goes on as it is.": "Ya no recibirás más resultados por correo. Tu anuncio sigue como está.",
-	" You can keep your place: the days after {0} aren’t offered to anyone else until {1}. Tell {2} if you want to go on.":
-		" Puedes conservar tu sitio: los días después del {0} no se ofrecen a nadie más hasta el {1}. Díselo a {2} si quieres seguir.",
 	Cancelled: "Cancelada",
 	"This booking was cancelled.": "Esta reserva se canceló.",
 	"Hold ended": "Terminó la reserva provisional",
@@ -1296,4 +1292,33 @@ export default {
 	Emails: "Correos",
 	"<strong>Your ad runs.</strong> It loads each time a reader opens an email it is in.":
 		"<strong>Tu anuncio se publica.</strong> Se carga cada vez que un lector abre un correo en el que está.",
+	"If you want to go on, you come first: the days after it aren’t offered to anyone else until {0}.":
+		"Si quieres seguir, tienes prioridad: los días siguientes no se ofrecen a nadie más hasta el {0}.",
+	"Book the same again on your private page:\n{0}": "Reserva lo mismo otra vez en tu página privada:\n{0}",
+	"Reply to this email to keep them.": "Contesta a este correo para quedártelos.",
+	"Its days were taken, or it was changed or answered since. Go back and reload the page.":
+		"Sus días se ocuparon, o se cambió o respondió desde entonces. Vuelve atrás y recarga la página.",
+	'To ask something, write to <a href="mailto:{0}">{1}</a>.': 'Para preguntar algo, escribe a <a href="mailto:{0}">{1}</a>.',
+	"To ask something, answer {0} the way this reached you.": "Para preguntar algo, contesta a {0} por donde te llegó esto.",
+	"<strong>Accepted on {0}.</strong> {1} has the answer.": "<strong>Aceptada el {0}.</strong> {1} tiene la respuesta.",
+	"Say yes": "Decir que sí",
+	"Accept the terms first.": "Acepta primero las condiciones.",
+	"I accept the terms below for my business.": "Acepto las condiciones de abajo en nombre de mi empresa.",
+	"<strong>This can’t be accepted as it is any more.</strong> Its days were taken, or it was changed since.":
+		"<strong>Ya no se puede aceptar tal como está.</strong> Sus días se ocuparon o se cambió desde entonces.",
+	"Say yes to {0}": "Decir que sí a {0}",
+	"{0}, {1}. Fill this in, and {2} books it.": "{0}, {1}. Rellena esto y {2} hará la reserva.",
+	"Read the proposal again": "Leer la propuesta otra vez",
+	"You pay nothing now. The next page is where you follow what happens.": "Ahora no pagas nada. En la página siguiente puedes seguir lo que ocurre.",
+	"Say yes and send": "Decir que sí y enviar",
+	" You can keep your place: the days after {0} aren’t offered to anyone else until {1}.":
+		" Puedes conservar tu sitio: los días después del {0} no se ofrecen a nadie más hasta el {1}.",
+	"Go on?": "¿Seguir?",
+	"The same again: {0}. Price: {1}.": "Lo mismo otra vez: {0}. Precio: {1}.",
+	"{0} confirms it before anything runs.": "{0} lo confirma antes de que salga nada.",
+	"Book it again": "Reservar otra vez",
+	"This can’t be booked again here": "Esto no se puede volver a reservar aquí",
+	"Its days were taken, or something changed since. Go back and reload the page to see it as it is now.":
+		"Sus días se ocuparon o algo cambió desde entonces. Vuelve atrás y recarga la página para verla como está ahora.",
+	"Proposal for {0}": "Propuesta para {0}",
 } satisfies Words;

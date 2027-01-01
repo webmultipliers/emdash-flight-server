@@ -9,6 +9,7 @@
  * that was saved starts again from the record.
  */
 
+import type { Visits } from "./visits.ts";
 import type { Joining } from "./network.ts";
 import type { Size } from "./backup.ts";
 import type { Asking } from "./screens/amending.ts";
@@ -128,6 +129,8 @@ export interface Details {
 	mailed?: Mailed | null;
 	/** On the screen of an email or of a placement in one: whether its picture was loaded. */
 	arrived?: Arrived[];
+	/** On the screen of a website or an email: what came of its pages for sponsors lately. */
+	visits?: Visits;
 	/** On the screen that tries a change. Null when there is no placement to try one in. */
 	trial?: Trial | null;
 	/** On the Requests and Emails screens, and on an administrator’s Overview: whether emails can be sent, and why the latest to the administrators wasn't. */

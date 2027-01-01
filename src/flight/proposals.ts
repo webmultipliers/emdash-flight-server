@@ -3,23 +3,27 @@
  * link of its own, to send or to print. It is made from a package or from a
  * draft order, and written down once in the words that are read: a price or a
  * package that changes later changes nothing in it. It books and holds nothing.
+ * Its sponsor can say yes on it once: to a package, as a request for exactly
+ * what was offered, and to a draft order, which then waits for the operator.
  */
 
 import { failed } from "./failed.ts";
-import { orderLines, orderPrice, part, renewing, soldIn, UNPRICED } from "./agreements.ts";
-import { newKey } from "./links.ts";
-import { load } from "./load.ts";
+import { acceptable, dealOf, orderLines, orderPrice, part, renewing, soldIn, UNPRICED } from "./agreements.ts";
+import { alerting } from "./alerts.ts";
+import { linkAddress, linksOf, newKey } from "./links.ts";
+import { load, loadOrder } from "./load.ts";
+import { mainOf } from "./address.ts";
 import { lapsed, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { pagesFor, sayShare } from "./past.ts";
 import { isRising, quote, sayQuote } from "./pricing.ts";
 import { isWide, sayNames, sayWhere, sitesOn } from "./reach.ts";
-import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost, emailKindsOf } from "./requests.ts";
+import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost, emailKindsOf, packageProblems, REQUEST_KEY, termsMark } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import { speak, speaking } from "./speaking.ts";
-import { shopOf, sitesFrom } from "./sponsor.ts";
+import { ownForm, ownUpload, type Shop, shopOf, sitesFrom, takeUp } from "./sponsor.ts";
 import { esc, page, paragraphs, say } from "./shell.ts";
 import { type Actor, lately, type Order, type Package, Problem, type Records, sayLately, sayOn, siteOf, type Values } from "./store.ts";
 import { addDays, dayIn, isDay, span, written } from "./time.ts";
@@ -28,6 +32,8 @@ import { t, told } from "./words.ts";
 /** How long one holds unless the operator says otherwise, and how long it is kept after that, in days. */
 export const HOLDS_FOR = 14;
 const KEPT_FOR = 365;
+/** How long a second press of the same yes still leads to the booking, in seconds. */
+const TWICE = 60;
 /** The longest name and note, in characters. */
 export const LONGEST = { sponsor: 100, note: 2000 };
 /** The most a record's own screen lists, and the most the Deals screen does. */
@@ -71,20 +77,29 @@ export interface Proposal {
 	/** The last day it holds. */
 	ends: string;
 	at: number;
+	/** When its sponsor said yes on its page, in seconds, or 0. */
+	accepted: number;
 }
-type Row = Proposal & { words: string };
+type Row = Proposal & { words: string; offer: string };
+
+/**
+ * What a yes gets, as it was when it was sent. A package has its price for
+ * those days, its pages and no rules left that could change either. An order
+ * has what was sold in it (dealOf()), so that a yes to another deal is none.
+ */
+type Offered = { pack: Package; starts: string } | { deal: string };
 
 export const proposalAddress = (server: string, key: string): string => `${server}/proposal/${key}`;
 
 /** Whether one can still be taken up. */
-export const stateOf = (one: Pick<Proposal, "key" | "ends">, today: string): "Open" | "Ended" | "Link off" =>
-	one.key === null ? "Link off" : one.ends < today ? "Ended" : "Open";
+export const stateOf = (one: Pick<Proposal, "key" | "ends" | "accepted">, today: string): "Accepted" | "Open" | "Ended" | "Link off" =>
+	one.accepted > 0 ? "Accepted" : one.key === null ? "Link off" : one.ends < today ? "Ended" : "Open";
 
 /** Whether an order can be offered: a draft that isn't the site's own, with something in it. */
 export const isOffered = (order: Order, all: Pick<Records, "flights" | "mentions">): boolean =>
 	order.status === "draft" && order.kind !== "house" && Object.values(soldIn(order, all)).some((some) => some.length > 0);
 
-type Offer = Pick<Words, "lines" | "price" | "steps" | "past" | "holds"> & { site: Site; named: string; warns: string };
+type Offer = Pick<Words, "lines" | "price" | "steps" | "past" | "holds"> & { site: Site; named: string; warns: string; offer: Offered | null };
 
 /** What a package comes to from some first day on. */
 async function fromPackage(db: D1Database, one: Package, site: Site, given: Record<string, string>, past: boolean, now: number): Promise<Offer> {
@@ -109,7 +124,14 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 	const kinds = mail ? t`${sayKinds(formats, sizes)} on the website, and ${sayKinds(mail.formats, mail.sizes)} in emails` : sayKinds(formats, sizes);
 	const sites = sitesFrom(site, spots);
 	const free = open(one, pages).some((each) => each.starts <= starts && starts <= each.ends);
+	const shares = own === null ? priced?.shares : undefined;
+	const pack: Package = {
+		...{ ...one, pages: pages.join(), choose: 0, offers_until: "", enabled: 1, amount: total },
+		...{ seasons: "", rises: "", early_days: 0, early_percent: 0, bundle: 0 },
+		...{ post_price: one.post && shares ? shares.post : null, email_price: shares?.mail ?? null },
+	};
 	return {
+		offer: total === null ? null : { pack, starts },
 		site,
 		named: isWide(one, spots) ? sayNames(sitesOn(ids.map(Number), spots, sites).map((each) => each.name)) : site.name,
 		lines: [
@@ -161,6 +183,7 @@ async function fromOrder(db: D1Database, order: Order, all: Records, past: boole
 	const { flights } = soldIn(order, all);
 	const did = past && flights.length > 0 ? await lately(db, today) : new Map();
 	return {
+		offer: { deal: dealOf(order, all) },
 		site,
 		named: sayOn(order, all),
 		lines: orderLines(order, all),
@@ -205,15 +228,15 @@ export async function propose(db: D1Database, view: Source, id: number, values: 
 		if (!one || !site) throw new Problem("That package is gone.");
 		return fromPackage(db, one, site, { starts: text("starts"), page: text("page"), price: text("price") }, past, now);
 	};
-	const { site, named, warns, lines, ...rest } = await speaking(its, offer);
+	const { site, named, warns, lines, offer: takes, ...rest } = await speaking(its, offer);
 	const today = dayIn(now, site.time_zone);
 	const ends = text("ends");
 	if (!isDay(ends) || ends < today || ends > addDays(today, AHEAD)) throw new Problem("Choose until when it holds, from today to a year from now.");
 	const words: Words = { site: named, note, lines: lines.filter(([, said]) => said !== ""), ...rest, reply_to: site.reply_to, terms: site.terms };
 	await db.batch([
 		db
-			.prepare(`INSERT INTO proposals (site_id, ${COLUMN[view]}, key, sponsor, price, ends, words, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-			.bind(site.id, id, newKey(), sponsor, words.price, ends, JSON.stringify(words), now),
+			.prepare(`INSERT INTO proposals (site_id, ${COLUMN[view]}, key, sponsor, price, ends, words, offer, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+			.bind(site.id, id, newKey(), sponsor, words.price, ends, JSON.stringify(words), takes ? JSON.stringify(takes) : "", now),
 		// Who it is for stays out of the log, because it can be a person.
 		noted(db, view, id, "Proposal made", actor, now),
 	]);
@@ -236,7 +259,7 @@ export async function setProposal(db: D1Database, view: Source, id: number, prop
 	if (done.meta.changes === 0) throw new Problem("That proposal is gone.");
 }
 
-const FIELDS = "id, site_id, package_id, order_id, key, sponsor, price, ends, at";
+const FIELDS = "id, site_id, package_id, order_id, key, sponsor, price, ends, at, accepted";
 
 /** The newest proposals made from one record. */
 export async function proposalsFrom(db: D1Database, view: Source, id: number): Promise<Proposal[]> {
@@ -268,10 +291,65 @@ const STYLE = `
 .offered .price { font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
 `;
 
-/** The page of one, exactly as it was sent. What it was made from is never read. */
-export async function proposalPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
+/** What a yes needs from the server, which the router gives: where pictures go, who sends it, and what cuts a picture into every size. */
+export interface Taker {
+	bucket: R2Bucket;
+	sender: () => Promise<string>;
+	cutter: string;
+}
+
+/** What can come of a yes now: a package's form, an order as it was offered, or nothing, because it was sold or changed since. */
+type Takes = { shop: Shop; starts: string } | { order: Order } | null;
+
+async function takesNow(db: D1Database, { offer, order_id }: Row, terms: string, site: Site, now: number): Promise<Takes> {
+	const its = JSON.parse(offer) as Offered;
+	const today = dayIn(now, site.time_zone);
+	if ("deal" in its) {
+		const all = await loadOrder(db, order_id);
+		const [order] = all.orders;
+		return order?.status === "draft" && acceptable(order, all, today) && dealOf(order, all) === its.deal ? { order } : null;
+	}
+	const { pack, starts } = its;
+	const shop = await shopOf(db, site.key, now, pack);
+	if (!shop) return null;
+	const found = { ...shop, site: { ...shop.site, terms, tries: false }, sold: [pack], codes: [] };
+	const placed = parts(pack.placements).every((id) => shop.spots.some((spot) => String(spot.id) === id));
+	const free = shop.open(pack, parts(pack.pages)).some((each) => each.starts <= starts && starts <= each.ends);
+	return placed && free && packageProblems(pack, shop.spots, today).length === 0 ? { shop: found, starts } : null;
+}
+
+/** Keep the yes to a draft order. The operator still authorizes it. False when it was given or taken away meanwhile. */
+async function sayYes(db: D1Database, { id, order_id }: Row, where: string, server: string, now: number): Promise<boolean> {
+	const [kept] = await db.batch([
+		db
+			.prepare(
+				"UPDATE proposals SET accepted = ?1 WHERE id = ?2 AND accepted = 0 AND key IS NOT NULL AND EXISTS (SELECT 1 FROM orders WHERE id = proposals.order_id AND status = 'draft')",
+			)
+			.bind(now, id),
+		alerting(
+			db,
+			{
+				subject: `A sponsor said yes to your proposal for ${where}`,
+				text: `It is for order #${order_id}. Nothing runs until you authorize it: ${server}/_emdash/admin/plugins/flight/orders?id=${order_id}`,
+			},
+			now,
+		),
+		noted(db, "orders", order_id, "Proposal accepted", { name: "The sponsor", via: "link" }, now),
+	]);
+	return kept.meta.changes > 0;
+}
+
+/** The page of one, exactly as it was sent. Besides that it says only whether it can still be taken up. */
+export async function proposalPage(
+	request: Request,
+	db: D1Database,
+	key: string,
+	tooMany: () => Promise<boolean>,
+	now: number,
+	taker?: Taker,
+): Promise<Response> {
 	try {
-		if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET" } });
+		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		await ready(db);
 		const one = await db.prepare("SELECT * FROM proposals WHERE key = ?").bind(key).first<Row>();
@@ -281,17 +359,79 @@ export async function proposalPage(request: Request, db: D1Database, key: string
 		await speak(site);
 		const it = JSON.parse(one.words) as Words;
 		const over = one.ends < dayIn(now, site.time_zone);
-		const answer = it.reply_to
-			? `${t`To say yes or to ask something, write to <a href="mailto:${esc(encodeURI(it.reply_to))}">${esc(it.reply_to)}</a>.`}`
+		const path = `/proposal/${key}`;
+		const takes = over || one.accepted > 0 || one.offer === "" ? null : await takesNow(db, one, it.terms, site, now);
+		const url = new URL(request.url);
+		const posted = request.method === "POST";
+		// Pressed twice, the second one finds the first one's yes.
+		const home = (to = path) => new Response(null, { status: 303, headers: { Location: to, "Cache-Control": "no-store" } });
+		if (posted && one.accepted > 0) {
+			const upload = one.order_id > 0 ? null : await ownUpload(request);
+			const form = upload && upload !== "large" ? (upload.sent.get("form") ?? "") : "";
+			const kept = REQUEST_KEY.test(form)
+				? await db.prepare("SELECT key FROM sponsor_requests WHERE form = ? AND site_id = ?").bind(form, site.id).first<{ key: string }>()
+				: null;
+			// An order's yes has no form of its own to know it by, so a moment is what tells the same press from a later one.
+			const its = one.order_id > 0 && now - one.accepted < TWICE ? (await linksOf(db, one.order_id)).order : null;
+			return home(kept ? `/${site.key}/sponsor/${kept.key}` : its ? linkAddress("", "order", its) : path);
+		}
+		if (takes && "shop" in takes && taker && (posted || url.searchParams.has("yes")))
+			return await takeUp(
+				request,
+				db,
+				takes.shop,
+				{ id: one.id, path, sponsor: one.sponsor, starts: takes.starts },
+				now,
+				taker.bucket,
+				taker.sender,
+				taker.cutter,
+			);
+		let unread = false;
+		if (posted) {
+			const sent = await ownForm(request);
+			if (!sent) return say(400, t`That couldn’t be sent`, t`Go back, reload the page and try again.`);
+			if (!takes || !("order" in takes))
+				return say(409, t`This can’t be accepted now`, t`Its days were taken, or it was changed or answered since. Go back and reload the page.`);
+			unread = it.terms !== "" && sent.get("agree") !== (await termsMark(it.terms));
+			if (!unread) {
+				const kept = await sayYes(db, one, it.site, await mainOf(db, url.origin), now);
+				const { order } = await linksOf(db, one.order_id);
+				return home(kept && order ? linkAddress("", "order", order) : path);
+			}
+		}
+		const ask = it.reply_to
+			? t`To ask something, write to <a href="mailto:${esc(encodeURI(it.reply_to))}">${esc(it.reply_to)}</a>.`
+			: t`To ask something, answer ${esc(it.site)} the way this reached you.`;
+		const plain = it.reply_to
+			? t`To say yes or to ask something, write to <a href="mailto:${esc(encodeURI(it.reply_to))}">${esc(it.reply_to)}</a>.`
 			: t`To say yes or to ask something, answer ${esc(it.site)} the way this reached you.`;
+		const holds = it.holds ? esc(it.holds) : t`Nothing is booked yet, and the days aren’t held for you.`;
+		const answer =
+			one.accepted > 0
+				? `<p class="box">${t`<strong>Accepted on ${esc(written(dayIn(one.accepted, site.time_zone)))}.</strong> ${esc(it.site)} has the answer.`} ${ask}</p>`
+				: over
+					? ""
+					: takes
+						? `<p>${holds} ${ask}</p>${
+								"shop" in takes
+									? `<p class="shown"><a class="button" href="${path}?yes">${t`Say yes`}</a></p>`
+									: `<form class="shown" method="post" action="${path}">${
+											it.terms
+												? `${unread ? `<p class="problem" id="agree-problem" role="alert">${t`Accept the terms first.`}</p>` : ""}<div class="field"><label class="agree"><input type="checkbox" name="agree" value="${await termsMark(it.terms)}" required${unread ? ' aria-invalid="true" aria-describedby="agree-problem"' : ""}> <span>${t`I accept the terms below for my business.`}</span></label></div>`
+												: ""
+										}<button>${t`Say yes`}</button></form>`
+							}`
+						: one.offer === ""
+							? `<p>${holds} ${plain}</p>`
+							: `<p class="box">${t`<strong>This can’t be accepted as it is any more.</strong> Its days were taken, or it was changed since.`} ${ask}</p>`;
 		return page(
-			200,
+			unread ? 422 : 200,
 			t`${it.site} for ${one.sponsor}`,
 			`<header><p class="hint">${t`Proposal for ${esc(one.sponsor)}, ${esc(written(dayIn(one.at, site.time_zone)))}`}</p><h1>${t`Sponsor ${esc(it.site)}`}</h1>${paragraphs(it.note)}</header>
-			${over ? `<p class="box">${t`<strong>This proposal ended on ${esc(written(one.ends))}.</strong> It is shown as it was sent. Ask ${esc(it.site)} for a new one.`}</p>` : ""}
+			${over && one.accepted === 0 ? `<p class="box">${t`<strong>This proposal ended on ${esc(written(one.ends))}.</strong> It is shown as it was sent. Ask ${esc(it.site)} for a new one.`}</p>` : ""}
 			<dl>${it.lines.map(([name, said]) => `<dt>${esc(name)}</dt><dd>${esc(said).replaceAll("\n", "<br>")}</dd>`).join("")}</dl>
-			<div class="offered"><p class="price">${esc(it.price)}</p>${it.steps.length > 0 ? `<p class="hint">${it.steps.map(esc).join(`<br>`)}</p>` : ""}${over ? "" : `<p>${t`It holds until ${esc(written(one.ends))}.`}</p>`}</div>
-			${over ? "" : `<p>${it.holds ? esc(it.holds) : t`Nothing is booked yet, and the days aren’t held for you.`} ${answer}</p>`}
+			<div class="offered"><p class="price">${esc(it.price)}</p>${it.steps.length > 0 ? `<p class="hint">${it.steps.map(esc).join(`<br>`)}</p>` : ""}${over || one.accepted > 0 ? "" : `<p>${t`It holds until ${esc(written(one.ends))}.`}</p>`}</div>
+			${answer}
 			${it.past ? `<h2>${t`What these places did`}</h2><p>${esc(it.past)}</p>` : ""}
 			${it.terms ? `<h2>${t`Terms`}</h2>${paragraphs(it.terms)}` : ""}
 			<p class="hint shown">${t`To keep this on paper, print the page, or save it as a PDF from your browser’s print screen.`}</p>`,

@@ -394,6 +394,7 @@ export function requests(
 				["What it should be about", one.brief],
 				["Share of the views", one.offers_until && one.placements !== "" && one.voice > 0 ? `${one.voice}%` : ""],
 				[one.offers_until ? "Price they offer" : "Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
+				["From your proposal", one.agreed && (JSON.parse(one.agreed) as Agreed).proposal ? "Accepted as you sent it" : ""],
 				["How it came about", ((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || []).join("; ")],
 				["Kind of ad", isPost(one) ? "" : FORMATS[one.format]],
 				["Headline", one.title],

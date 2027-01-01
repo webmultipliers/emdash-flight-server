@@ -8,17 +8,29 @@ For a sponsor you agreed with some other way, [book the ad yourself](admin.md#bo
 
 1. Under **Inventory**, **Packages**, add what you offer: which places for an ad, for how many days, at what price. The admin calls such a place a placement. With more than one website, a package can have places [on several, or on all of them](network.md#sell-a-package-for-several-websites). It can be [in your emails too](email-ads.md#sell-both-in-one-package).
 2. Under **Inventory**, **Web**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
-3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen.
+3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen. Or show it [inside a page of yours](#put-it-in-a-page-of-your-website).
 
 On the same screen you can choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
 When somebody shares a link to one of your public pages, in a chat or on a social network, it shows the page's title, the first words of what the page says, and a picture. Choose that picture under **Picture that shows where a link to its public pages is shared**: a PNG or JPEG of 1200 by 630 pixels. Without one, your logo is shown. Private pages of sponsors show no picture.
+
+### Put it in a page of your website
+
+The page for sponsors can sit inside a page you already have, such as “Advertise with us”. On the website’s screen, under **For sponsors**, copy the code under **Or put it in a page of your website**, and paste it where you want the page to be. WordPress takes it in a Custom HTML block.
+
+It works on the domains the site has in Flight, and on no other website. Once a sponsor sends the form, their private page opens in the whole window.
 
 ### The media kit
 
 A media kit is what a sponsor reads before they ask. Yours opens together with the page, at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone, or in an email. What a sponsor writes there goes along to the form. What your placements did lately is in it only for packages where you turned that on.
 
 With several sites, `/?site=<site>` is the address of each, or give each [an address of its own](own-domain.md#several-websites). While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
+
+### See what comes of them
+
+The website’s screen, under **For sponsors**, says for the last 30 days how often your media kit and your page for sponsors were opened, how often somebody began the form, and how many requests came. If many open the page and few begin, look at the price or at what the package promises. If many begin and few send, the form asks for something they don’t have yet.
+
+These are totals. Someone who comes twice counts twice, and so do you when you open the page. Bots that say what they are don’t count.
 
 ### Speak your sponsors’ language
 
@@ -210,7 +222,13 @@ You can search the list for a name, for words in your notes, or for a month, suc
 
 The page says the places, the share, the days, the price and your terms, and names no other sponsor. **It stays as you sent it**: a price you change later changes only new proposals. After its last day it says that it is over, and still shows what was offered.
 
-A proposal books nothing. One from a package holds no days, and the screen tells you if they are taken already. One from an order says until when the order holds its days. The page also says where to answer: the site's **Address their replies go to**. Without one, the page asks them to answer the way it reached them.
+**They can say yes on the page.**
+
+- **From a package**, they add their ad there. What they accept comes to you under **Sales**, **Requests**, at the price and on the days you offered, and you book it like any other request.
+- **From a draft order**, they accept your terms and go on to their private page. You hear of it by email, and authorize the order.
+- **Where the price is to be agreed**, or the days were taken since, the page says where to write to you instead: the site's **Address their replies go to**.
+
+A proposal alone books nothing. One from a package holds no days, and the screen tells you if they are taken already. One from an order says until when the order holds its days.
 
 Whoever has the link can read the price. **Replace its link** or **Turn its link off** stops the one you sent. **Sales**, **Deals** lists the proposals you made, without their links. People who can only read don't see the links at all. One is deleted a year after it ended.
 

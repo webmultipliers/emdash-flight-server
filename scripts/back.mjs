@@ -95,12 +95,13 @@ async function fill({ get, db, sqlite }) {
 		share_image: "01ARZ3NDEKTSV4RRFFQ69G5FAV.png",
 	});
 	const other = await add("sites", { name: "Tienda", key: "tienda", domains: "tienda.example", time_zone: "Europe/Madrid", language: "es" });
+	const letter = await add("emails", { name: "Letter", key: "letter", sold_with: String(site), time_zone: "America/New_York" });
 	const spot = (name, more = {}, at = site) => add("placements", { site_id: at, name, key: name.toLowerCase(), formats, sizes: "300x250", ...more });
 	const [top, side, last, mail] = [
 		await spot("Top"),
 		await spot("Side", { fill_1: "house" }),
 		await spot("Last", { fill_1: "affiliate", fill_2: "house", fill_3: "thanks" }),
-		await spot("Mail", { position: "email", formats: "image", sizes: "600x200" }),
+		await spot("Mail", { position: "email", formats: "image", sizes: "600x200" }, letter),
 	];
 	const far = await spot("Arriba", {}, other);
 	const days = { starts: "2026-12-01", ends: "2027-02-28" };
@@ -148,7 +149,16 @@ async function fill({ get, db, sqlite }) {
 	await recordPayment(db, gone.id, { amount: "100", day: "2026-12-05" }, actor, NOW - 35 * DAY);
 	await save(db, "orders", gone.id, { status: "cancelled" }, actor, NOW - 20 * DAY);
 	await add("mentions", { order_id: half.id, kind: "post", site_id: site, name: "A post", day: "2026-12-20", link: "https://half.example/post" });
-	await add("packages", { site_id: site, name: "A week", placements: String(top), days: "7", voice: "25", amount: "150", currency: "USD", enabled: true });
+	const week = await add("packages", {
+		site_id: site,
+		name: "A week",
+		placements: String(top),
+		days: "7",
+		voice: "25",
+		amount: "150",
+		currency: "USD",
+		enabled: true,
+	});
 	// Sold on both websites, and on the entire network.
 	const priced = { days: "7", voice: "10", amount: "150", currency: "USD", enabled: true };
 	await add("packages", { name: "Both", placements: [String(side), String(far)], ...priced });
@@ -158,6 +168,12 @@ async function fill({ get, db, sqlite }) {
 	sqlite.prepare("UPDATE flights SET joined = 1 WHERE id = ?").run(joined);
 	await add("codes", { site_id: site, code: "BREAD", percent: "10" }).catch(() => {});
 	await add("prospects", { site_id: site, name: "Maybe" });
+	// A proposal that was accepted, and visits of the pages for sponsors.
+	const { propose } = await get("src/flight/proposals.ts");
+	const { addVisit } = await get("src/flight/visits.ts");
+	await propose(db, "packages", week, { sponsor: "Yes", starts: "2027-02-01", ends: "2027-02-10" }, actor, NOW);
+	sqlite.prepare("UPDATE proposals SET accepted = ?").run(NOW);
+	await addVisit(db, "shop", "offer", "opened", NOW);
 
 	sqlite.exec(`INSERT INTO traffic_rules (site_id, rules) VALUES (0, '{"hosting":"count"}')`);
 	for (const back of [12, 5, 1, 0]) {

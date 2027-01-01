@@ -457,6 +457,8 @@ export interface Agreed {
 	steps?: string[];
 	/** Whether they named the price themselves. Requests from before 0.50.0 don't say. */
 	offer?: boolean;
+	/** Whether it said yes to a proposal of the site's. Requests from before 0.112.0 don't say. */
+	proposal?: boolean;
 	/** Whether the ad runs only once it is paid. Requests from before 0.31.0 don't say. */
 	prepaid?: boolean;
 	/** The days they really have to renew before others are offered the days after theirs. Requests from before 0.42.0 don't say. */
@@ -538,6 +540,8 @@ export async function ask(
 	left: number[] = [],
 	/** The sponsor whose private page it was sent from, or 0. */
 	sentBy = 0,
+	/** The proposal it says yes to, or 0. That is accepted with it, once. */
+	proposal = 0,
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", brief = "", note } = answers;
@@ -617,6 +621,7 @@ export async function ask(
 		...(priced && sayQuote(priced).length > 0 && { steps: sayQuote(priced) }),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
 		...(past && { past }),
+		...(proposal > 0 && { proposal: true }),
 		...(sent && { format }),
 		...(sent && sent.pictures.length > 0 && { title, alt, picture: sizesOf(sent.pictures) }),
 		...(sent?.mail && { mail: { alt: answers.mail_alt ?? "", picture: sizesOf(sent.mail.pictures) } }),
@@ -681,22 +686,29 @@ export async function ask(
 					`INSERT INTO sponsor_requests (key, site_id, at, agreed, form, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ?4, ?5, ${KEPT.map((_, place) => `?${place + 6}`).join(", ")}
 					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2)
 						< (SELECT CASE sent WHEN 1 THEN ${ROOM} ELSE ${WAITING} END FROM request_senders WHERE day = ?${KEPT.length + 6} AND sender = ?${KEPT.length + 7})
-						AND (?${KEPT.length + 8} = 0 OR EXISTS (SELECT 1 FROM codes c WHERE c.id = ?${KEPT.length + 8} AND c.enabled = 1 AND (c.ends = '' OR c.ends >= ?${KEPT.length + 9}) AND (c.uses = 0 OR ${USED_CODE} < c.uses)))`,
+						AND (?${KEPT.length + 8} = 0 OR EXISTS (SELECT 1 FROM codes c WHERE c.id = ?${KEPT.length + 8} AND c.enabled = 1 AND (c.ends = '' OR c.ends >= ?${KEPT.length + 9}) AND (c.uses = 0 OR ${USED_CODE} < c.uses)))
+						AND (?${KEPT.length + 10} = 0 OR EXISTS (SELECT 1 FROM proposals WHERE id = ?${KEPT.length + 10} AND accepted = 0 AND key IS NOT NULL))`,
 				)
-				.bind(key, site.id, now, JSON.stringify(agreed), its, ...KEPT.map((name) => row[name]), day, sender, row.code_id, today),
+				.bind(key, site.id, now, JSON.stringify(agreed), its, ...KEPT.map((name) => row[name]), day, sender, row.code_id, today, proposal),
+			...(proposal > 0 ? [db.prepare("UPDATE proposals SET accepted = ? WHERE id = ? AND changes() > 0").bind(now, proposal)] : []),
 			alerting(
 				db,
 				{
-					subject: offer ? `${who} sent an offer to sponsor ${site.name}` : `${who} wants to sponsor ${site.name}`,
-					text: `${who} ${offer ? "sent an offer for" : "asked for"} “${chosen.name}” on ${site.name}${isWide(chosen, placements) ? `, which is for ${chosen.network ? "the entire network" : "several websites"}` : ""}, from ${starts} to ${row.ends}.\n\n${offer ? `You take offers for it until ${written(chosen.offers_until)}. ` : ""}Nothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
+					subject:
+						proposal > 0
+							? `${who} said yes to your proposal for ${site.name}`
+							: offer
+								? `${who} sent an offer to sponsor ${site.name}`
+								: `${who} wants to sponsor ${site.name}`,
+					text: `${who} ${proposal > 0 ? "accepted your proposal of" : offer ? "sent an offer for" : "asked for"} “${chosen.name}” on ${site.name}${isWide(chosen, placements) ? `, which is for ${chosen.network ? "the entire network" : "several websites"}` : ""}, from ${starts} to ${row.ends}.\n\n${offer ? `You take offers for it until ${written(chosen.offers_until)}. ` : ""}Nothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
 				},
 				now,
 			),
 		]);
 		if (kept.meta.changes > 0) return key;
 		await drop();
-		// Pressed twice at the same moment, with the last use of a code.
-		const theirs = row.code_id ? await same() : null;
+		// Pressed twice at the same moment, with the last use of a code or for one proposal.
+		const theirs = row.code_id || proposal ? await same() : null;
 		return theirs?.is ? theirs.key : null;
 	} catch (error) {
 		await drop();

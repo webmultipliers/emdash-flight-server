@@ -54,7 +54,7 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 		if (!lapsed(order, today))
 			return {
 				stage: "Held",
-				waits: `Authorize it once it is agreed.${order.held_until ? ` Its days are held until ${brief(order.held_until)}.` : ""}`,
+				waits: `${all.agreed.some((one) => one.order_id === order.id) ? "The sponsor said yes to your proposal. Authorize it." : "Authorize it once it is agreed."}${order.held_until ? ` Its days are held until ${brief(order.held_until)}.` : ""}`,
 				open: true,
 			};
 		return order.held_until < since

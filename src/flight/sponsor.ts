@@ -92,6 +92,7 @@ import {
 	packageOpenings,
 	packageProblems,
 	readAnswers,
+	REQUEST_KEY,
 	sellsShare,
 	sayKinds,
 	sayOpenings,
@@ -105,6 +106,7 @@ import { isWide, sayNames, sayWide, SOLD_ON, toPackages, sayPlaces } from "./rea
 import { ready } from "./schema.ts";
 import { homeOf, type Site, type SiteRow, toSite, homed, homeId, SELLER, sellers, SOLD_BY, websOf } from "./sites.ts";
 import { loadOrder } from "./load.ts";
+import { goOn, type Next, nextFor, seenOf } from "./goingon.ts";
 import { changeBox, changePage, changeSent } from "./changing.ts";
 import { known } from "./follow.ts";
 import { weakSpots } from "./spots.ts";
@@ -174,13 +176,15 @@ export async function sponsorPage(
 	cutter = "",
 	/** What opens the website with the ad in its place (client/try.js). The router gives it. */
 	trier = "",
+	/** What says that somebody began to fill in the form (client/begun.js). The router gives it. */
+	beginner = "",
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		return link
 			? await status(request, db, key, link, now, bucket, send)
-			: await offers(request, db, key, sender, now, bucket, pricer, guessing, cutter, trier);
+			: await offers(request, db, key, sender, now, bucket, pricer, guessing, cutter, trier, beginner);
 	} catch (error) {
 		failed(error);
 		return say(503, t`Something went wrong`, t`Nothing was sent. Try again in a few minutes.`);
@@ -209,7 +213,7 @@ interface Upload {
 }
 
 /** The same for the form that can have pictures. "large" is one that was too long to read. */
-async function ownUpload(request: Request): Promise<Upload | "large" | null> {
+export async function ownUpload(request: Request): Promise<Upload | "large" | null> {
 	if (!isOwn(request) || !isForm(request, "multipart/form-data")) {
 		const sent = await ownForm(request);
 		return sent && { sent, pictures: [] };
@@ -261,14 +265,20 @@ export interface Shop {
 }
 
 /** Read what a site offers, or null when there is no such site. Whether it is open to sponsors is for the caller to ask. */
-export async function shopOf(db: D1Database, key: string, now: number): Promise<Shop | null> {
+export async function shopOf(
+	db: D1Database,
+	key: string,
+	now: number,
+	/** A package as it was once offered, whose placements are read too. */
+	also?: Package,
+): Promise<Shop | null> {
 	await ready(db);
 	const found = await db.prepare("SELECT * FROM sites WHERE key = ?").bind(key).first<SiteRow>();
 	const site = found && toSite(found);
 	if (!site) return null;
 	const packages = toPackages((await db.prepare(SOLD_ON).bind(site.id).all()).results);
 	// A package can be for other sites too, and then their bookings count as well.
-	const theirs = JSON.stringify([...new Set(packages.flatMap((one) => parts(one.placements)))].map(Number));
+	const theirs = JSON.stringify([...new Set([...packages, ...(also ? [also] : [])].flatMap((one) => parts(one.placements)))].map(Number));
 	// The bookings that aren't over yet. A day's slack covers every time zone.
 	const since = addDays(new Date(now * 1000).toISOString().slice(0, 10), -1);
 	const which = `(SELECT id FROM placements WHERE site_id IN ${SOLD_BY("?1")} OR id IN (SELECT value FROM json_each(?2)))`;
@@ -319,6 +329,7 @@ async function offers(
 	guessing: () => Promise<boolean>,
 	cutter: string,
 	trier: string,
+	beginner: string,
 ): Promise<Response> {
 	const shop = await shopOf(db, key, now);
 	if (!shop?.site.enabled || !shop.site.selling) return say(404, t`There is no page here`, t`This site isn’t taking requests from sponsors.`);
@@ -357,10 +368,11 @@ async function offers(
 	const tries = canTry(shop) ? trier : "";
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "", theirs: Theirs | null = null, mine = "") =>
 		page(code, t`Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms, undefined, theirs, mine), site, {
-			script: (codes.length > 0 || sold.some(isMoving) ? pricer : "") + cuts + tries,
+			// Answers that come back to be put right were begun before.
+			script: (codes.length > 0 || sold.some(isMoving) ? pricer : "") + cuts + tries + (code === 200 ? beginner : ""),
 			style: cuts && CUTTER,
 			// With "with", the address is made from a sponsor's own private one.
-			...(!url.searchParams.has("with") && { shared: { about: inviting(site), server: url.origin } }),
+			...(!url.searchParams.has("with") && { shared: { about: inviting(site), server: url.origin }, framed: site.domains }),
 		});
 
 	if (request.method !== "POST" && url.searchParams.has("listed"))
@@ -421,9 +433,7 @@ async function offers(
 			form,
 			t`On these days it costs ${priceIn(its.total, its.currency)}. Nothing was sent yet. To ask for it at this price, send it again.`,
 		);
-	const focusOf = (name: string) => (/^\d{1,3} \d{1,3}$/.test(sent.get(name) ?? "") ? (sent.get(name) as string) : "");
-	const mail = usedInMail.length > 0 ? { pictures: usedInMail, original: mailOriginal, focus: focusOf("mail_focus") } : undefined;
-	const file = used.length > 0 || mail ? { bucket, pictures: used, original, focus: focusOf("focus"), mail } : undefined;
+	const file = fileOf(bucket, sent, used, original, usedInMail, mailOriginal);
 	const made = await ask(
 		db,
 		site,
@@ -444,6 +454,95 @@ async function offers(
 	if (!made && code && !codeOf((await shopOf(db, key, now)) ?? shop, answers.package, answers.code)) return retry(422, { code: told(NO_CODE) }, form);
 	if (!made) return retry(429, {}, form, t`Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
+}
+
+/** A proposal its sponsor says yes to: a package as it was offered, at its price and on its days. */
+export interface Taking {
+	/** The proposal's own number, and the address of its page. */
+	id: number;
+	path: string;
+	sponsor: string;
+	starts: string;
+}
+
+/** The form for whoever says yes to a proposal of a package, and what they send: a request like any other, for exactly what was offered. */
+export async function takeUp(
+	request: Request,
+	db: D1Database,
+	shop: Shop,
+	taking: Taking,
+	now: number,
+	bucket: R2Bucket,
+	sender: () => Promise<string>,
+	cutter = "",
+): Promise<Response> {
+	const { site, spots, sold, today, open } = shop;
+	const [chosen] = sold;
+	const terms = await termsMark(site.terms);
+	const cuts = pictured(chosen, spots) ? cutter : "";
+	const fixed = { package: String(chosen.id), starts: taking.starts };
+	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
+		page(
+			code,
+			t`Say yes to ${site.name}`,
+			offerForm(shop, { ...filled, ...fixed }, problems, form, wrong || (problems.starts ?? ""), terms, undefined, null, "", taking),
+			site,
+			{
+				script: cuts,
+				style: cuts && CUTTER,
+			},
+		);
+	if (request.method !== "POST") return show(200, {}, {}, newKey());
+	const upload = await ownUpload(request);
+	if (upload === "large")
+		return say(
+			413,
+			t`That is too large`,
+			t`Nothing was sent. Go back and choose a picture of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
+		);
+	if (!upload) return say(400, t`That couldn’t be sent`, t`Go back, reload the page and try again.`);
+	const { sent, pictures, original, mailed, mailOriginal } = upload;
+	// What was offered is what they get, whatever a form says.
+	for (const [name, value] of Object.entries(fixed)) sent.set(name, value);
+	const { answers, problems, used, usedInMail } = readAnswers(sent, sold, spots, today, open, terms, pictures, mailed);
+	const typed = sent.get("form") ?? "";
+	const form = REQUEST_KEY.test(typed) ? typed : newKey();
+	if (Object.keys(problems).length > 0) return show(422, answers, problems, form);
+	if (sent.get("fax"))
+		return show(422, answers, {}, newKey(), t`That couldn’t be sent. If your browser filled in the form for you, type your answers instead.`);
+	const made = await ask(
+		db,
+		site,
+		chosen,
+		answers,
+		form,
+		await sender(),
+		await mainOf(db, new URL(request.url).origin),
+		now,
+		spots,
+		fileOf(bucket, sent, used, original, usedInMail, mailOriginal),
+		"",
+		undefined,
+		[],
+		0,
+		taking.id,
+	);
+	if (!made) return show(429, answers, {}, form, t`Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
+	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
+}
+
+/** The pictures that came with a form, as ask() keeps them, or nothing where it had none. */
+function fileOf(
+	bucket: R2Bucket,
+	sent: URLSearchParams,
+	used: Picture[],
+	original: Picture | null | undefined,
+	usedInMail: Picture[],
+	mailOriginal: Picture | null | undefined,
+) {
+	const focusOf = (name: string) => (/^\d{1,3} \d{1,3}$/.test(sent.get(name) ?? "") ? (sent.get(name) as string) : "");
+	const mail = usedInMail.length > 0 ? { pictures: usedInMail, original: mailOriginal, focus: focusOf("mail_focus") } : undefined;
+	return used.length > 0 || mail ? { bucket, pictures: used, original, focus: focusOf("focus"), mail } : undefined;
 }
 
 /** Whether the form offers to show the ad on the website: only for ads that have a place there. */
@@ -631,9 +730,12 @@ function offerForm(
 	joining?: Joining,
 	theirs: Theirs | null = null,
 	mine = "",
+	taking?: Taking,
 ): string {
 	const { site, spots, sold, today, when, codes } = shop;
-	const intro = `<header><h1>${t`Sponsor ${esc(site.name)}`}</h1>${paragraphs(site.pitch) || `<p>${t`Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.`}</p>`}</header>`;
+	const intro = taking
+		? `<header><p class="hint">${t`Proposal for ${esc(taking.sponsor)}`}</p><h1>${t`Say yes to ${esc(site.name)}`}</h1><p>${t`${esc(sold[0].name)}, ${esc(span(taking.starts, daysOf(sold[0], taking.starts).at(-1) as string))}. Fill this in, and ${esc(site.name)} books it.`}</p><p><a href="${taking.path}">${t`Read the proposal again`}</a></p></header>`
+		: `<header><h1>${t`Sponsor ${esc(site.name)}`}</h1>${paragraphs(site.pitch) || `<p>${t`Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.`}</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>${t`Nothing is on offer right now.`}</p>`;
 
 	const kinds = sold.map((one) => kindsOf(one, spots));
@@ -753,10 +855,14 @@ function offerForm(
 	);
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? t`One answer needs a change. Nothing was sent yet.` : t`${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
-		<form method="post" action="/${site.key}/sponsor"${pictures || both.length > 0 ? ' enctype="multipart/form-data"' : ""}>
+		<form method="post" action="${taking?.path ?? `/${site.key}/sponsor`}"${pictures || both.length > 0 ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">${theirs ? `<input type="hidden" name="with" value="${theirs.key}">` : ""}
-			<fieldset${marks("package", "")}><legend>${t`Package`}</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
-			${field("starts", t`First day`, "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
+			${
+				taking
+					? `<div hidden>${choice(sold[0])}<input type="hidden" name="starts" value="${esc(taking.starts)}"></div>`
+					: `<fieldset${marks("package", "")}><legend>${t`Package`}</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
+			${field("starts", t`First day`, "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}`
+			}
 			${codes.length > 0 || filled.code ? optional("code", t`Add a discount code`, field("code", t`Discount code (optional)`, "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"')) : ""}
 			<p class="problem" data-code hidden></p>
 			<input type="hidden" name="quoted" value="${its ? markOf(filled.package || only, its) : ""}">
@@ -805,10 +911,10 @@ function offerForm(
 					: ""
 			}
 			<div class="unseen" aria-hidden="true"><label>${t`Leave this empty`} <input name="fax" tabindex="-1" autocomplete="off"></label></div>
-			<p>${t`Sending this isn’t a purchase. ${esc(site.name)} will look at it, and the next page is where you see the answer.`}</p>
-			<button>${t`Send request`}</button>
+			<p>${taking ? t`You pay nothing now. The next page is where you follow what happens.` : t`Sending this isn’t a purchase. ${esc(site.name)} will look at it, and the next page is where you see the answer.`}</p>
+			<button>${taking ? t`Say yes and send` : t`Send request`}</button>
 		</form>
-		${waitingForm(shop, joining)}`;
+		${taking ? "" : waitingForm(shop, joining)}`;
 }
 
 /** Shows the ad on the website before it is sent (client/try.js), which also shows these. */
@@ -987,10 +1093,10 @@ const count = (days: number): string => (days === 1 ? t`1 day` : t`${days} days`
 const unpaid = (order: Order): boolean => missing(order) > 0;
 
 /** That its place is kept while its sponsor can still renew first, or empty. */
-function keeping(order: Order, booked: Records, name: string, now: number): string {
+function keeping(order: Order, booked: Records, now: number): string {
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	if (order.followed || !canRenew(order, today)) return "";
-	return t` You can keep your place: the days after ${date(order.ends)} aren’t offered to anyone else until ${date(renewsUntil(order))}. Tell ${name} if you want to go on.`;
+	return t` You can keep your place: the days after ${date(order.ends)} aren’t offered to anyone else until ${date(renewsUntil(order))}.`;
 }
 
 /** Where a booking stands, in the same words as the operator's screens, without their reasons. */
@@ -1015,7 +1121,7 @@ export function stageOf(booked: Records | null, name: string, now: number): Stag
 	if (order.status === "draft") return { is: t`Accepted`, means: t`${from} is getting your ad ready. It doesn’t run yet.` };
 	if (order.status === "paused") return { is: t`Paused`, means: t`${from} has paused your ad.` };
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
-	if (states.some((state) => RUNNING.includes(state))) return { is: t`Running`, means: t`Your ad is showing.${keeping(order, booked, name, now)}` };
+	if (states.some((state) => RUNNING.includes(state))) return { is: t`Running`, means: t`Your ad is showing.${keeping(order, booked, now)}` };
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	if (states.includes("Scheduled")) {
 		const [goesOn] = booked.flights
@@ -1677,6 +1783,7 @@ async function bookingPage(
 	if (order && bucket && (sent?.get("do") === "keep" || sent?.get("do") === "drop")) return shelving(db, bucket, order, upload as Upload, url, now);
 	if (sent?.get("do") === "accept" && booked && order) return accepting(db, booked, order, sent, url, now);
 	if ((sent?.get("do") === "show" || sent?.get("do") === "unshow") && booked && order) return deciding(db, booked, order, sent, url, now);
+	if (sent?.get("do") === "again" && order) return goingOn(db, order, sent, url, now, by);
 	if (sent?.get("do") === "pay" && booked && order) return startPaying(db, booked, sent, site, url, now, send);
 	if (sent && booked && order) {
 		const changed = await changeSent(db, booked, sent, upload?.pictures[0] ?? null, site?.name ?? names(booked).who, url, now, send, bucket);
@@ -1720,6 +1827,25 @@ async function bookingPage(
 			(await answersOn(db, ad.id)).filter((each) => each.order_id === order.id),
 		).good !== undefined;
 	return again || (await answerAd(db, order, ad, change?.versions ?? [], await mainOf(db, url.origin), now)) ? back : enough();
+}
+
+/** What a sponsor presses near the end to have the same again. */
+const nextBox = (next: Next, name: string, path: string): string =>
+	`<section class="box shown" id="again"><h2>${t`Go on?`}</h2><p>${t`The same again: ${esc(span(next.starts, next.ends))}. Price: ${esc(next.price)}.`}</p><p>${t`${esc(name)} confirms it before anything runs.`}</p>
+		<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="again"><input type="hidden" name="seen" value="${esc(seenOf(next))}"><button>${t`Book it again`}</button></form></section>`;
+
+/** Make the draft they asked for, and open its page. */
+async function goingOn(db: D1Database, order: Order, sent: URLSearchParams, url: URL, now: number, by?: Visitor): Promise<Response> {
+	const made = await goOn(db, order.id, sent.get("seen") ?? "", await mainOf(db, url.origin), now);
+	if (made === null)
+		return say(
+			409,
+			t`This can’t be booked again here`,
+			t`Its days were taken, or something changed since. Go back and reload the page to see it as it is now.`,
+		);
+	const key = by ? null : (await linksOf(db, made)).order;
+	const to = by ? `/account/orders/${made}` : key ? linkAddress("", "order", key) : url.pathname;
+	return new Response(null, { status: 303, headers: { Location: to, "Cache-Control": "no-store" } });
 }
 
 /** Keep one of a sponsor's own pictures, or forget one. */
@@ -1979,8 +2105,9 @@ async function standingPage(
 	const sold = order && order.kind !== "house" ? order : undefined;
 	const linking = order && linksOf(db, order.id);
 	const again = by ? by.pass : linking?.then((its) => its.order);
-	const { needs, papers, links, teller, theirs, asked, paying, credits, invoices, results, showcase, change } = await atOnce({
+	const { needs, next, papers, links, teller, theirs, asked, paying, credits, invoices, results, showcase, change } = await atOnce({
 		needs: asking(),
+		next: sold && nextFor(db, sold, today, now),
 		papers: order && papersOf(db, order.id),
 		links: linking,
 		teller: sold && tellerOf(db, sold.id),
@@ -2017,6 +2144,7 @@ async function standingPage(
 							: ""
 					}</p>`
 		}
+		${next ? nextBox(next, name, pathname) : ""}
 		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
 		${order && isWaiting(order, needs, today) ? needsBox(order, needs, today) : ""}
 		${order && paying ? payingBox(order, name, today, pathname, paying) : ""}
